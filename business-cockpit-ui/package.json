@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.56.1",
     "fflate": "0.8.2",
     "typescript": "5.9.3"
   }

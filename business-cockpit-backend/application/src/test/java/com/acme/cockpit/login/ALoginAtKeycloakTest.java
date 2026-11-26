@@ -39,7 +39,8 @@ import org.testcontainers.utility.MountableFile;
  * Starts the whole application against MongoDB and the Keycloak of the local realm, and logs in
  * the way a browser does. The checklist ids it proves are BE-005 (the chain of the GUI API),
  * BE-007 (login at the provider), BE-008 (401 without a login), BE-010 (the cookie is the only
- * credential), BE-011 (users and mappers) and BE-013 (the realm of the local Keycloak). The
+ * credential), BE-011 (users and mappers), BE-013 (the realm of the local Keycloak), BE-017 (title,
+ * 401 for a list, redirect to the provider) and BE-027 (the user directory of the realm). The
  * start log proves for BE-006 that no chain is missing.
  */
 @ExtendWith(SuppressOutputExtension.class)
@@ -111,6 +112,31 @@ class ALoginAtKeycloakTest {
     @Test
     void theInformationAboutTheApplicationIsOpenToEverybody() throws Exception {
         assertThat(get("/gui/api/v1/app/info").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void theTitleComesFromTheInformationAboutTheApplication() throws Exception {
+        final var information = get("/gui/api/v1/app/info");
+
+        assertThat(information.body())
+            .containsPattern("\"titleShort\"\\s*:\\s*\"Cockpit\"")
+            .containsPattern("\"titleLong\"\\s*:\\s*\"Business Cockpit\"");
+    }
+
+    @Test
+    void aListWithoutLoginAnswers401() throws Exception {
+        final var answer = get("/gui/api/v1/usertask");
+
+        assertThat(answer.statusCode()).isEqualTo(401);
+        assertThat(answer.headers().firstValue("Location")).isEmpty();
+    }
+
+    @Test
+    void aPageWithoutLoginIsSentOnToTheProvider() throws Exception {
+        final var answer = send(HttpRequest.newBuilder(uri("/")).header("Accept", "text/html"));
+
+        assertThat(answer.statusCode()).isEqualTo(302);
+        assertThat(answer.headers().firstValue("Location").orElseThrow()).contains("/oauth2/authorization/keycloak");
     }
 
     @Test
