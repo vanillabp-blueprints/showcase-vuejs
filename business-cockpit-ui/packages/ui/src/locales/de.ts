@@ -20,6 +20,8 @@ export const de: Partial<Texts> = {
   columnEnded: 'Beendet',
   taskListLabel: 'Aufgaben',
   listNotLoaded: 'Die Liste konnte nicht geladen werden.',
+  listIsCapped: 'Es werden nur die ersten {limit} Einträge in der aktuellen Sortierung aufgelistet. Bitte schränken Sie die Liste mit weiteren Kriterien ein.',
+  loading: 'Wird geladen',
   filterOpen: 'Offen',
   filterAllOpen: 'Alle offenen',
   filterClosed: 'Erledigt',

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { counts } from './counts';
+import { noticeOfCount } from './listCap';
 import { screens } from './router';
 import { numberFormatterOf } from './formatting';
 import { language, texts } from './wording';
@@ -23,7 +24,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
   <v-app-bar flat border>
     <router-link to="/" class="title">{{ title }}</router-link>
     <div data-testid="list-toggle" class="toggle">
-      <v-btn v-for="part in toggleParts" :key="part.screen" :to="pathOf(part.screen)" variant="text">
+      <v-btn v-for="part in toggleParts" :key="part.screen" :to="pathOf(part.screen)" variant="text" :title="noticeOfCount(part.count())">
         {{ labelWithCount(part.label(), part.count()) }}
       </v-btn>
     </div>

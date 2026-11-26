@@ -1,31 +1,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { rowsOf } from './cockpitAnswers';
-import { answerPagesOf, pagesAsked, rowHeight } from './pagesAnswered';
-
-const wrapperOf = (page: Page) => page.locator('.v-table__wrapper');
-
-// Placeholder rows which lie inside the visible part of the list.
-const placeholdersInView = (page: Page): Promise<number> =>
-  wrapperOf(page).evaluate((wrapper) => {
-    const area = wrapper.getBoundingClientRect();
-    const header = wrapper.querySelector('thead')!.getBoundingClientRect().height;
-    return [...wrapper.querySelectorAll('tr.empty-row')].filter((row) => {
-      const box = row.getBoundingClientRect();
-      return box.bottom > area.top + header && box.top < area.bottom;
-    }).length;
-  });
-
-// The mouse wheel, a few rows at a time; the placeholders in view are counted after each turn.
-const turnWheel = async (page: Page, turns: number, rows: number, pauseMs: number): Promise<number> => {
-  await wrapperOf(page).hover();
-  let seen = 0;
-  for (let turn = 0; turn < turns; turn++) {
-    await page.mouse.wheel(0, rows * rowHeight);
-    await page.waitForTimeout(pauseMs);
-    seen += await placeholdersInView(page);
-  }
-  return seen;
-};
+import { pagesAsked, rowHeight } from './pagesAnswered';
+import { jumpTo, openList, placeholdersInView, turnWheel, wheelForTenSeconds, wrapperOf } from './wheelCheck';
 
 // The scroll bar dragged from the top to the bottom, `step` pixels per frame, and back up when asked.
 const dragThroughList = (page: Page, step: number, andBack = true) =>
@@ -34,9 +10,6 @@ const dragThroughList = (page: Page, step: number, andBack = true) =>
     while (wrapper.scrollTop + wrapper.clientHeight < wrapper.scrollHeight - 1) { wrapper.scrollTop += by; await nextFrame(); }
     while (back && wrapper.scrollTop > 0) { wrapper.scrollTop -= by; await nextFrame(); }
   }, [step, andBack] as const);
-
-const jumpTo = (page: Page, share: number) =>
-  wrapperOf(page).evaluate((wrapper, at) => { wrapper.scrollTop = (wrapper.scrollHeight - wrapper.clientHeight) * at; }, share);
 
 type Measured = { heap: number; nodes: number };
 
@@ -52,13 +25,6 @@ const expectWithinTenPercent = (now: Measured, base: Measured) => {
   expect(now.nodes).toBeLessThan(base.nodes * 1.1);
 };
 
-const openList = async (page: Page, total: number, delayOfAnswer = 0) => {
-  const listed = await answerPagesOf(page, total, delayOfAnswer);
-  await page.goto('/tasks');
-  await expect(rowsOf(page).first()).toBeVisible();
-  return listed;
-};
-
 test('SRCH-015 scrolling up and down shows no empty rows while pages load', async ({ page }) => {
   await openList(page, 2000, 150);
   await page.waitForTimeout(400);
@@ -67,22 +33,7 @@ test('SRCH-015 scrolling up and down shows no empty rows while pages load', asyn
 });
 
 test('SRCH-016 the mouse wheel for ten seconds drops few frames and shows no placeholder, a dragged scroll bar fills up at once', async ({ page }) => {
-  test.setTimeout(120_000);
-  await openList(page, 30_000, 50);
-  await page.evaluate(() => {
-    const entryType = PerformanceObserver.supportedEntryTypes.includes('long-animation-frame') ? 'long-animation-frame' : 'longtask';
-    (window as unknown as { longFrames: number }).longFrames = 0;
-    new PerformanceObserver((entries) => { (window as unknown as { longFrames: number }).longFrames += entries.getEntries().filter((entry) => entry.duration > 50).length; })
-      .observe({ type: entryType, buffered: false });
-  });
-  const startedAt = Date.now();
-  let seen = 0;
-  while (Date.now() - startedAt < 10_000) seen += await turnWheel(page, 10, 2, 40);
-  expect(seen).toBe(0);
-  expect(await page.evaluate(() => (window as unknown as { longFrames: number }).longFrames)).toBeLessThanOrEqual(5);
-
-  await jumpTo(page, 1);
-  await expect.poll(() => placeholdersInView(page), { timeout: 3000 }).toBe(0);
+  await wheelForTenSeconds(page, 30_000);
 });
 
 test('SRCH-017 scrolling the whole list down and up three times keeps heap and DOM nodes', async ({ page }) => {

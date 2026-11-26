@@ -20,6 +20,8 @@ export const fr: Partial<Texts> = {
   columnEnded: 'Terminée',
   taskListLabel: 'Tâches',
   listNotLoaded: "La liste n'a pas pu être chargée.",
+  listIsCapped: "Seules les {limit} premières entrées dans l'ordre de tri actuel sont listées. Veuillez restreindre la liste avec davantage de critères.",
+  loading: 'Chargement',
   filterOpen: 'Ouvertes',
   filterAllOpen: 'Toutes ouvertes',
   filterClosed: 'Terminées',

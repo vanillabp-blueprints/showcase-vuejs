@@ -14,6 +14,7 @@ import TaskToolbar from './TaskToolbar.vue';
 import { hasSearches, noSearches, searchQueriesOf, withColumnFilter, type Searches } from './taskSearch';
 import { fixedColumnsOf, sortPathOf, sortPathsOf, textOf, type TaskColumn } from './taskColumns';
 import { sortAfterClick, type Sort } from './taskSort';
+import { isCapped, listedRowsOf, noticeOfCappedList } from './listCap';
 import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
@@ -26,6 +27,9 @@ const props = defineProps<{ screen: TaskScreen }>();
 // The list holds the pages of its window only, by page number, and the total the server counts.
 const pages = ref<Record<number, UserTask[]>>({});
 const total = ref(0);
+// The rows the list holds are never more than the limit, however many the server counts.
+const listedRows = computed(() => listedRowsOf(total.value));
+const firstLoadRunning = ref(true);
 const tasks = computed<UserTask[]>(() => Object.values(pages.value).flat());
 const loadFailed = ref(false);
 const primaryFilter = ref<PrimaryFilter>(defaultPrimaryFilter);
@@ -83,8 +87,8 @@ const measureArea = () => {
   scrollTop.value = area()?.scrollTop ?? 0;
   areaHeight.value = area()?.clientHeight ?? 0;
 };
-const visibleRows = computed(() => visibleRowsOf(scrollTop.value, areaHeight.value, total.value));
-const windowPages = () => windowOf(visibleRows.value, total.value);
+const visibleRows = computed(() => visibleRowsOf(scrollTop.value, areaHeight.value, listedRows.value));
+const windowPages = () => windowOf(visibleRows.value, listedRows.value);
 
 const dropFarPages = () => {
   const held = windowPages();
@@ -165,9 +169,11 @@ watch(
       }
     }
     const current = startLook(screen, filter, queries, sorted, previous === undefined || previous[4] === reloaded);
+    firstLoadRunning.value = true;
     let refusal: unknown;
     const firstPage = pageOfRow(visibleRows.value.first);
     await loadPage(firstPage).catch((failure) => { refusal = failure; });
+    if (current === look) firstLoadRunning.value = false;
     // The user may have gone to the other list or filter while the answer was on its way.
     if (current !== look) return;
     // A sort the server refuses is told as the server says it; the list goes back to its default order.
@@ -184,12 +190,12 @@ watch(
 
 // The rows drawn are the visible ones and a few more; a row whose page is not here yet is an empty line.
 const drawnRows = computed(() => {
-  const { first, last } = drawnRowsOf(visibleRows.value, total.value);
+  const { first, last } = drawnRowsOf(visibleRows.value, listedRows.value);
   return Array.from({ length: Math.max(last - first + 1, 0) }, (_, offset) => first + offset);
 });
 const taskAtRow = (row: number): UserTask | undefined => pages.value[pageOfRow(row)]?.[row % pageSize];
 const spaceAbove = computed(() => (drawnRows.value[0] ?? 0) * rowHeight);
-const spaceBelow = computed(() => (total.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
+const spaceBelow = computed(() => (listedRows.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
 
 const isShown = (path: string): boolean => columns.value.some((column) => column.path === path);
 const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
@@ -363,6 +369,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @search="searchFor"
     @reset="resetSearches"
   />
+  <v-progress-linear v-if="firstLoadRunning" data-testid="loading-sign" indeterminate :aria-label="texts().loading" />
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
@@ -441,6 +448,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       </tr>
       </template>
       <tr v-if="spaceBelow > 0" class="space" :style="{ height: `${spaceBelow}px` }"><td :colspan="columns.length" /></tr>
+      <!-- Not an entry of the list: the list only knows that it is capped. -->
+      <tr v-if="isCapped(total)" class="list-notice" data-testid="list-notice"><td :colspan="columns.length">{{ noticeOfCappedList() }}</td></tr>
     </tbody>
   </v-table>
   <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
@@ -479,6 +488,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 /* Every row is as high as rowHeight in taskWindow.ts says, so the scroll bar matches the rows. */
 .task-list :deep(tbody tr) { height: 48px; }
 .task-list :deep(tbody td) { padding-block: 0; white-space: nowrap; overflow: hidden; }
+.task-list :deep(tbody tr.list-notice) { height: auto; background: rgba(var(--v-theme-warning), 0.15); }
+.task-list :deep(tbody tr.list-notice td) { padding: 12px 16px; white-space: normal; }
 .task-list :deep(tbody tr.space), .task-list :deep(tbody tr.space td), .task-list :deep(tbody tr.empty-row td) { padding: 0; border: 0; }
 tr.unread { font-weight: 700; }
 tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surface), 0.12); }

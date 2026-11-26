@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { askForTheCountOfClosedTasks, countsOfPrimaryFilters } from './counts';
 import { numberFormatterOf } from './formatting';
+import { noticeOfCount } from './listCap';
 import { closedPrimaryFilter, offeredPrimaryFilters, type PrimaryFilter } from './primaryFilters';
 import type { TaskScreen } from './taskListFetch';
 import type { TextKey } from './translation';
@@ -47,6 +48,7 @@ const legendEntries: { look: string; label: TextKey }[] = [
         :variant="filter.mode === chosen ? 'flat' : 'text'"
         :color="filter.mode === chosen ? 'primary' : undefined"
         :aria-pressed="filter.mode === chosen"
+        :title="noticeOfCount(countOf(filter.mode))"
         @click="$emit('choose', filter.mode)"
         @mouseenter="filter.mode === closedPrimaryFilter && showTheCountOfClosed()"
         @mouseleave="filter.mode === closedPrimaryFilter && forgetTheCountOfClosed()"
