@@ -51,6 +51,7 @@ watch(
   { immediate: true },
 );
 
+const isShown = (path: string): boolean => columns.value.some((column) => column.path === path);
 const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
 const isClaimedByMe = (task: UserTask): boolean => !!task.assignee && task.assignee.id === signedInUser.value?.id;
 
@@ -96,6 +97,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           <v-icon v-else-if="personsOf(task).length > 1" :icon="mdiAccountMultiple" data-testid="candidates-several" />
         </td>
         <td data-column="note">{{ task.note }}</td>
+        <td v-if="isShown('followUpDate')" data-column="followUpDate"><span :title="dateOf(task.followUpDate).hover">{{ dateOf(task.followUpDate).text }}</span></td>
+        <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
       </tr>
     </tbody>
   </v-table>

@@ -351,3 +351,47 @@ test('TL-009 the follow-up column shows only for the primary filter with follow-
   await statusLineOf(page).getByRole('button', { name: /^Closed/ }).click();
   await expect.poll(columns).not.toContain('followUpDate');
 });
+
+test('TL-010 the ended column shows only for the closed tasks and holds the date the task ended', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1', { endedAt: '2026-01-02T09:00:00Z', followUpDate: '2026-02-03T00:00:00Z' })], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  const headers = () => page.locator('[data-testid="task-header"] [data-column]').evaluateAll((cells) =>
+    cells.map((cell) => cell.getAttribute('data-column')));
+
+  expect(await headers()).not.toContain('endedAt');
+  await statusLineOf(page).getByRole('button', { name: /^Closed/ }).click();
+  await expect.poll(headers).toContain('endedAt');
+  await expect(rowsOf(page).first().locator('[data-column="endedAt"]')).toHaveText('1/2/2026');
+  await statusLineOf(page).getByRole('button', { name: /^All open/ }).click();
+  await expect.poll(headers).not.toContain('endedAt');
+  await expect(rowsOf(page).first().locator('[data-column="followUpDate"]')).toHaveText('2/3/2026');
+});
+
+test('TL-021 the default list asks for the open tasks without follow-up and shows what the server answers', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  expect(requests.all).toEqual([expect.objectContaining({ mode: 'OpenTasksWithoutFollowUp' })]);
+
+  await statusLineOf(page).getByRole('button', { name: /^All open/ }).click();
+  await expect.poll(() => requests.all.length).toBe(2);
+  expect(requests.all[1]).toEqual(expect.objectContaining({ mode: 'OpenTasksWithFollowUp' }));
+});
+
+test('TL-028 the status line is a footer below the rows and stays visible while the rows scroll', async ({ page }) => {
+  const many = Array.from({ length: 60 }, (_, index) => task(`t${index}`));
+  await answerTheCockpit(page, many, []);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(60);
+
+  const statusLine = statusLineOf(page);
+  const lastRow = rowsOf(page).last();
+  await lastRow.scrollIntoViewIfNeeded();
+  const lineBox = (await statusLine.boundingBox())!;
+  const rowBox = (await lastRow.boundingBox())!;
+  expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(600);
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(lineBox.y + 1);
+  await expect(statusLine).toBeInViewport();
+});
