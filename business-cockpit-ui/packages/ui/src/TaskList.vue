@@ -26,6 +26,7 @@ import { columnsOfWindow, headingOf, valueAt, type ModuleColumn } from './module
 import { createModuleColumns } from './moduleColumnsOfList';
 import PartNote from './PartNote.vue';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
+import { createColumnWidths, widthStyleOf } from './columnWidths';
 import { fractionWidthOf, valueCellOf } from './valueCell';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
 import { whenTasksChange } from './taskChangeListeners';
@@ -211,6 +212,21 @@ const columnCount = computed(() => columns.value.length + columnsOfModules.value
 const valueCellsOf = (column: ModuleColumn) => tasks.value.map((task) => valueCellOf(valueAt(task, column.path), language.value, texts(), column.type));
 const fractionWidthsOf = computed(() => Object.fromEntries(columnsOfModules.value.map((column) => [column.path, fractionWidthOf(valueCellsOf(column))])));
 const retryModule = (workflowModuleId: string) => moduleColumns.retry(workflowModuleId, tasks.value);
+
+// Every column but the two as wide as an icon can be resized, and a module column only if it asks for it.
+const columnWidths = createColumnWidths(() => props.screen);
+const resizeablePaths = ['businessId', 'workflowTitle', 'title', 'dueDate', 'assignee', 'note', 'followUpDate', 'endedAt'];
+const widthOf = (path: string, declared?: string) => widthStyleOf(columnWidths.widthOf(path), declared);
+const startResize = (path: string, event: PointerEvent) =>
+  columnWidths.startDrag(path, (event.currentTarget as HTMLElement).closest('th')!, event);
+
+// A cell which cuts its value shows it in full on mouse-over; a cell which has its own details keeps them.
+const showFullValueIfCut = (event: MouseEvent) => {
+  const cell = (event.target as HTMLElement).closest('td');
+  if (!cell || cell.querySelector('[title]')) return;
+  if (cell.scrollWidth > cell.clientWidth) cell.title = cell.textContent?.trim() ?? '';
+  else cell.removeAttribute('title');
+};
 
 const isShown = (path: string): boolean => columns.value.some((column) => column.path === path);
 const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
@@ -404,25 +420,29 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
-        <th v-for="column in columns" :key="column.path" :data-column="column.path" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
+        <th v-for="column in columns" :key="column.path" :data-column="column.path" :style="resizeablePaths.includes(column.path) ? widthOf(column.path) : undefined" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
           <v-icon v-if="column.path === 'candidateUsers'" :icon="mdiAccountMultiple" :aria-label="texts()[column.heading!]" />
           <v-btn v-else-if="column.sortable" class="sort-button" variant="text" size="small" :append-icon="sortIconOf(sortMarkOf(column))" @click="sortBy(column)">{{ texts()[column.heading!] }}</v-btn>
           <template v-else-if="column.heading">{{ texts()[column.heading] }}</template>
           <ColumnFilter v-if="column.filterable" :term="termOf(column)" @filter="filterBy(column, $event)" />
+          <span v-if="resizeablePaths.includes(column.path)" class="column-edge" @pointerdown.prevent="startResize(column.path, $event)" />
         </th>
-        <th v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path">{{ headingOf(column, language) }}</th>
+        <th v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :style="column.resizeable ? widthOf(column.path, column.width) : widthStyleOf(undefined, column.width)">
+          {{ headingOf(column, language) }}
+          <span v-if="column.resizeable" class="column-edge" @pointerdown.prevent="startResize(column.path, $event)" />
+        </th>
         <th v-for="[id] in failedModules" :key="id" :data-failed-module="id" />
       </tr>
     </thead>
-    <tbody>
+    <tbody @mouseover="showFullValueIfCut">
       <tr v-if="spaceAbove > 0" class="space" :style="{ height: `${spaceAbove}px` }"><td :colspan="columnCount" /></tr>
       <template v-for="row in drawnRows" :key="taskAtRow(row)?.id ?? `empty-${row}`">
       <tr v-if="!taskAtRow(row)" class="empty-row"><td :colspan="columnCount" /></tr>
       <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
         <td data-column="id"><v-checkbox-btn :model-value="selected.has(task.id)" :aria-label="texts().selectRow" @update:model-value="select(task, $event)" /></td>
-        <td data-column="businessId">{{ task.businessId }}</td>
-        <td data-column="workflowTitle">{{ textOf(task.workflowTitle, language) }}</td>
-        <td data-column="title">
+        <td data-column="businessId" :style="widthOf('businessId')">{{ task.businessId }}</td>
+        <td data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
+        <td data-column="title" :style="widthOf('title')">
           <!-- A real link, and a task opens in a tab of its own. -->
           <a v-if="isOpenedHere(task)" :href="taskPageOf(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
           <template v-else>
@@ -430,8 +450,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
             <span class="not-opened-here">{{ texts().cannotBeOpenedHere }}</span>
           </template>
         </td>
-        <td data-column="dueDate"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
-        <td data-column="assignee">
+        <td data-column="dueDate" :style="widthOf('dueDate')"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
+        <td data-column="assignee" :style="widthOf('assignee')">
           <span class="assignee">
             <!-- The slot of the bar is always there, so the names stay aligned. -->
             <span class="claimed-slot"><span v-if="isClaimedByMe(task)" class="claimed-bar" data-testid="claimed-bar" /></span>
@@ -461,7 +481,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
             </v-menu>
           </span>
         </td>
-        <td data-column="note" class="note-cell" @click="noteBeingWritten?.id === task.id || startNote(task)">
+        <td data-column="note" class="note-cell" :style="widthOf('note')" @click="noteBeingWritten?.id === task.id || startNote(task)">
           <v-text-field
             v-if="noteBeingWritten?.id === task.id"
             v-model="noteBeingWritten.text"
@@ -475,14 +495,14 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           />
           <template v-else>{{ task.note }}</template>
         </td>
-        <td v-if="isShown('followUpDate')" data-column="followUpDate" class="follow-up-cell">
+        <td v-if="isShown('followUpDate')" data-column="followUpDate" class="follow-up-cell" :style="widthOf('followUpDate')">
           <span :title="dateOf(task.followUpDate).hover">{{ dateOf(task.followUpDate).text }}</span>
           <v-menu activator="parent" :close-on-content-click="false" :model-value="followUpOpenOn === task.id" @update:model-value="openFollowUpOf(task, $event)">
             <FollowUpForm @choose="chooseFollowUpOf(task, $event)" />
           </v-menu>
         </td>
-        <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
-        <td v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :class="`align-${valueCellOf(valueAt(task, column.path), language, texts(), column.type).align}`">
+        <td v-if="isShown('endedAt')" data-column="endedAt" :style="widthOf('endedAt')"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
+        <td v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :style="column.resizeable ? widthOf(column.path, column.width) : widthStyleOf(undefined, column.width)" :class="`align-${valueCellOf(valueAt(task, column.path), language, texts(), column.type).align}`">
           <template v-for="cell in [valueCellOf(valueAt(task, column.path), language, texts(), column.type)]" :key="column.path">
             <template v-if="cell.whole !== undefined"><span class="whole">{{ cell.whole }}</span><span class="fraction" :style="{ width: `${fractionWidthsOf[column.path]}ch` }">{{ cell.fraction }}</span></template>
             <span v-else-if="cell.hover" :title="cell.hover">{{ cell.text }}</span>
@@ -536,12 +556,13 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   backdrop-filter: blur(8px);
 }
 .assignee { display: inline-flex; align-items: center; }
+.task-list :deep(thead th) .column-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
 .sort-button { text-transform: none; letter-spacing: normal; font-weight: inherit; padding-inline: 4px; }
 .claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
 .claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
 /* Every row is as high as rowHeight in taskWindow.ts says, so the scroll bar matches the rows. */
 .task-list :deep(tbody tr) { height: 48px; }
-.task-list :deep(tbody td) { padding-block: 0; white-space: nowrap; overflow: hidden; }
+.task-list :deep(tbody td) { padding-block: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .task-list :deep(tbody tr.list-notice) { height: auto; background: rgba(var(--v-theme-warning), 0.15); }
 .task-list :deep(tbody tr.list-notice td) { padding: 12px 16px; white-space: normal; }
 .task-list :deep(tbody tr.space), .task-list :deep(tbody tr.space td), .task-list :deep(tbody tr.empty-row td) { padding: 0; border: 0; }

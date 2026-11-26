@@ -205,3 +205,37 @@ test('COL-013 a cell whose value is an object shows a short note, not [object Ob
   await switchToGerman(page);
   await expect(cell).toHaveText('Diese Spalte braucht einen Typ.');
 });
+
+test('COL-016 the column function of a module is called for every loaded row, with that row', async ({ page }) => {
+  await openTheCockpit(page, [taxi('a'), taxi('b'), taxi('c')], () =>
+    page.route('**/wm/react-module/entries/UserTaskList-*.js*', (route) =>
+      route.fulfill({
+        body: `export const userTaskListColumns = (row) => {
+          (window.rowsListed ??= []).push(row);
+          return [{ title: { en: 'Pick-up' }, path: 'details.pickUp' }];
+        };`,
+        contentType: 'text/javascript',
+      })));
+
+  await expect.poll(() => page.evaluate(() => (window as unknown as { rowsListed?: { id: string }[] }).rowsListed?.map((row) => row.id).sort())).toEqual(['a', 'b', 'c']);
+  const first = await page.evaluate(() => (window as unknown as { rowsListed: { id: string; title: object }[] }).rowsListed.find((row) => row.id === 'a'));
+  expect(first?.title).toEqual({ en: 'Check a' });
+});
+
+test('COL-020 only the modules of loaded rows are asked for their list part, and a part is loaded once per build', async ({ page }) => {
+  await answerTheCockpit(page, [taxi('a'), taxi('b'), taxi('c')]);
+  const served = await serveTheModules(page, moduleIds);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+
+  const listParts = () => served.asked.filter((path) => /UserTaskList-/.test(path));
+  expect(listParts().filter((path) => path.startsWith('react-module/'))).toHaveLength(1);
+  expect(listParts().filter((path) => !path.startsWith('react-module/'))).toEqual([]);
+
+  await page.getByRole('button', { name: /search|reset/i }).first().isVisible();
+  await page.reload();
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+  expect(listParts().filter((path) => path.startsWith('react-module/'))).toHaveLength(2);
+});
