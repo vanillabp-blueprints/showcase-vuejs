@@ -88,5 +88,6 @@ export const fr: Partial<Texts> = {
   taskHasNoForm: "Le module n'a pas de formulaire pour cette tâche.",
   caseNotLoaded: "Le dossier n'a pas pu être chargé.",
   caseHasNoPage: "Le module n'a pas de page pour ce dossier.",
+  caseChangedBy: '{user} a modifié ce dossier.',
   giveBack: 'Rendre',
 };

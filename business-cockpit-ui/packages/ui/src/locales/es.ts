@@ -88,5 +88,6 @@ export const es: Partial<Texts> = {
   taskHasNoForm: 'El módulo no tiene formulario para esta tarea.',
   caseNotLoaded: 'No se pudo cargar el caso.',
   caseHasNoPage: 'El módulo no tiene página para este caso.',
+  caseChangedBy: '{user} ha cambiado este caso.',
   giveBack: 'Devolver',
 };

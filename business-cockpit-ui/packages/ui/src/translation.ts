@@ -36,6 +36,7 @@ export type Texts = {
   taskHasNoForm: string;
   caseNotLoaded: string;
   caseHasNoPage: string;
+  caseChangedBy: string;
   giveBack: string;
   filterOpen: string;
   filterAllOpen: string;

@@ -1,5 +1,6 @@
 import { tellListeners, tellServerListeners } from './taskChangeListeners';
-import { UpdatesApi, type UserTaskUpdate } from './generated/cockpit-gui-api';
+import { tellCaseListeners } from './openCaseChanges';
+import { UpdatesApi, type UserTaskUpdate, type WorkflowUpdate } from './generated/cockpit-gui-api';
 
 // The update stream tells which kind of entity changed, with the name of the event. It is
 // opened once per tab. The generated client connects again by itself when the stream ends.
@@ -8,6 +9,7 @@ export const listenToUpdates = async (onUpdateOfKind: (kind: string) => void): P
     onSseEvent: ({ event, data }) => {
       if (!event || event === 'ping') return;
       if (event === 'UserTask') tellTheLists(data as unknown as UserTaskUpdate[]);
+      if (event === 'Workflow') tellCaseListeners((data as unknown as WorkflowUpdate[]).map(({ event }) => event));
       onUpdateOfKind(event);
     },
   });

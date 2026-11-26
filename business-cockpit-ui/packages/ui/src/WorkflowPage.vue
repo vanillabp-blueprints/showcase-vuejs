@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { BcPageParts, BcWorkflow, DrawnAreas } from '@acme/bc-module-host';
+import { whenServerReportsCaseChange } from './openCaseChanges';
 import { signedInUser } from './currentUser';
+import { showToast } from './cockpitOverlays';
 import { moduleHost, registerLateModule } from './moduleHost';
 import { openWorkflow } from './openWorkflow';
 import PartNote from './PartNote.vue';
@@ -78,7 +80,20 @@ watch(() => props.id, show, { immediate: true });
 // A change of the case gives its web components the case again.
 watch(openWorkflow, (workflow) => drawn.forEach((element) => Object.assign(element, { workflow })));
 
+// The server reports a change of the open case: it is read again, and the user hears of a change by somebody else.
+const stopHearing = whenServerReportsCaseChange(async (events) => {
+  const id = props.id;
+  const changes = events.filter((event) => event.id === id && event.type === 'UPDATE');
+  if (changes.length === 0 || state.value !== 'drawn') return;
+  const workflow = await readWorkflow(id).catch(() => undefined);
+  if (!workflow || id !== props.id) return;
+  openWorkflow.value = workflow;
+  const other = changes.find(({ initiatorKind, initiator }) => initiatorKind === 'USER' && initiator !== signedInUser.value?.id);
+  if (other) showToast({ level: 'info', sticky: true, text: texts().caseChangedBy.replace('{user}', other.initiator ?? '') });
+});
+
 onBeforeUnmount(() => {
+  stopHearing();
   clear();
   openWorkflow.value = undefined;
 });

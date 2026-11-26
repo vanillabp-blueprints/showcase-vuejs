@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answerTheCockpit, clara, task } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
+import { names } from '../../../e2e/modules/vue-module/src/names.js';
 
 const loanCase = (id: string, extra: object = {}) => ({
   id,
@@ -131,4 +132,165 @@ test('NAV-004 a case page opened by its address in a new browser shows the case'
   await expect(page).toHaveURL(/\/workflows\/w1$/);
   await expect(page.getByText('Loan of Ada')).toBeVisible();
   await context.close();
+});
+
+const caseRequest = /\/gui\/api\/v1\/workflow\/w1(\?.*)?$/;
+const dataEntry = '**/wm/vue-module/entries/WorkflowPage-*.js*';
+const pageEntry = '**/wm/vue-module/entries/LoanPage-*.js*';
+const loadingSign = (page: Page) => page.getByTestId('loading-sign');
+const partNote = (page: Page) => page.getByTestId('part-note');
+
+const slowly = (page: Page, pattern: string | RegExp, milliseconds: number) =>
+  page.route(pattern, async (route) => {
+    await new Promise((done) => setTimeout(done, milliseconds));
+    await route.fallback();
+  });
+
+const failOnce = async (page: Page, pattern: string | RegExp) => {
+  let failed = false;
+  await page.route(pattern, (route) => (failed ? route.fallback() : ((failed = true), route.abort())));
+};
+
+test('WP-009 the note of an open case is an input field in the header at once, behind no button', async ({ page }) => {
+  await answerCases(page, [loanCase('w1', { note: 'Call back' })]);
+  await page.goto('/workflows/w1');
+  await expect(header(page).getByRole('textbox', { name: 'Note' })).toBeVisible();
+  await expect(header(page).getByRole('textbox', { name: 'Note' })).toHaveValue('Call back');
+  await expect(header(page).getByRole('button', { name: 'Note' })).toHaveCount(0);
+});
+
+test('WP-010 opening a case shows a loading state of its own while the case loads, while the data entry loads and while the visual entry loads', async ({ page }) => {
+  await answerCases(page, [loanCase('w1')]);
+  for (const slow of [caseRequest, dataEntry, pageEntry]) await slowly(page, slow, 900);
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { stepsSeen: seen });
+    new MutationObserver(() => {
+      const step = document.querySelector('[data-testid="loading-sign"]')?.getAttribute('data-step');
+      if (step && seen.at(-1) !== step) seen.push(step);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto('/workflows/w1');
+  await expect(page.getByText('Loan of Ada')).toBeVisible();
+  await expect(loadingSign(page)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { stepsSeen: string[] }).stepsSeen)).toEqual(['workflow', 'ask', 'draw']);
+});
+
+test('WP-010 a case which does not load, a data entry and a visual entry which fail show a note with a retry button, and the retry shows the page', async ({ page }) => {
+  await answerCases(page, [loanCase('w1')]);
+  await failOnce(page, caseRequest);
+  await page.goto('/workflows/w1');
+  await expect(partNote(page)).toContainText('The case could not be loaded');
+  await page.getByTestId('part-retry').click();
+  await expect(page.getByText('Loan of Ada')).toBeVisible();
+  await expect(partNote(page)).toHaveCount(0);
+
+  for (const pattern of [dataEntry, pageEntry]) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    const fresh = await page.context().newPage();
+    await answerCases(fresh, [loanCase('w1')]);
+    await failOnce(fresh, pattern);
+    await fresh.goto('/workflows/w1');
+    await expect(partNote(fresh)).toContainText('vue-module');
+    await fresh.getByTestId('part-retry').click();
+    await expect(fresh.getByText('Loan of Ada')).toBeVisible();
+    await expect(partNote(fresh)).toHaveCount(0);
+    await fresh.close();
+  }
+});
+
+test('WP-011 the header of an open case shows neither the title nor the business id', async ({ page }) => {
+  await answerCases(page, [loanCase('w1', { title: { en: 'Unmistakable title' }, businessId: 'BIZ-4711' })]);
+  await page.goto('/workflows/w1');
+  await expect(page.getByText('Loan of Ada')).toBeVisible();
+  await expect(header(page)).not.toContainText('Unmistakable title');
+  await expect(header(page)).not.toContainText('BIZ-4711');
+});
+
+const answerPageWith = (page: Page, elements: Record<string, string>) =>
+  page.route(dataEntry, (route) =>
+    route.fulfill({ body: `export const workflowPage = () => ({ entry: 'LoanPage', element: ${JSON.stringify(elements)} });`, contentType: 'text/javascript' }));
+
+const loanPartOf = (part: string) => names.workflow('LoanApproval', part);
+
+test('WP-012 the web component of all is drawn when the object names no area of the page, and never together with areas', async ({ page }) => {
+  await answerCases(page, [loanCase('w1')]);
+  await answerPageWith(page, { all: loanPartOf('page'), somewhere: loanPartOf('actions') });
+  await page.goto('/workflows/w1');
+  await expect(area(page, 'all').getByText('Loan of Ada')).toBeVisible();
+  await expect(page.getByText('No action')).toHaveCount(0);
+  await expect(area(page, 'body')).toBeEmpty();
+});
+
+test('WP-012 the areas the page knows are drawn and all is not drawn next to them', async ({ page }) => {
+  await answerCases(page, [loanCase('w1')]);
+  await answerPageWith(page, { all: loanPartOf('actions'), body: loanPartOf('body') });
+  await page.goto('/workflows/w1');
+  await expect(area(page, 'body').getByText('Loan of Ada')).toBeVisible();
+  await expect(area(page, 'all')).toBeEmpty();
+  await expect(page.getByText('No action')).toHaveCount(0);
+});
+
+// The update stream of a test stays silent until the test delivers an update of one case.
+const answerTheStream = async (page: Page) => {
+  let release: (events: string) => void = () => undefined;
+  const opened = new Promise<string>((resolve) => { release = resolve; });
+  let connections = 0;
+  await page.route('**/gui/api/v1/updates', async (route) => {
+    connections += 1;
+    if (connections > 1) return;
+    await route.fulfill({ contentType: 'text/event-stream', body: await opened });
+  });
+  return (id: string, who: { initiator?: string; initiatorKind?: string }) =>
+    release(`event: Workflow\ndata: ${JSON.stringify([{ event: { id, name: 'Workflow', type: 'UPDATE', ...who }, source: 'Workflow', timestamp: 1, workflowModuleId: 'vue-module' }])}\n\n`);
+};
+
+test('WP-014 an update of the open case reads it again and gives its web components the new case; a person other than the user gets a toast which stays', async ({ page }) => {
+  const cases = [loanCase('w1')];
+  const { reads } = await answerCases(page, cases);
+  const deliver = await answerTheStream(page);
+  await page.goto('/workflows/w1');
+  await expect(page.getByText('Loan of Ada')).toBeVisible();
+  expect(reads).toHaveLength(1);
+
+  Object.assign(cases[0], { details: { applicant: 'Grace' } });
+  deliver('w1', { initiatorKind: 'USER', initiator: 'berta.boss' });
+  await expect(page.getByText('Loan of Grace')).toBeVisible();
+  expect(reads).toHaveLength(2);
+  const toast = page.getByTestId('toast-text-info');
+  await expect(toast).toContainText('berta.boss');
+  await page.waitForTimeout(6000);
+  await expect(toast).toBeVisible();
+  await toast.click();
+  await expect(toast).toHaveCount(0);
+});
+
+for (const [what, who] of [['the user itself', { initiatorKind: 'USER', initiator: 'clara.clerk' }], ['the system', { initiatorKind: 'SYSTEM' }], ['the cockpit', { initiatorKind: 'COCKPIT' }]] as const) {
+  test(`WP-014 an update made by ${what} reads the case again and shows no toast`, async ({ page }) => {
+    const cases = [loanCase('w1')];
+    await answerCases(page, cases);
+    const deliver = await answerTheStream(page);
+    await page.goto('/workflows/w1');
+    await expect(page.getByText('Loan of Ada')).toBeVisible();
+    Object.assign(cases[0], { details: { applicant: 'Grace' } });
+    deliver('w1', who);
+    await expect(page.getByText('Loan of Grace')).toBeVisible();
+    await expect(page.getByTestId('toasts').locator('[data-testid^="toast-text"]')).toHaveCount(0);
+  });
+}
+
+test('WP-015 the application header of an open case has the look of the state of the case, nothing is struck through, and a suspended case has no barrier', async ({ page }) => {
+  await answerCases(page, [
+    loanCase('done', { endedAt: '2026-01-02T08:00:00Z', endReason: 'COMPLETED' }),
+    loanCase('gone', { endedAt: '2026-01-02T08:00:00Z', endReason: 'CANCELLED' }),
+    loanCase('paused', { suspendedAt: '2026-01-02T08:00:00Z' }),
+    loanCase('live'),
+  ]);
+  for (const [id, state] of [['done', 'completed'], ['gone', 'cancelled'], ['paused', 'suspended'], ['live', 'active']] as const) {
+    await page.goto(`/workflows/${id}`);
+    await expect(page.getByText('Loan of Ada')).toBeVisible();
+    await expect(page.locator('.v-app-bar')).toHaveClass(new RegExp(`state-${state}`));
+    expect(await header(page).evaluate((element) => [element, ...element.querySelectorAll('*')].some((one) => getComputedStyle(one).textDecorationLine.includes('line-through')))).toBe(false);
+    await expect(page.getByTestId('barrier')).toHaveCount(0);
+  }
 });

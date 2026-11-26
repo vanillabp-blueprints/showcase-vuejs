@@ -88,5 +88,6 @@ export const en: Texts = {
   taskHasNoForm: 'The module has no form for this task.',
   caseNotLoaded: 'The case could not be loaded.',
   caseHasNoPage: 'The module has no page for this case.',
+  caseChangedBy: '{user} changed this case.',
   giveBack: 'Give back',
 };
