@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 const modulesFolder = join(import.meta.dirname, '../../../e2e/modules');
 const contentTypes: Record<string, string> = { '.json': 'application/json', '.js': 'text/javascript' };
@@ -11,7 +11,7 @@ export const registryEntryOf = (id: string) => ({ id, version: 1, uri: `/wm/${id
 
 // The built test modules are served as the simulator will serve them, below /wm/<id>/.
 // `registered` are the modules in the answer of GET /workflow-module, `late` those only GET /workflow-module/<id> knows.
-export const serveTheModules = async (page: Page, registered: string[] = moduleIds, late: string[] = []) => {
+export const serveTheModules = async (page: Page | BrowserContext, registered: string[] = moduleIds, late: string[] = []) => {
   const asked: string[] = [];
   const registryAsked: string[] = [];
   await page.route('**/gui/api/v1/workflow-module', (route) => {

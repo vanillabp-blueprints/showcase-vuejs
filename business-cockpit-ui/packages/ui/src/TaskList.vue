@@ -29,6 +29,7 @@ import PartNote from './PartNote.vue';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
 import { createColumnWidths, widthStyleOf } from './columnWidths';
 import { fractionWidthOf, valueCellOf } from './valueCell';
+import { openTaskInTab } from './taskTab';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
 import { whenTasksChange } from './taskChangeListeners';
 import { initialsOf, shortFormOf } from './userNames';
@@ -397,6 +398,11 @@ const saveNote = (task: UserTask) => {
 const isOpenedHere = (task: UserTask): boolean => rowLoadsEsModules(task) || task.uiUriType === UI_URI_TYPE_EXTERNAL;
 // An EXTERNAL task opens the address the module reported; any other task opens its page of the cockpit.
 const linkOfTask = (task: UserTask): string => task.uiUriType === UI_URI_TYPE_EXTERNAL ? addressOfTask(task) : `/tasks/${task.id}`;
+// A task opens in a tab the list keeps a reference to; an address of another site gets no reference.
+const relOfTask = (task: UserTask): string | undefined => task.uiUriType === UI_URI_TYPE_EXTERNAL ? 'noopener' : undefined;
+const openInTab = (event: MouseEvent, task: UserTask): void => {
+  if (task.uiUriType !== UI_URI_TYPE_EXTERNAL && !event.ctrlKey && !event.metaKey && !event.shiftKey) openTaskInTab(event, linkOfTask(task));
+};
 const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 </script>
 
@@ -446,7 +452,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         <td data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title" :style="widthOf('title')">
           <!-- A real link, and a task opens in a tab of its own. -->
-          <a v-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
+          <a v-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" :rel="relOfTask(task)" @click="openInTab($event, task)">{{ textOf(task.title, language) }}</a>
           <template v-else>
             <span>{{ textOf(task.title, language) }}</span>
             <span class="not-opened-here">{{ texts().cannotBeOpenedHere }}</span>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { counts } from './counts';
+import BackToListButton from './BackToListButton.vue';
 import HeaderParts from './HeaderParts.vue';
 import TaskHeaderActions from './TaskHeaderActions.vue';
 import type { User } from './generated/official-gui-api';
 import { noticeOfCount } from './listCap';
-import { screens } from './router';
+import { router, screens } from './router';
 import { numberFormatterOf } from './formatting';
 import { openTask } from './openTask';
 import { stateOf } from './taskRowLook';
@@ -12,6 +14,9 @@ import { language, texts } from './wording';
 
 defineProps<{ title: string; user: User; userName: string }>();
 defineEmits<{ openMenu: [] }>();
+
+// A task has the burger menu replaced by the way back to the list.
+const isTaskPage = computed(() => router.currentRoute.value.name === 'task');
 
 const toggleParts = [
   { screen: 'my-tasks', label: () => texts().myTasks, count: () => counts.myTasks },
@@ -37,7 +42,8 @@ const labelWithCount = (label: string, count: number | undefined): string =>
     <TaskHeaderActions />
     <HeaderParts :user="user" />
     <span data-testid="current-user" class="user">{{ userName }}</span>
-    <v-app-bar-nav-icon data-testid="menu-button" :aria-label="texts().openMenu" @click="$emit('openMenu')" />
+    <BackToListButton v-if="isTaskPage" />
+    <v-app-bar-nav-icon v-else data-testid="menu-button" :aria-label="texts().openMenu" @click="$emit('openMenu')" />
   </v-app-bar>
 </template>
 

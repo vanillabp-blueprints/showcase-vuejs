@@ -8,6 +8,11 @@ export type Texts = {
   language: string;
   logout: string;
   openMenu: string;
+  backToList: string;
+  inputMayBeLost: string;
+  stay: string;
+  leave: string;
+  listIsElsewhere: string;
   lists: string;
   columnBusinessId: string;
   columnCaseKind: string;

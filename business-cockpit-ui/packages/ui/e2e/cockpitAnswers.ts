@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test';
+import type { BrowserContext, Page, Request } from '@playwright/test';
 
 export const clara = { id: 'clara.clerk', display: 'Clara Clerk', displayShort: 'C. Clerk', email: 'clara@acme.test' };
 export const berta = { id: 'berta.boss', display: 'Berta Boss', displayShort: 'B. Boss', email: 'berta@acme.test' };
@@ -23,7 +23,8 @@ export const task = (id: string, extra: object = {}) => ({
 export type Change = { method: string; path: string; query: Record<string, string>; body: unknown };
 
 // The cockpit answers every request itself; what the list sends to change a task is collected.
-export const answerTheCockpit = async (page: Page, tasks: object[]) => {
+// A context answers for every tab it opens, a page for itself alone.
+export const answerTheCockpit = async (page: Page | BrowserContext, tasks: object[]) => {
   const changes: Change[] = [];
   const searched: string[] = [];
   await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: 404 }));
