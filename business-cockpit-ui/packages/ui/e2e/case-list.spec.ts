@@ -218,3 +218,55 @@ test('WL-012 the status line of the case list shows the legend of new, changed a
   const legend = page.getByTestId('status-line').getByTestId('legend');
   await expect(legend.getByTestId('legend-entry')).toHaveText(['New', 'Changed', 'Removed', 'Completed', 'Cancelled', 'Suspended']);
 });
+
+test('WL-013 the ended column shows for the filter Done only, and so for none of the open looks', async ({ page }) => {
+  await answerCases(page, [aCase('a'), aCase('b', ended)]);
+  await page.goto('/workflows');
+  await expect(rows(page)).toHaveCount(1);
+  expect(await headings(page)).not.toContain('Ended');
+  await page.getByTestId('status-line').getByRole('button', { name: /Done/ }).click();
+  await expect(rows(page).first()).toContainText('Ride b');
+  expect(await headings(page)).toContain('Ended');
+  await expect(rows(page).first().locator('td[data-column="endedAt"]')).not.toBeEmpty();
+  await page.getByTestId('status-line').getByRole('button', { name: /In progress/ }).click();
+  await expect(rows(page).first()).toContainText('Ride a');
+  expect(await headings(page)).not.toContain('Ended');
+  await expect(page.locator('td[data-column="endedAt"]')).toHaveCount(0);
+});
+
+test('WL-014 the case list is the list component of the tasks: one component, with search, sorting and a window of rows', async ({ page }) => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const sources = readdirSync('packages/ui/src');
+  expect(sources.filter((name) => /case|workflow/i.test(name) && /list/i.test(name))).toEqual([]);
+  const router = readFileSync('packages/ui/src/router.ts', 'utf8');
+  expect(router).toMatch(/path: '\/workflows', component: TaskList, props: \{ screen: 'cases' \}/);
+
+  const asked: { searchQueries?: unknown[]; sort?: string; sortAscending?: boolean; pageNumber: number; pageSize: number }[] = [];
+  await answerTheCockpit(page, []);
+  await serveTheModules(page, moduleIds);
+  await page.route(/\/gui\/api\/v1\/workflow(\?.*)?$/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const request = route.request().postDataJSON() as (typeof asked)[number];
+    asked.push(request);
+    const first = request.pageNumber * request.pageSize;
+    const shown = Array.from({ length: Math.max(0, Math.min(request.pageSize, 500 - first)) }, (_, index) => aCase(`c${first + index}`));
+    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: { number: request.pageNumber, size: request.pageSize, totalElements: 500, totalPages: 25 }, workflows: shown } });
+  });
+  await page.goto('/workflows');
+  await expect(rows(page).first()).toBeVisible();
+
+  const search = page.getByTestId('task-toolbar').getByRole('textbox', { name: 'Search' });
+  await search.fill('Meier');
+  await search.press('Enter');
+  await expect.poll(() => asked.at(-1)?.searchQueries).toEqual([{ query: 'Meier', caseInsensitive: true }]);
+  await page.getByTestId('task-toolbar').getByRole('button', { name: 'Clear' }).click();
+  await expect.poll(() => asked.at(-1)?.searchQueries ?? []).toEqual([]);
+
+  await page.locator('th[data-column="businessId"]').getByRole('button', { name: 'Business ID', exact: true }).click();
+  await expect.poll(() => asked.at(-1)?.sort).toBe('businessId');
+
+  await page.locator('.v-table__wrapper').evaluate((wrapper) => { wrapper.scrollTop = 400 * 48; });
+  await expect.poll(() => asked.some((one) => one.pageNumber >= 19)).toBe(true);
+  expect(asked.every((one) => one.pageSize === 20)).toBe(true);
+  expect(await rows(page).count()).toBeLessThan(100);
+});
