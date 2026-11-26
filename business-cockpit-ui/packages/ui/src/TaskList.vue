@@ -22,6 +22,11 @@ import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { UI_URI_TYPE_EXTERNAL } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
+import { columnsOfWindow, headingOf, valueAt } from './moduleColumns';
+import { createModuleColumns } from './moduleColumnsOfList';
+import PartNote from './PartNote.vue';
+import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
+import { fractionWidthOf, valueCellOf } from './valueCell';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
 import { whenTasksChange } from './taskChangeListeners';
 import { initialsOf, shortFormOf } from './userNames';
@@ -196,6 +201,16 @@ const taskAtRow = (row: number): UserTask | undefined => pages.value[pageOfRow(r
 watch(() => drawnRows.value.map(taskAtRow), (rows) => rows.forEach((row) => row && prepareRow(row)), { immediate: true });
 const spaceAbove = computed(() => (drawnRows.value[0] ?? 0) * rowHeight);
 const spaceBelow = computed(() => (listedRows.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
+
+// The columns of the modules follow the rows of the window; a module whose list part failed keeps a column for its note.
+const moduleColumns = createModuleColumns();
+watch(tasks, (rows) => rows.forEach(moduleColumns.ask), { immediate: true });
+const columnsOfModules = computed(() => columnsOfWindow(tasks.value.map((task) => moduleColumns.answers.get(task.id))));
+const failedModules = computed(() => [...moduleColumns.failures].filter(([id]) => tasks.value.some((task) => task.workflowModuleId === id)));
+const columnCount = computed(() => columns.value.length + columnsOfModules.value.length + failedModules.value.length);
+const valueCellsOf = (path: string) => tasks.value.map((task) => valueCellOf(valueAt(task, path), language.value, texts()));
+const fractionWidthsOf = computed(() => Object.fromEntries(columnsOfModules.value.map((column) => [column.path, fractionWidthOf(valueCellsOf(column.path))])));
+const retryModule = (workflowModuleId: string) => moduleColumns.retry(workflowModuleId, tasks.value);
 
 const isShown = (path: string): boolean => columns.value.some((column) => column.path === path);
 const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
@@ -395,12 +410,14 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           <template v-else-if="column.heading">{{ texts()[column.heading] }}</template>
           <ColumnFilter v-if="column.filterable" :term="termOf(column)" @filter="filterBy(column, $event)" />
         </th>
+        <th v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path">{{ headingOf(column, language) }}</th>
+        <th v-for="[id] in failedModules" :key="id" :data-failed-module="id" />
       </tr>
     </thead>
     <tbody>
-      <tr v-if="spaceAbove > 0" class="space" :style="{ height: `${spaceAbove}px` }"><td :colspan="columns.length" /></tr>
+      <tr v-if="spaceAbove > 0" class="space" :style="{ height: `${spaceAbove}px` }"><td :colspan="columnCount" /></tr>
       <template v-for="row in drawnRows" :key="taskAtRow(row)?.id ?? `empty-${row}`">
-      <tr v-if="!taskAtRow(row)" class="empty-row"><td :colspan="columns.length" /></tr>
+      <tr v-if="!taskAtRow(row)" class="empty-row"><td :colspan="columnCount" /></tr>
       <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
         <td data-column="id"><v-checkbox-btn :model-value="selected.has(task.id)" :aria-label="texts().selectRow" @update:model-value="select(task, $event)" /></td>
         <td data-column="businessId">{{ task.businessId }}</td>
@@ -465,11 +482,27 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           </v-menu>
         </td>
         <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
+        <td v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :class="`align-${valueCellOf(valueAt(task, column.path), language, texts()).align}`">
+          <template v-for="cell in [valueCellOf(valueAt(task, column.path), language, texts())]" :key="column.path">
+            <template v-if="cell.whole !== undefined"><span class="whole">{{ cell.whole }}</span><span class="fraction" :style="{ width: `${fractionWidthsOf[column.path]}ch` }">{{ cell.fraction }}</span></template>
+            <template v-else>{{ cell.text }}</template>
+          </template>
+        </td>
+        <td v-for="[id, failed] in failedModules" :key="id" :data-failed-module="id">
+          <PartNote
+            v-if="task.workflowModuleId === id"
+            :note="noteOfFailure(failed.failure, id, texts())"
+            :can-try-again="canBeTriedAgain(failed.failure)"
+            :failed-times="failed.times"
+            :must-reload="needsReload(failed.failure)"
+            @retry="retryModule(id)"
+          />
+        </td>
       </tr>
       </template>
-      <tr v-if="spaceBelow > 0" class="space" :style="{ height: `${spaceBelow}px` }"><td :colspan="columns.length" /></tr>
+      <tr v-if="spaceBelow > 0" class="space" :style="{ height: `${spaceBelow}px` }"><td :colspan="columnCount" /></tr>
       <!-- Not an entry of the list: the list only knows that it is capped. -->
-      <tr v-if="isCapped(total)" class="list-notice" data-testid="list-notice"><td :colspan="columns.length">{{ noticeOfCappedList() }}</td></tr>
+      <tr v-if="isCapped(total)" class="list-notice" data-testid="list-notice"><td :colspan="columnCount">{{ noticeOfCappedList() }}</td></tr>
     </tbody>
   </v-table>
   <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
@@ -516,6 +549,9 @@ tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surfa
 td[data-column='title'] .not-opened-here { margin-inline-start: var(--space-2); color: rgba(var(--v-theme-on-surface), 0.7); font-size: 0.85em; }
 tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }
 tr.state-suspended { opacity: 0.6; }
+.align-left { text-align: left; }
+.align-right { text-align: right; font-variant-numeric: tabular-nums; }
+.fraction { display: inline-block; text-align: left; }
 .claim-box { visibility: hidden; flex: none; }
 td[data-column='assignee']:hover .claim-box, td[data-column='assignee']:focus-within .claim-box { visibility: visible; }
 .follow-up-cell { cursor: pointer; min-width: 100px; }
