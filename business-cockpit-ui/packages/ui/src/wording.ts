@@ -1,8 +1,9 @@
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import { es } from './locales/es';
 import { fr } from './locales/fr';
+import { languageSettingKey, settings } from './settings';
 import { defaultLanguage, translationOf, type Language, type TextKey, type Texts } from './translation';
 
 export type { Language };
@@ -22,3 +23,12 @@ export const language = ref<Language>(defaultLanguage);
 
 export const texts = (): Texts =>
   new Proxy({} as Texts, { get: (_, key) => translationOf(languageFiles, language.value, key as TextKey) });
+
+const isLanguage = (value: unknown): value is Language => languages.some((choice) => choice.code === value);
+
+// The language of the user holds in every browser, so it is a setting on the server.
+export const useTheLanguageOfTheUser = async (): Promise<void> => {
+  const chosen = await settings.get(languageSettingKey).catch(() => undefined);
+  if (isLanguage(chosen)) language.value = chosen;
+  watch(language, (changed) => settings.set(languageSettingKey, changed));
+};

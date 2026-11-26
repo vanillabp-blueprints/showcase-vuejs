@@ -54,7 +54,9 @@ const askForALaterRequest = (page: Page) =>
 test('AUTH-004 AUTH-010 a 401 on a later request loads the current address again as a whole page', async ({ page }) => {
   let loggedIn = true;
   await answerTheApp(page, () => ({ status: 200, body: clerk }));
-  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: 401 }));
+  // The settings of the user are read at the start, so only a request after the logout is refused.
+  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) =>
+    route.fulfill(loggedIn ? { status: 404 } : { status: 401 }));
   // The backend asks for the login before every page, so a page without a login is the login.
   const pageRequests: string[] = [];
   await page.route('**/some/screen**', (route) => {

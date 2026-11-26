@@ -8,6 +8,7 @@ import type { User } from './generated/official-gui-api';
 import { LoginApi } from './generated/cockpit-gui-api';
 import { router, screens } from './router';
 import { listenToUpdates } from './updates';
+import { useTheLanguageOfTheUser } from './wording';
 
 const currentUser = ref<User>();
 const title = ref('');
@@ -22,6 +23,7 @@ const isListScreen = (path: string): boolean => screens.some((screen) => screen.
 onMounted(async () => {
   const user = await loadCurrentUser();
   if (!user) return;
+  await useTheLanguageOfTheUser();
   title.value = (await new LoginApi().appInformation()).titleLong;
   // The requests go out before the header shows the user, so a page which is quiet after it
   // has nothing more to ask.
