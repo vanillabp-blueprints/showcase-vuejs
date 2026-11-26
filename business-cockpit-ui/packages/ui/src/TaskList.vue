@@ -13,14 +13,17 @@ import { language, texts } from './wording';
 const props = defineProps<{ screen: TaskScreen }>();
 
 const tasks = ref<UserTask[]>([]);
+const loadFailed = ref(false);
 const columns = computed<TaskColumn[]>(() => fixedColumnsOf(defaultPrimaryFilter));
 
 watch(
   () => props.screen,
   async (screen) => {
-    const loaded = await fetchFirstTasks(screen);
+    const loaded = await fetchFirstTasks(screen).catch(() => undefined);
     // The user may have gone to the other list while the answer was on its way.
-    if (screen === props.screen) tasks.value = loaded;
+    if (screen !== props.screen) return;
+    tasks.value = loaded ?? [];
+    loadFailed.value = loaded === undefined;
   },
   { immediate: true },
 );
@@ -72,9 +75,16 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       </tr>
     </tbody>
   </v-table>
+  <v-snackbar v-model="loadFailed" color="error">{{ texts().listNotLoaded }}</v-snackbar>
 </template>
 
 <style scoped>
+.task-list { height: calc(100vh - 64px); }
+/* Both scroll bars have their room always, so the list does not draw itself again when one appears. */
+.task-list :deep(.v-table__wrapper) { overflow-x: scroll; overflow-y: auto; scrollbar-gutter: stable; }
+.task-list :deep(table) { min-width: 900px; }
+/* One table, so the header scrolls sideways with the rows and stays on top when they scroll down. */
+.task-list :deep(thead th) { position: sticky; top: 0; z-index: 1; background: rgb(var(--v-theme-surface)); }
 /* White, so the rows read well; frosted where the page behind is not white. */
 .task-list {
   background: rgba(255, 255, 255, 0.85);

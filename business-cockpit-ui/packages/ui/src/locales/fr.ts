@@ -19,4 +19,5 @@ export const fr: Partial<Texts> = {
   columnFollowUp: 'Rappel',
   columnEnded: 'Terminée',
   taskListLabel: 'Tâches',
+  listNotLoaded: "La liste n'a pas pu être chargée.",
 };

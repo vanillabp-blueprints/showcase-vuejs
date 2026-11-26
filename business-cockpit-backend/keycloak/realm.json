@@ -181,6 +181,21 @@
       "groups": [
         "/clerks"
       ]
+    },
+    {
+      "username": "visitor",
+      "enabled": true,
+      "email": "visitor@acme.example",
+      "emailVerified": true,
+      "firstName": "Victor",
+      "lastName": "Visitor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "visitor",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

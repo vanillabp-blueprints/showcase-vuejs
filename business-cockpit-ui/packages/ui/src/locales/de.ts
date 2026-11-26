@@ -19,4 +19,5 @@ export const de: Partial<Texts> = {
   columnFollowUp: 'Wiedervorlage',
   columnEnded: 'Beendet',
   taskListLabel: 'Aufgaben',
+  listNotLoaded: 'Die Liste konnte nicht geladen werden.',
 };

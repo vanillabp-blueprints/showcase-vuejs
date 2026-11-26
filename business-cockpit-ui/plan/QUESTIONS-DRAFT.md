@@ -24,3 +24,9 @@ Default taken: `quay.io/keycloak/keycloak:26.0.7`, named in docker-compose.yaml 
 Which call counts My tasks?
 
 Default taken: the base path `/gui/api/v1/current-user` (client `clientOfMyTasks` in guiApiClients.ts). The other way is the base path `/gui/api/v1` with a filter on `assignee.id`; only counts.ts changes then.
+
+## Q-DRAFT-TEST-USER-VISITOR (S16)
+
+Which second user of the local realm proves that a user in no group sees nothing?
+
+Default taken: `visitor` with password `visitor`, no group, in `keycloak/realm.json`. It is for local use only, like `clerk`.

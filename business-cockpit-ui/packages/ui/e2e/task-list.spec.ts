@@ -173,3 +173,78 @@ test('COL-015 a module column with the path of a fixed column does not replace i
   expect(merged.map((column) => column.path)).toEqual([...fixed.map((column) => column.path), 'details.region']);
   expect(merged.find((column) => column.path === 'title')).toBe(fixed.find((column) => column.path === 'title'));
 });
+
+test('COL-017 a list wider than the window scrolls horizontally and the header scrolls with it', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  const scroller = page.locator('.task-list .v-table__wrapper');
+  expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  const headerCell = page.locator('[data-testid="task-header"] [data-column="note"]');
+  const rowCell = rowsOf(page).first().locator('[data-column="note"]');
+  const before = [(await headerCell.boundingBox())!.x, (await rowCell.boundingBox())!.x];
+  await scroller.evaluate((element) => { element.scrollLeft = 120; });
+  const after = [(await headerCell.boundingBox())!.x, (await rowCell.boundingBox())!.x];
+  expect(after[0]).toBeLessThan(before[0]);
+  expect(after[0] - before[0]).toBe(after[1] - before[1]);
+});
+
+test('COL-018 the room for both scroll bars is reserved, whether the list scrolls or not', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  // The test browser hides its scroll bars, so the rule is what can be checked: the style which reserves their room.
+  const style = await page.locator('.task-list .v-table__wrapper').evaluate((element) => ({
+    overflowX: getComputedStyle(element).overflowX,
+    gutter: getComputedStyle(element).scrollbarGutter,
+  }));
+  expect(style).toEqual({ overflowX: 'scroll', gutter: 'stable' });
+});
+
+test('COL-019 a date with a time shows the date, a space and the time, never the T', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1', { dueDate: '2026-01-01T08:30:15Z' })], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  const due = rowsOf(page).first().locator('[data-column="dueDate"] [title]');
+  const hover = await due.getAttribute('title');
+  expect(hover).toMatch(/^1\/1\/2026 8:30:15/);
+  expect(await rowsOf(page).first().innerText()).not.toMatch(/\dT\d/);
+  expect(hover).not.toMatch(/\dT\d/);
+});
+
+test('COL-021 each fixed column has the path of its field and a sort path the server accepts', async () => {
+  const { fixedColumnsOf, sortPathOf } = await import('../src/taskColumns');
+  const columns = fixedColumnsOf('ClosedTasksOnly');
+  const serverRule = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/;
+
+  expect(columns.find((column) => column.heading === 'columnCaseKind')?.path).toBe('workflowTitle');
+  expect(columns.find((column) => column.heading === 'columnTitle')?.path).toBe('title');
+  for (const column of columns) {
+    expect(sortPathOf(column, 'de')).toMatch(serverRule);
+  }
+  expect(sortPathOf(columns.find((column) => column.path === 'workflowTitle')!, 'de')).toBe('workflowTitle.de');
+  expect(sortPathOf(columns.find((column) => column.path === 'dueDate')!, 'de')).toBe('dueDate');
+});
+
+test('TL-033 a list that fails shows no rows and a toast without status code, and the next load tries again', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1')], [task('t9', { assignee: clara })]);
+  await page.route('**/gui/api/v1/usertask', (route) =>
+    route.fulfill({ status: 503, contentType: 'text/plain', body: 'database melted' }), { times: 1 });
+  await page.goto('/tasks');
+
+  await expect(page.getByRole('status').filter({ hasText: 'could not be loaded' })).toBeVisible();
+  await expect(page.getByRole('status')).not.toContainText(/503|melted/);
+  await expect(rowsOf(page)).toHaveCount(0);
+  await expect(page.getByTestId('task-header')).toBeVisible();
+
+  const toggle = page.getByTestId('list-toggle');
+  await toggle.getByRole('link', { name: /My tasks/ }).click();
+  await expect(rowsOf(page)).toHaveCount(1);
+  await toggle.getByRole('link', { name: /All tasks/ }).click();
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(rowsOf(page).first()).toContainText('Check t1');
+});

@@ -19,4 +19,5 @@ export const es: Partial<Texts> = {
   columnFollowUp: 'Seguimiento',
   columnEnded: 'Finalizada',
   taskListLabel: 'Tareas',
+  listNotLoaded: 'No se pudo cargar la lista.',
 };

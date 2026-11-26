@@ -19,4 +19,5 @@ export const en: Texts = {
   columnFollowUp: 'Follow-up',
   columnEnded: 'Ended',
   taskListLabel: 'Tasks',
+  listNotLoaded: 'The list could not be loaded.',
 };

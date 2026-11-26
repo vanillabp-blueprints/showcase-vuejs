@@ -19,6 +19,7 @@ export type Texts = {
   columnFollowUp: string;
   columnEnded: string;
   taskListLabel: string;
+  listNotLoaded: string;
 };
 
 export type TextKey = keyof Texts;

@@ -5,16 +5,20 @@ export type TaskColumn = {
   // the field of the GUI API, which is also what the list sorts and filters by
   path: string;
   heading?: TextKey;
+  // how the field is stored: a text per language is sorted by one language, a person by its sort name
+  kind?: 'text-per-language' | 'person';
 };
 
+type FixedColumn = TaskColumn & { path: keyof UserTask };
+
 // The order of the interview. The id column is the checkbox of the row and shows no id.
-const fixedColumns: TaskColumn[] = [
+const fixedColumns: FixedColumn[] = [
   { path: 'id' },
   { path: 'businessId', heading: 'columnBusinessId' },
-  { path: 'workflowTitle', heading: 'columnCaseKind' },
-  { path: 'title', heading: 'columnTitle' },
+  { path: 'workflowTitle', heading: 'columnCaseKind', kind: 'text-per-language' },
+  { path: 'title', heading: 'columnTitle', kind: 'text-per-language' },
   { path: 'dueDate', heading: 'columnDue' },
-  { path: 'assignee', heading: 'columnAssignee' },
+  { path: 'assignee', heading: 'columnAssignee', kind: 'person' },
   { path: 'candidateUsers', heading: 'columnCandidateUsers' },
   { path: 'note', heading: 'columnNotes' },
   { path: 'followUpDate', heading: 'columnFollowUp' },
@@ -31,6 +35,13 @@ const isShownIn = (column: TaskColumn, mode: UserTaskRetrieveMode): boolean => {
 
 export const fixedColumnsOf = (mode: UserTaskRetrieveMode): TaskColumn[] =>
   fixedColumns.filter((column) => isShownIn(column, mode));
+
+// The path the server sorts by; it refuses a path that names no field of the list.
+export const sortPathOf = (column: TaskColumn, language: Language): string => {
+  if (column.kind === 'text-per-language') return `${column.path}.${language}`;
+  if (column.kind === 'person') return `${column.path}.sort`;
+  return column.path;
+};
 
 // A text per language: the language of the user, then the default language, then any.
 export const textOf = (translatable: UserTask['title'] | undefined, language: Language): string =>
