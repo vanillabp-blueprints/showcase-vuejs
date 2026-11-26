@@ -24,3 +24,4 @@ Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output �
 | S11 (total tokens 65,518) | 1 min 14 s | 8 tool calls | n/a | n/a | n/a | n/a | n/a |
 | S12 (total tokens 62,157) | 1 min 20 s | 10 tool calls | n/a | n/a | n/a | n/a | n/a |
 | S13 (total tokens 70,219) | 1 min 54 s | 12 tool calls | n/a | n/a | n/a | n/a | n/a |
+| S14 (total tokens 121,128) | 3 min 41 s | 27 tool calls | n/a | n/a | n/a | n/a | n/a |
