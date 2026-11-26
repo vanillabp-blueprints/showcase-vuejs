@@ -37,3 +37,11 @@ Is the primary filter last chosen kept once, or once per list?
 
 Default taken: once per list, `bc:primaryFilter:all-tasks` and `bc:primaryFilter:my-tasks`. One shared key changes only `primaryFilterSettingKeyOf` in primaryFilters.ts.
 
+
+## ASK-ACT016 Is the header part of ACT-016 proven?
+
+Story: S23
+Date: 2026-11-26
+Default taken: ACT-016 is proven for the list only. The story that builds the header of an open task (slice `task-page`, TF- ids) must add the test that the header shows the same claim behaviour.
+Why this default: no task page existed in S23.
+Answer: open
