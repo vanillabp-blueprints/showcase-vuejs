@@ -413,3 +413,60 @@ test('TF-040 the header of an open task shows neither the task title nor what th
   await expect(header(page)).not.toContainText('Area: information');
   await expect(header(page)).not.toContainText('Task: t1');
 });
+
+test('TF-041 information scrolls on its own when it is too small and actions stays at the bottom of the visible height next to a long body', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 330 });
+  await answerTasks(page, [reviewTask('t1')]);
+  await page.goto('/tasks/t1');
+  await expect(area(page, 'body').getByText('Line 1', { exact: true })).toBeVisible();
+
+  const information = area(page, 'information');
+  const sizes = await information.evaluate((element) => ({ content: element.scrollHeight, shown: element.clientHeight }));
+  expect(sizes.content).toBeGreaterThan(sizes.shown);
+  await information.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  expect(await information.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  const actions = area(page, 'actions');
+  const bottomOf = async () => {
+    const box = (await actions.boundingBox())!;
+    return box.y + box.height;
+  };
+  await expect(actions.getByRole('button', { name: 'Send to information' })).toBeInViewport({ ratio: 1 });
+  const before = await bottomOf();
+  await area(page, 'body').evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  expect(await bottomOf()).toBe(before);
+  expect(before).toBeLessThanOrEqual(330);
+  expect(await actions.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test('TF-042 the header of an open task looks as the state of the task says, and nothing in it is struck through', async ({ page }) => {
+  const ended = '2026-01-02T09:00:00Z';
+  await answerTasks(page, [
+    reviewTask('active', { read: ended }),
+    reviewTask('completed', { read: ended, endedAt: ended, endReason: 'COMPLETED' }),
+    reviewTask('cancelled', { read: ended, endedAt: ended, endReason: 'CANCELLED' }),
+    reviewTask('suspended', { read: ended, suspendedAt: ended }),
+    reviewTask('cancelledSuspended', { read: ended, endedAt: ended, endReason: 'CANCELLED', suspendedAt: ended }),
+  ]);
+
+  const look = (id: string) => header(page).evaluate((bar) => {
+    const all = [bar, ...bar.querySelectorAll('*')].map((element) => getComputedStyle(element));
+    return {
+      grey: getComputedStyle(bar).backgroundColor !== 'rgb(255, 255, 255)',
+      lighter: Number(getComputedStyle(bar).opacity) < 1,
+      struck: all.some((style) => style.textDecorationLine.includes('line-through')),
+    };
+  }).then(async (found) => ({ ...found, id }));
+  const lookOf = async (id: string) => {
+    await page.goto(`/tasks/${id}`);
+    await expect(area(page, 'body').getByText('Line 1', { exact: true })).toBeVisible();
+    const { grey, lighter, struck } = await look(id);
+    return { grey, lighter, struck };
+  };
+
+  expect(await lookOf('active')).toEqual({ grey: false, lighter: false, struck: false });
+  expect(await lookOf('completed')).toEqual({ grey: true, lighter: false, struck: false });
+  expect(await lookOf('cancelled')).toEqual({ grey: true, lighter: false, struck: false });
+  expect(await lookOf('suspended')).toEqual({ grey: false, lighter: true, struck: false });
+  expect(await lookOf('cancelledSuspended')).toEqual({ grey: true, lighter: false, struck: false });
+});
