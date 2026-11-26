@@ -202,3 +202,20 @@ test('SRCH-033 the search stands after the tools and takes the rest of the toolb
     expect(toolbar.x + toolbar.width - (field.x + field.width)).toBeLessThanOrEqual(16);
   }
 });
+
+test('SRCH-034 a sort the server refuses shows the answer as it is and falls back to the default order', async ({ page }) => {
+  const asked = await recordWhatIsAsked(page);
+  await page.route(/\/gui\/api\/v1\/usertask$/, (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const { sort } = route.request().postDataJSON() as Sorted;
+    if (!sort) return route.fallback();
+    return route.fulfill({ status: 400, contentType: 'text/plain', body: 'Cannot sort by "title.en"' });
+  });
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await sortOn(page, 'title', 'Title');
+  await expect(page.locator('.v-snackbar').last()).toHaveText('Cannot sort by "title.en"');
+  await expect.poll(() => lastSort(asked)).toEqual({ sort: undefined, sortAscending: undefined });
+  await expect(headerOf(page, 'title')).not.toHaveAttribute('aria-sort', /ascending|descending/);
+  await expect(rowsOf(page)).toHaveCount(1);
+});

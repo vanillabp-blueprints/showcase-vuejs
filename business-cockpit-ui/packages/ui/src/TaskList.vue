@@ -53,6 +53,13 @@ const sortMarkOf = (column: TaskColumn): 'ascending' | 'descending' | 'none' => 
 const sortIconOf = (mark: 'ascending' | 'descending' | 'none'): string | undefined =>
   ({ ascending: mdiArrowUp, descending: mdiArrowDown, none: undefined })[mark];
 
+const notice = ref<string>();
+const noticeShown = computed({ get: () => !!notice.value, set: (shown) => { if (!shown) notice.value = undefined; } });
+
+const statusOfRefusal = (failure: unknown): number | undefined => (failure as { status?: number } | undefined)?.status;
+const badRequest = 400;
+const textOfRefusal = (failure: unknown): string => (failure as { message?: string }).message ?? '';
+
 const choose = (filter: PrimaryFilter) => {
   primaryFilter.value = filter;
   settings.set(primaryFilterSettingKeyOf(props.screen), filter);
@@ -70,9 +77,16 @@ watch(
         return;
       }
     }
-    const loaded = await fetchFirstTasks(screen, filter, queries, sorted).catch(() => undefined);
+    let refusal: unknown;
+    const loaded = await fetchFirstTasks(screen, filter, queries, sorted).catch((failure) => { refusal = failure; return undefined; });
     // The user may have gone to the other list or filter while the answer was on its way.
     if (screen !== props.screen || filter !== primaryFilter.value || queries !== searchQueries.value || sorted !== sort.value) return;
+    // A sort the server refuses is told as the server says it; the list goes back to its default order.
+    if (sorted && statusOfRefusal(refusal) === badRequest) {
+      notice.value = textOfRefusal(refusal);
+      sort.value = undefined;
+      return;
+    }
     tasks.value = loaded ?? [];
     loadFailed.value = loaded === undefined;
   },
@@ -94,11 +108,6 @@ const select = (task: UserTask, on: boolean | null) => {
 const selectedTasks = computed(() => tasks.value.filter((task) => selected.value.has(task.id)));
 const selectedIds = (): string[] => selectedTasks.value.map((task) => task.id);
 
-const notice = ref<string>();
-const noticeShown = computed({ get: () => !!notice.value, set: (shown) => { if (!shown) notice.value = undefined; } });
-
-const statusOfRefusal = (failure: unknown): number | undefined => (failure as { status?: number } | undefined)?.status;
-const badRequest = 400;
 const conflict = 409;
 
 const hasEnded = (task: UserTask): boolean => !!task.endedAt;
