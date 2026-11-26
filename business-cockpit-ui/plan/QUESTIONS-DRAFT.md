@@ -79,3 +79,11 @@ Default taken: yes, the files are taken from `@vanillabp/bc-module-kit` 0.1.0-sn
 Which values have the row-state tokens `--bc-row-*` of the theme?
 
 Default taken: plain green, amber, red, grey and the subtle text colour, with a dark variant; the user interface still uses the Vuetify colours for its rows. A later story that restyles rows switches to these tokens.
+
+## ASK-FLAKY-SRCH011 SRCH-011 fails once under load
+
+Story: S32
+Date: 2026-11-26
+Default taken: leave as is; the final test story (every checklist item has a passing test) stabilises it and TL-028 (ASK-FLAKY-TL028) by waiting for the condition instead of a fixed read. Do not loosen what the tests prove.
+Why this default: green when run alone, red once in a full run under load.
+Answer: open
