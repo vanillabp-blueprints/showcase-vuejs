@@ -7,6 +7,8 @@ export type TaskColumn = {
   heading?: TextKey;
   // how the field is stored: a text per language is sorted by one language, a person by its sort name
   kind?: 'text-per-language' | 'person';
+  // only these columns offer a filter
+  filterable?: boolean;
 };
 
 type FixedColumn = TaskColumn & { path: keyof UserTask };
@@ -14,13 +16,13 @@ type FixedColumn = TaskColumn & { path: keyof UserTask };
 // The order of the interview. The id column is the checkbox of the row and shows no id.
 const fixedColumns: FixedColumn[] = [
   { path: 'id' },
-  { path: 'businessId', heading: 'columnBusinessId' },
-  { path: 'workflowTitle', heading: 'columnCaseKind', kind: 'text-per-language' },
-  { path: 'title', heading: 'columnTitle', kind: 'text-per-language' },
+  { path: 'businessId', heading: 'columnBusinessId', filterable: true },
+  { path: 'workflowTitle', heading: 'columnCaseKind', kind: 'text-per-language', filterable: true },
+  { path: 'title', heading: 'columnTitle', kind: 'text-per-language', filterable: true },
   { path: 'dueDate', heading: 'columnDue' },
   { path: 'assignee', heading: 'columnAssignee', kind: 'person' },
   { path: 'candidateUsers', heading: 'columnCandidateUsers' },
-  { path: 'note', heading: 'columnNotes' },
+  { path: 'note', heading: 'columnNotes', filterable: true },
   { path: 'followUpDate', heading: 'columnFollowUp' },
   { path: 'endedAt', heading: 'columnEnded' },
 ];
@@ -36,7 +38,7 @@ const isShownIn = (column: TaskColumn, mode: UserTaskRetrieveMode): boolean => {
 export const fixedColumnsOf = (mode: UserTaskRetrieveMode): TaskColumn[] =>
   fixedColumns.filter((column) => isShownIn(column, mode));
 
-// The path the server sorts by; it refuses a path that names no field of the list.
+// The path the server sorts and filters by; it refuses a path that names no field of the list.
 export const sortPathOf = (column: TaskColumn, language: Language): string => {
   if (column.kind === 'text-per-language') return `${column.path}.${language}`;
   if (column.kind === 'person') return `${column.path}.sort`;

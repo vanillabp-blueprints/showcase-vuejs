@@ -56,6 +56,10 @@ export type Texts = {
   taskHasEnded: string;
   taskWasSuspended: string;
   anotherUserHoldsTask: string;
+  search: string;
+  clearSearch: string;
+  filterColumn: string;
+  resetSearches: string;
 };
 
 export type TextKey = keyof Texts;

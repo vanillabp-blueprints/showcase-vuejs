@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import ColumnFilter from './ColumnFilter.vue';
 import FollowUpForm from './FollowUpForm.vue';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
@@ -10,7 +11,8 @@ import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
 import { claim, claimOne, markAsRead, propose, readTask, removeCandidate, setFollowUp, startOfDay, writeNote, writeNoteOfOne } from './taskActions';
 import TaskToolbar from './TaskToolbar.vue';
-import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
+import { hasSearches, noSearches, searchQueriesOf, withColumnFilter, type Searches } from './taskSearch';
+import { fixedColumnsOf, sortPathOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { whenTasksChange } from './updates';
@@ -30,14 +32,23 @@ const chosenLastOn = async (screen: TaskScreen): Promise<PrimaryFilter> => {
   return isPrimaryFilter(chosen) ? chosen : defaultPrimaryFilter;
 };
 
+// The searches of the user; a new search or filter loads the list again.
+const searches = ref<Searches>(noSearches());
+const searchQueries = computed(() => searchQueriesOf(searches.value));
+const filterQueries = computed(() => searchQueriesOf({ ...searches.value, fullText: '' }));
+const searchFor = (fullText: string) => { searches.value = { ...searches.value, fullText }; };
+const filterBy = (column: TaskColumn, term: string) => { searches.value = withColumnFilter(searches.value, sortPathOf(column, language.value), term); };
+const termOf = (column: TaskColumn): string => searches.value.columnFilters[sortPathOf(column, language.value)] ?? '';
+const resetSearches = () => { searches.value = noSearches(); };
+
 const choose = (filter: PrimaryFilter) => {
   primaryFilter.value = filter;
   settings.set(primaryFilterSettingKeyOf(props.screen), filter);
 };
 
 watch(
-  () => [props.screen, primaryFilter.value] as const,
-  async ([screen, filter], previous) => {
+  () => [props.screen, primaryFilter.value, searchQueries.value] as const,
+  async ([screen, filter, queries], previous) => {
     // A list which opens first reads the primary filter it was left on.
     if (previous === undefined || previous[0] !== screen) {
       const chosen = await chosenLastOn(screen);
@@ -47,9 +58,9 @@ watch(
         return;
       }
     }
-    const loaded = await fetchFirstTasks(screen, filter).catch(() => undefined);
+    const loaded = await fetchFirstTasks(screen, filter, queries).catch(() => undefined);
     // The user may have gone to the other list or filter while the answer was on its way.
-    if (screen !== props.screen || filter !== primaryFilter.value) return;
+    if (screen !== props.screen || filter !== primaryFilter.value || queries !== searchQueries.value) return;
     tasks.value = loaded ?? [];
     loadFailed.value = loaded === undefined;
   },
@@ -217,6 +228,10 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 <template>
   <div class="task-screen">
   <TaskToolbar
+    :screen="screen"
+    :search-text="searches.fullText"
+    :filters="filterQueries"
+    :has-searches="hasSearches(searches)"
     :selected-count="selected.size"
     :has-ended="selectedTasks.some(hasEnded)"
     :has-suspended="selectedTasks.some(isSuspended)"
@@ -225,6 +240,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @mark="markSelected"
     @note="noteOnSelected"
     @follow-up="followUpOnSelected"
+    @search="searchFor"
+    @reset="resetSearches"
   />
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
@@ -232,6 +249,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         <th v-for="column in columns" :key="column.path" :data-column="column.path">
           <v-icon v-if="column.path === 'candidateUsers'" :icon="mdiAccountMultiple" :aria-label="texts()[column.heading!]" />
           <template v-else-if="column.heading">{{ texts()[column.heading] }}</template>
+          <ColumnFilter v-if="column.filterable" :term="termOf(column)" @filter="filterBy(column, $event)" />
         </th>
       </tr>
     </thead>

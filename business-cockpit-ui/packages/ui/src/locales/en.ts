@@ -56,4 +56,8 @@ export const en: Texts = {
   taskHasEnded: 'The task has ended.',
   taskWasSuspended: 'The task was suspended.',
   anotherUserHoldsTask: 'Another user holds the task.',
+  search: 'Search',
+  clearSearch: 'Clear',
+  filterColumn: 'Filter',
+  resetSearches: 'Reset searches and filters',
 };

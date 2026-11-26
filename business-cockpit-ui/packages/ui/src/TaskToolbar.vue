@@ -1,18 +1,31 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import type { Person } from './generated/official-gui-api';
+import { mdiFilterRemoveOutline } from '@mdi/js';
+import type { Person, SearchQuery } from './generated/official-gui-api';
 import FollowUpForm from './FollowUpForm.vue';
 import { findPersons } from './taskActions';
+import TaskSearchField from './TaskSearchField.vue';
+import type { TaskScreen } from './taskListFetch';
 import { shortFormOf } from './userNames';
 import { texts } from './wording';
 
-const props = defineProps<{ selectedCount: number; hasEnded: boolean; hasSuspended: boolean }>();
+const props = defineProps<{
+  screen: TaskScreen;
+  selectedCount: number;
+  hasEnded: boolean;
+  hasSuspended: boolean;
+  searchText: string;
+  filters: SearchQuery[];
+  hasSearches: boolean;
+}>();
 const emit = defineEmits<{
   claim: [];
   propose: [person: Person];
   mark: [unread: boolean];
   note: [text: string];
   followUp: [day: string | undefined];
+  search: [text: string];
+  reset: [];
 }>();
 
 const nothingSelected = () => props.selectedCount === 0;
@@ -109,6 +122,10 @@ const saveNote = () => {
         </v-card>
       </v-menu>
     </v-btn>
+
+    <v-btn variant="text" size="small" :disabled="!hasSearches" :prepend-icon="mdiFilterRemoveOutline" @click="emit('reset')">{{ texts().resetSearches }}</v-btn>
+
+    <TaskSearchField :screen="screen" :text="searchText" :filters="filters" @search="emit('search', $event)" />
   </div>
 </template>
 

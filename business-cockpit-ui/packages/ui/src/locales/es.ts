@@ -56,4 +56,8 @@ export const es: Partial<Texts> = {
   taskHasEnded: 'La tarea ha terminado.',
   taskWasSuspended: 'La tarea fue suspendida.',
   anotherUserHoldsTask: 'Otro usuario tiene la tarea.',
+  search: 'Buscar',
+  clearSearch: 'Borrar',
+  filterColumn: 'Filtrar',
+  resetSearches: 'Restablecer búsquedas y filtros',
 };

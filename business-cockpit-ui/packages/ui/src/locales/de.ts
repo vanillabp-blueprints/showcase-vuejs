@@ -56,4 +56,8 @@ export const de: Partial<Texts> = {
   taskHasEnded: 'Die Aufgabe ist beendet.',
   taskWasSuspended: 'Die Aufgabe wurde ausgesetzt.',
   anotherUserHoldsTask: 'Eine andere Person hält die Aufgabe.',
+  search: 'Suchen',
+  clearSearch: 'Leeren',
+  filterColumn: 'Filtern',
+  resetSearches: 'Suchen und Filter zurücksetzen',
 };
