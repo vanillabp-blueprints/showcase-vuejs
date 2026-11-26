@@ -31,6 +31,21 @@ export type Texts = {
   legendCompleted: string;
   legendCancelled: string;
   legendSuspended: string;
+  toolClaim: string;
+  toolPropose: string;
+  toolMarkAsRead: string;
+  toolMarkAsUnread: string;
+  toolNote: string;
+  toolbar: string;
+  searchPerson: string;
+  noPersonFound: string;
+  removeCandidate: string;
+  noteLabel: string;
+  save: string;
+  cancel: string;
+  claimTask: string;
+  selectRow: string;
+  actionFailed: string;
 };
 
 export type TextKey = keyof Texts;

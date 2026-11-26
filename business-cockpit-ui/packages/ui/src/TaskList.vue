@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { mdiAccount, mdiAccountMultiple } from '@mdi/js';
-import { computed, ref, watch } from 'vue';
+import { mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
+import { computed, nextTick, ref, watch } from 'vue';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
 import type { Person, UserTask } from './generated/official-gui-api';
 import { defaultPrimaryFilter, isPrimaryFilter, primaryFilterSettingKeyOf, type PrimaryFilter } from './primaryFilters';
 import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
+import { claim, claimOne, markAsRead, propose, removeCandidate, writeNote, writeNoteOfOne } from './taskActions';
+import TaskToolbar from './TaskToolbar.vue';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
@@ -56,12 +58,84 @@ const isShown = (path: string): boolean => columns.value.some((column) => column
 const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
 const isClaimedByMe = (task: UserTask): boolean => !!task.assignee && task.assignee.id === signedInUser.value?.id;
 
+// The rows the user has ticked, by id; a row which leaves the loaded rows stays selected.
+const selected = ref<Set<string>>(new Set());
+const select = (task: UserTask, on: boolean | null) => {
+  const next = new Set(selected.value);
+  if (on) next.add(task.id);
+  else next.delete(task.id);
+  selected.value = next;
+};
+const selectedTasks = computed(() => tasks.value.filter((task) => selected.value.has(task.id)));
+const selectedIds = (): string[] => selectedTasks.value.map((task) => task.id);
+
+const actionFailed = ref(false);
+
+// An action shows its effect in the rows as soon as the server has accepted it.
+const act = async (call: () => Promise<void>, showEffect: () => void) => {
+  try {
+    await call();
+    showEffect();
+  } catch {
+    actionFailed.value = true;
+  }
+};
+
+const claimSelected = () => {
+  const affected = selectedTasks.value;
+  act(() => claim(props.screen, selectedIds()), () => affected.forEach((task) => { task.assignee = signedInUser.value; }));
+};
+
+const claimOrGiveBack = (task: UserTask, on: boolean | null) =>
+  act(() => claimOne(props.screen, task.id, !on), () => { task.assignee = on ? signedInUser.value : undefined; });
+
+const proposeSelected = (person: Person) => {
+  const affected = selectedTasks.value;
+  const proposedTo = (task: UserTask) => { task.candidateUsers = [...personsOf(task).filter((one) => one.id !== person.id), person]; };
+  act(() => propose(props.screen, selectedIds(), person), () => affected.forEach(proposedTo));
+};
+
+const remove = (task: UserTask, person: Person) =>
+  act(() => removeCandidate(props.screen, task.id, person), () => { task.candidateUsers = personsOf(task).filter((one) => one.id !== person.id); });
+
+const markSelected = (unread: boolean) => {
+  const affected = selectedTasks.value;
+  const readAt = unread ? undefined : new Date().toISOString();
+  act(() => markAsRead(props.screen, selectedIds(), unread), () => affected.forEach((task) => { task.read = readAt; }));
+};
+
+const noteOnSelected = (text: string) => {
+  const affected = selectedTasks.value;
+  act(() => writeNote(props.screen, selectedIds(), text), () => affected.forEach((task) => { task.note = text || undefined; }));
+};
+
+// The note of one row is written in its cell: a click opens the input, Enter or leaving it saves, Escape drops it.
+const noteBeingWritten = ref<{ id: string; text: string }>();
+const startNote = async (task: UserTask) => {
+  noteBeingWritten.value = { id: task.id, text: task.note ?? '' };
+  await nextTick();
+  document.querySelector<HTMLInputElement>('[data-testid="note-input"] input')?.focus();
+};
+const saveNote = (task: UserTask) => {
+  const writing = noteBeingWritten.value;
+  noteBeingWritten.value = undefined;
+  if (writing?.id !== task.id || writing.text === (task.note ?? '')) return;
+  act(() => writeNoteOfOne(props.screen, task.id, writing.text), () => { task.note = writing.text || undefined; });
+};
+
 const taskPageOf = (task: UserTask): string => `/tasks/${task.id}`;
 const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 </script>
 
 <template>
   <div class="task-screen">
+  <TaskToolbar
+    :selected-count="selected.size"
+    @claim="claimSelected"
+    @propose="proposeSelected"
+    @mark="markSelected"
+    @note="noteOnSelected"
+  />
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
@@ -73,7 +147,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     </thead>
     <tbody>
       <tr v-for="task in tasks" :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
-        <td data-column="id"><v-checkbox-btn :aria-label="textOf(task.title, language)" /></td>
+        <td data-column="id"><v-checkbox-btn :model-value="selected.has(task.id)" :aria-label="texts().selectRow" @update:model-value="select(task, $event)" /></td>
         <td data-column="businessId">{{ task.businessId }}</td>
         <td data-column="workflowTitle">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title">
@@ -82,22 +156,48 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         </td>
         <td data-column="dueDate"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
         <td data-column="assignee">
-          <span v-if="task.assignee" class="assignee">
+          <span class="assignee">
             <!-- The slot of the bar is always there, so the names stay aligned. -->
             <span class="claimed-slot"><span v-if="isClaimedByMe(task)" class="claimed-bar" data-testid="claimed-bar" /></span>
-            <span data-testid="assignee-name">{{ shortFormOf(task.assignee) }}</span>
-            <v-tooltip activator="parent" location="bottom">
-              <div>{{ task.assignee.display ?? task.assignee.id }}</div>
-              <div>{{ task.assignee.id }}</div>
-              <div v-if="task.assignee.email">{{ task.assignee.email }}</div>
-            </v-tooltip>
+            <span v-if="task.assignee" data-testid="assignee-name">{{ shortFormOf(task.assignee) }}
+              <v-tooltip activator="parent" location="bottom">
+                <div>{{ task.assignee.display ?? task.assignee.id }}</div>
+                <div>{{ task.assignee.id }}</div>
+                <div v-if="task.assignee.email">{{ task.assignee.email }}</div>
+              </v-tooltip>
+            </span>
+            <!-- Hidden until the mouse is over the cell, whether or not the details of the name show. -->
+            <v-checkbox-btn class="claim-box" :model-value="isClaimedByMe(task)" :aria-label="texts().claimTask" @update:model-value="claimOrGiveBack(task, $event)" />
           </span>
         </td>
         <td data-column="candidateUsers">
-          <v-icon v-if="personsOf(task).length === 1" :icon="mdiAccount" data-testid="candidates-one" />
-          <v-icon v-else-if="personsOf(task).length > 1" :icon="mdiAccountMultiple" data-testid="candidates-several" />
+          <span v-if="personsOf(task).length > 0" class="candidates">
+            <v-icon v-if="personsOf(task).length === 1" :icon="mdiAccount" data-testid="candidates-one" />
+            <v-icon v-else :icon="mdiAccountMultiple" data-testid="candidates-several" />
+            <v-menu activator="parent" open-on-hover :open-on-click="false" :close-on-content-click="false">
+              <v-card class="candidate-list" data-testid="candidate-list">
+                <div v-for="person in personsOf(task)" :key="person.id" class="candidate" :title="`${person.display ?? person.id}, ${person.id}${person.email ? `, ${person.email}` : ''}`">
+                  <span>{{ shortFormOf(person) }}</span>
+                  <v-btn :icon="mdiDelete" variant="text" size="x-small" :aria-label="`${texts().removeCandidate} ${shortFormOf(person)}`" @click="remove(task, person)" />
+                </div>
+              </v-card>
+            </v-menu>
+          </span>
         </td>
-        <td data-column="note">{{ task.note }}</td>
+        <td data-column="note" class="note-cell" @click="noteBeingWritten?.id === task.id || startNote(task)">
+          <v-text-field
+            v-if="noteBeingWritten?.id === task.id"
+            v-model="noteBeingWritten.text"
+            data-testid="note-input"
+            density="compact"
+            hide-details
+            :aria-label="texts().noteLabel"
+            @keydown.enter="saveNote(task)"
+            @keydown.esc="noteBeingWritten = undefined"
+            @blur="saveNote(task)"
+          />
+          <template v-else>{{ task.note }}</template>
+        </td>
         <td v-if="isShown('followUpDate')" data-column="followUpDate"><span :title="dateOf(task.followUpDate).hover">{{ dateOf(task.followUpDate).text }}</span></td>
         <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
       </tr>
@@ -106,6 +206,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
   </div>
   <v-snackbar v-model="loadFailed" color="error">{{ texts().listNotLoaded }}</v-snackbar>
+  <v-snackbar v-model="actionFailed" color="error">{{ texts().actionFailed }}</v-snackbar>
 </template>
 
 <style scoped>
@@ -128,5 +229,10 @@ tr.unread { font-weight: 700; }
 tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surface), 0.12); }
 tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }
 tr.state-suspended { opacity: 0.6; }
+.claim-box { visibility: hidden; flex: none; }
+td[data-column='assignee']:hover .claim-box, td[data-column='assignee']:focus-within .claim-box { visibility: visible; }
+.note-cell { cursor: text; min-width: 120px; }
+.candidates { display: inline-block; }
+.candidate { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 0 12px; }
 th[data-column='candidateUsers'], td[data-column='candidateUsers'] { width: 40px; padding-inline: 4px; text-align: center; }
 </style>
