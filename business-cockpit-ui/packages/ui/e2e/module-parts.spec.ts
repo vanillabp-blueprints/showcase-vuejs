@@ -38,6 +38,8 @@ const openTheCockpit = async (page: Page, registered: string[]) => {
 
 // The header asks every registered module as soon as it shows; a test which registers another module waits for that.
 const openWithTheHeaderAsked = async (page: Page, registered: string[]) => {
+  // The dev server sends hundreds of source files, and the default buffer of 250 entries would drop the later files of the modules.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
   const { open } = await openTheCockpit(page, registered);
   const headerAsked = page.waitForRequest(/vue-module\/bc-manifest/);
   await open();

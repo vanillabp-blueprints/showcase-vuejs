@@ -29,9 +29,14 @@ watch(() => overlays.dialog, async (dialog) => {
       :data-testid="`toast-${toast.level}`"
       location="bottom"
       @update:model-value="dismissToast(toast.id)"
-      @click="dismissToast(toast.id)"
     >
-      {{ toast.text }}
+      <div :data-testid="`toast-text-${toast.level}`" class="toast-text" @click="dismissToast(toast.id)">{{ toast.text }}</div>
     </v-snackbar>
   </div>
 </template>
+
+<style scoped>
+.toast-text {
+  cursor: pointer;
+}
+</style>

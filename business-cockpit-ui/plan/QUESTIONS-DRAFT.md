@@ -85,3 +85,11 @@ Date: 2026-11-26
 Default taken: EXT-043 is proven for list rows only. The task-page story (slice `task-page`) and the case-page story prove that the page of a user task or case loads its entries when it is shown.
 Why this default: no task page existed in S38.
 Answer: open
+
+## ASK-EXT056-PAGES Are the areas of a task page and a case page proven for EXT-056?
+
+Story: S40
+Date: 2026-11-26
+Default taken: EXT-056 is proven for the header (kind other), a dialog and, in the host unit test, for all four kinds by `propertiesOfPart`. The task-page and case-page stories must call `setUpPart` with `userTaskArea` or `workflowArea`, join each area at `pageBus` and prove the properties in the browser. The same holds for the second half of EXT-055 `page.sendTo` between real areas.
+Why this default: no task page and no case page existed in S40.
+Answer: open
