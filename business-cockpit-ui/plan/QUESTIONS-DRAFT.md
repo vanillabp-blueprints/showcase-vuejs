@@ -6,3 +6,9 @@
 Shall the base path of the GUI API be a build-time or a run-time value?
 
 Default taken: build-time, the Vite variable `VITE_GUI_API_BASE_PATH`, default `/gui/api/v1`. A run-time value (for example from `index.html`) can replace it later in `guiApiBasePath.ts` alone.
+
+## Q-DRAFT-DEV-SHELL-USER (S03)
+
+Which call chooses the user below `/dev-shell/user/**` of the simulator?
+
+Default taken: `PUT /dev-shell/user/{id}?groups=a,b` (POST works too). The dev shell simulator of VanillaBP is the original; the simulator adapts once a dev shell story needs the exact call.

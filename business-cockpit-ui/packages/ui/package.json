@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "generate": "openapi-ts -f ../../scripts/openapi-ts-client.config.mjs",
     "build": "npm run generate && vue-tsc --noEmit && vite build"
   },
