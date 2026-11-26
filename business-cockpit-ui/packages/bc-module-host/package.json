@@ -2,6 +2,7 @@
   "name": "@acme/bc-module-host",
   "version": "0.1.0-SNAPSHOT",
   "type": "module",
+  "publishConfig": { "access": "public" },
   "files": ["dist"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

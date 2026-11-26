@@ -20,7 +20,8 @@
     "prebuild": "npm run fetch:openapi",
     "build": "npm run build --workspaces --if-present && npm run build:jars",
     "build:jars": "node jars/build-jars.mjs",
-    "test": "node --test scripts/*.test.mjs"
+    "test": "node --test scripts/*.test.mjs packages/ui/test/*.test.mjs",
+    "set-version": "node scripts/set-version.mjs"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
