@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { mdiArrowDown, mdiArrowUp, mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ColumnFilter from './ColumnFilter.vue';
 import FollowUpForm from './FollowUpForm.vue';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
-import type { Person, UserTask } from './generated/official-gui-api';
+import type { Person, SearchQuery, UserTask } from './generated/official-gui-api';
 import { defaultPrimaryFilter, isPrimaryFilter, primaryFilterSettingKeyOf, type PrimaryFilter } from './primaryFilters';
 import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
@@ -14,15 +14,19 @@ import TaskToolbar from './TaskToolbar.vue';
 import { hasSearches, noSearches, searchQueriesOf, withColumnFilter, type Searches } from './taskSearch';
 import { fixedColumnsOf, sortPathOf, sortPathsOf, textOf, type TaskColumn } from './taskColumns';
 import { sortAfterClick, type Sort } from './taskSort';
-import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
+import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
+import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
 import { whenTasksChange } from './updates';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
 const props = defineProps<{ screen: TaskScreen }>();
 
-const tasks = ref<UserTask[]>([]);
+// The list holds the pages of its window only, by page number, and the total the server counts.
+const pages = ref<Record<number, UserTask[]>>({});
+const total = ref(0);
+const tasks = computed<UserTask[]>(() => Object.values(pages.value).flat());
 const loadFailed = ref(false);
 const primaryFilter = ref<PrimaryFilter>(defaultPrimaryFilter);
 const columns = computed<TaskColumn[]>(() => fixedColumnsOf(primaryFilter.value));
@@ -65,9 +69,92 @@ const choose = (filter: PrimaryFilter) => {
   settings.set(primaryFilterSettingKeyOf(props.screen), filter);
 };
 
+// What the list asks the server for in one look: the same filters and sort, and the timestamp of the first answer.
+type Look = { screen: TaskScreen; filter: PrimaryFilter; queries: SearchQuery[]; sorted: Sort; timestamp?: string; number: number };
+let look: Look | undefined;
+const onItsWay = new Set<number>();
+const pauseOfScrolling = 100;
+let scrollPause: ReturnType<typeof setTimeout> | undefined;
+
+const scrollTop = ref(0);
+const areaHeight = ref(0);
+const area = (): HTMLElement | null => document.querySelector('.task-list .v-table__wrapper');
+const measureArea = () => {
+  scrollTop.value = area()?.scrollTop ?? 0;
+  areaHeight.value = area()?.clientHeight ?? 0;
+};
+const visibleRows = computed(() => visibleRowsOf(scrollTop.value, areaHeight.value, total.value));
+const windowPages = () => windowOf(visibleRows.value, total.value);
+
+const dropFarPages = () => {
+  const held = windowPages();
+  pages.value = Object.fromEntries(Object.entries(pages.value).filter(([number]) => held.includes(Number(number))));
+};
+
+const loadPage = async (number: number) => {
+  const current = look;
+  if (!current || pages.value[number] || onItsWay.has(number)) return;
+  onItsWay.add(number);
+  try {
+    const answer = await fetchTasksPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp);
+    if (current !== look) return;
+    current.timestamp ??= answer.serverTimestamp;
+    total.value = answer.page.totalElements;
+    if (windowPages().includes(number)) pages.value = { ...pages.value, [number]: answer.userTasks };
+  } finally {
+    onItsWay.delete(number);
+  }
+};
+
+const missingPages = () => windowPages().filter((number) => !pages.value[number] && !onItsWay.has(number));
+const loadMissingPages = () => missingPages().forEach((number) => loadPage(number).catch(() => { loadFailed.value = true; }));
+
+// The window moves on next to what is held, as with the mouse wheel: load at once. After a jump wait until the scrolling pauses.
+const isNextToWindow = (number: number): boolean => [number - 1, number + 1].some((next) => pages.value[next] || onItsWay.has(next));
+
+const whenScrolled = () => {
+  measureArea();
+  dropFarPages();
+  clearTimeout(scrollPause);
+  if (missingPages().every(isNextToWindow)) loadMissingPages();
+  else scrollPause = setTimeout(loadMissingPages, pauseOfScrolling);
+};
+
+let stopWatchingArea: (() => void) | undefined;
+onMounted(() => {
+  const wrapper = area();
+  if (!wrapper) return;
+  const observer = new ResizeObserver(measureArea);
+  observer.observe(wrapper);
+  wrapper.addEventListener('scroll', whenScrolled);
+  stopWatchingArea = () => { observer.disconnect(); wrapper.removeEventListener('scroll', whenScrolled); };
+});
+onBeforeUnmount(() => {
+  stopWatchingArea?.();
+  clearTimeout(scrollPause);
+  look = undefined;
+});
+
+// A new look starts at the top with no rows and no timestamp; a reload of the same look stays where the user is.
+let looks = 0;
+const startLook = (screen: TaskScreen, filter: PrimaryFilter, queries: SearchQuery[], sorted: Sort, atTop: boolean): Look => {
+  look = { screen, filter, queries, sorted, number: ++looks };
+  onItsWay.clear();
+  pages.value = {};
+  if (atTop) {
+    total.value = 0;
+    const wrapper = area();
+    if (wrapper) wrapper.scrollTop = 0;
+  }
+  measureArea();
+  return look;
+};
+
+const reload = ref(0);
+
 watch(
-  () => [props.screen, primaryFilter.value, searchQueries.value, sort.value] as const,
-  async ([screen, filter, queries, sorted], previous) => {
+  () => [props.screen, primaryFilter.value, searchQueries.value, sort.value, reload.value] as const,
+  async ([screen, filter, queries, sorted, reloaded], previous) => {
     // A list which opens first reads the primary filter it was left on.
     if (previous === undefined || previous[0] !== screen) {
       const chosen = await chosenLastOn(screen);
@@ -77,21 +164,32 @@ watch(
         return;
       }
     }
+    const current = startLook(screen, filter, queries, sorted, previous === undefined || previous[4] === reloaded);
     let refusal: unknown;
-    const loaded = await fetchFirstTasks(screen, filter, queries, sorted).catch((failure) => { refusal = failure; return undefined; });
+    const firstPage = pageOfRow(visibleRows.value.first);
+    await loadPage(firstPage).catch((failure) => { refusal = failure; });
     // The user may have gone to the other list or filter while the answer was on its way.
-    if (screen !== props.screen || filter !== primaryFilter.value || queries !== searchQueries.value || sorted !== sort.value) return;
+    if (current !== look) return;
     // A sort the server refuses is told as the server says it; the list goes back to its default order.
     if (sorted && statusOfRefusal(refusal) === badRequest) {
       notice.value = textOfRefusal(refusal);
       sort.value = undefined;
       return;
     }
-    tasks.value = loaded ?? [];
-    loadFailed.value = loaded === undefined;
+    loadFailed.value = !!refusal;
+    if (!refusal) loadMissingPages();
   },
   { immediate: true },
 );
+
+// The rows drawn are the visible ones and a few more; a row whose page is not here yet is an empty line.
+const drawnRows = computed(() => {
+  const { first, last } = drawnRowsOf(visibleRows.value, total.value);
+  return Array.from({ length: Math.max(last - first + 1, 0) }, (_, offset) => first + offset);
+});
+const taskAtRow = (row: number): UserTask | undefined => pages.value[pageOfRow(row)]?.[row % pageSize];
+const spaceAbove = computed(() => (drawnRows.value[0] ?? 0) * rowHeight);
+const spaceBelow = computed(() => (total.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
 
 const isShown = (path: string): boolean => columns.value.some((column) => column.path === path);
 const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
@@ -118,7 +216,8 @@ const isHeldByOther = (task: UserTask): boolean => !!task.assignee && !isClaimed
 
 // The row shows the task as the server has it now.
 const redraw = (current: UserTask[]) => {
-  tasks.value = tasks.value.map((task) => current.find((one) => one.id === task.id) ?? task);
+  pages.value = Object.fromEntries(Object.entries(pages.value).map(([number, rows]) =>
+    [number, rows.map((task) => current.find((one) => one.id === task.id) ?? task)]));
 };
 
 const reasonOfConflict = (current: UserTask[]): string => {
@@ -204,8 +303,8 @@ const putOnFollowUp = (affected: UserTask[], day: string | undefined) => {
   const timestamp = day && startOfDay(day);
   const showEffect = () => {
     affected.forEach((task) => { task.followUpDate = timestamp; });
-    if (primaryFilter.value !== 'OpenTasksWithoutFollowUp') return;
-    tasks.value = tasks.value.filter((task) => !isPutAside(task));
+    if (primaryFilter.value !== 'OpenTasksWithoutFollowUp' || !affected.some(isPutAside)) return;
+    reload.value++;
   };
   act(() => setFollowUp(props.screen, affected.map((task) => task.id), timestamp), showEffect, affected);
 };
@@ -276,7 +375,10 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       </tr>
     </thead>
     <tbody>
-      <tr v-for="task in tasks" :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
+      <tr v-if="spaceAbove > 0" class="space" :style="{ height: `${spaceAbove}px` }"><td :colspan="columns.length" /></tr>
+      <template v-for="row in drawnRows" :key="taskAtRow(row)?.id ?? `empty-${row}`">
+      <tr v-if="!taskAtRow(row)" class="empty-row"><td :colspan="columns.length" /></tr>
+      <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
         <td data-column="id"><v-checkbox-btn :model-value="selected.has(task.id)" :aria-label="texts().selectRow" @update:model-value="select(task, $event)" /></td>
         <td data-column="businessId">{{ task.businessId }}</td>
         <td data-column="workflowTitle">{{ textOf(task.workflowTitle, language) }}</td>
@@ -337,6 +439,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         </td>
         <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
       </tr>
+      </template>
+      <tr v-if="spaceBelow > 0" class="space" :style="{ height: `${spaceBelow}px` }"><td :colspan="columns.length" /></tr>
     </tbody>
   </v-table>
   <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
@@ -372,6 +476,10 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 .sort-button { text-transform: none; letter-spacing: normal; font-weight: inherit; padding-inline: 4px; }
 .claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
 .claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
+/* Every row is as high as rowHeight in taskWindow.ts says, so the scroll bar matches the rows. */
+.task-list :deep(tbody tr) { height: 48px; }
+.task-list :deep(tbody td) { padding-block: 0; white-space: nowrap; overflow: hidden; }
+.task-list :deep(tbody tr.space), .task-list :deep(tbody tr.space td), .task-list :deep(tbody tr.empty-row td) { padding: 0; border: 0; }
 tr.unread { font-weight: 700; }
 tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surface), 0.12); }
 tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }

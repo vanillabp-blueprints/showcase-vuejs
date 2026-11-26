@@ -1,4 +1,4 @@
-import { OfficialTasklistApi, type SearchQuery, type UserTask } from './generated/official-gui-api';
+import { OfficialTasklistApi, type SearchQuery, type UserTasks } from './generated/official-gui-api';
 import { clientOfMyTasks } from './guiApiClients';
 import type { PrimaryFilter } from './primaryFilters';
 import { sortParametersOf, type Sort } from './taskSort';
@@ -10,12 +10,19 @@ export type TaskScreen = 'all-tasks' | 'my-tasks';
 const apiOf = (screen: TaskScreen): OfficialTasklistApi =>
   screen === 'my-tasks' ? new OfficialTasklistApi({ client: clientOfMyTasks }) : new OfficialTasklistApi();
 
-export const fetchFirstTasks = async (screen: TaskScreen, mode: PrimaryFilter, searchQueries: SearchQuery[] = [], sort: Sort = undefined): Promise<UserTask[]> => {
-  const answer = await apiOf(screen).getUserTasks({
-    userTasksRequest: { pageNumber: 0, pageSize, mode, ...(searchQueries.length > 0 && { searchQueries }), ...sortParametersOf(sort) },
+// The first page of a look at the list is asked without a timestamp; the answer names the one every later page sends.
+export const fetchTasksPage = (
+  screen: TaskScreen,
+  mode: PrimaryFilter,
+  searchQueries: SearchQuery[],
+  sort: Sort,
+  pageNumber: number,
+  initialTimestamp: string | undefined,
+): Promise<UserTasks> =>
+  apiOf(screen).getUserTasks({
+    initialTimestamp,
+    userTasksRequest: { pageNumber, pageSize, mode, ...(searchQueries.length > 0 && { searchQueries }), ...sortParametersOf(sort) },
   });
-  return answer.userTasks;
-};
 
 export const maxSuggestions = 20;
 

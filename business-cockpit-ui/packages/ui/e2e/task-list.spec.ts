@@ -19,7 +19,7 @@ const task = (id: string, extra: object = {}) => ({
   ...extra,
 });
 
-const firstPage = { number: 0, size: 20, totalElements: 2, totalPages: 1 };
+const firstPageOf = (tasks: object[]) => ({ number: 0, size: 20, totalElements: tasks.length, totalPages: 1 });
 
 type Requests = { all: unknown[]; mine: unknown[]; counts: { filters: { key: string; mode?: string }[] }[]; settingsWritten: Record<string, unknown> };
 
@@ -47,11 +47,11 @@ const answerTheCockpit = async (page: Page, allTasks: object[], myTasks: object[
   await page.route('**/gui/api/v1/updates', () => undefined);
   await page.route('**/gui/api/v1/usertask', (route) => {
     requests.all.push(route.request().postDataJSON());
-    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: firstPage, userTasks: allTasks } });
+    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: firstPageOf(allTasks), userTasks: allTasks } });
   });
   await page.route('**/gui/api/v1/current-user/usertask', (route) => {
     requests.mine.push(route.request().postDataJSON());
-    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: firstPage, userTasks: myTasks } });
+    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: firstPageOf(myTasks), userTasks: myTasks } });
   });
   return requests;
 };
@@ -384,7 +384,8 @@ test('TL-028 the status line is a footer below the rows and stays visible while 
   await answerTheCockpit(page, many, []);
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/tasks');
-  await expect(rowsOf(page)).toHaveCount(60);
+  // The list draws the rows near the visible area, not all 60.
+  await expect(rowsOf(page).first()).toBeVisible();
 
   const statusLine = statusLineOf(page);
   const lastRow = rowsOf(page).last();

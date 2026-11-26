@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { askForTheCountOfClosedTasks, countsOfPrimaryFilters } from './counts';
+import { numberFormatterOf } from './formatting';
 import { closedPrimaryFilter, offeredPrimaryFilters, type PrimaryFilter } from './primaryFilters';
 import type { TaskScreen } from './taskListFetch';
 import type { TextKey } from './translation';
-import { texts } from './wording';
+import { language, texts } from './wording';
 
 const props = defineProps<{ screen: TaskScreen; chosen: PrimaryFilter }>();
 defineEmits<{ choose: [filter: PrimaryFilter] }>();
@@ -23,7 +24,7 @@ const countOf = (mode: PrimaryFilter): number | undefined =>
 
 const labelOf = (mode: PrimaryFilter, label: TextKey): string => {
   const count = countOf(mode);
-  return count === undefined ? texts()[label] : `${texts()[label]} (${count})`;
+  return count === undefined ? texts()[label] : `${texts()[label]} (${numberFormatterOf(language.value).format(count)})`;
 };
 
 const legendEntries: { look: string; label: TextKey }[] = [

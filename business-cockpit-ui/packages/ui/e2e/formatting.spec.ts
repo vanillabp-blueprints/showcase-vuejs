@@ -34,3 +34,16 @@ test('I18N-005 numbers and dates are formatted for the language', () => {
   expect(dateFormatterOf('en').format(day)).toContain('3/5/2026');
   expect(dateFormatterOf('de').format(day)).toContain('5.3.2026');
 });
+
+test('I18N-007 the counts of the status line follow the chosen language, also after a switch', async ({ page }) => {
+  await answerTheCockpit(page);
+  await page.route('**/gui/api/v1/usertask', (route) =>
+    route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: { number: 0, size: 20, totalElements: 0, totalPages: 0 }, userTasks: [] } }));
+  await page.goto('/tasks');
+  const statusLine = page.getByTestId('status-line');
+
+  await expect(statusLine).toContainText('Open (1,234,567)');
+  await page.getByTestId('menu-button').click();
+  await page.getByRole('button', { name: 'Deutsch' }).click();
+  await expect(statusLine).toContainText('(1.234.567)');
+});
