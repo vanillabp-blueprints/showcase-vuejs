@@ -12,7 +12,15 @@ const sourceOfHost = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 
 /** A browser as far as the host needs it: the registry of web components and createElement. */
 function installBrowser(definedNames = []) {
   const registry = new Map(definedNames.map((name) => [name, class {}]));
-  globalThis.customElements = { get: (name) => registry.get(name), define: (name, element) => registry.set(name, element) };
+  const waiting = new Map();
+  globalThis.customElements = {
+    get: (name) => registry.get(name),
+    define: (name, element) => {
+      registry.set(name, element);
+      waiting.get(name)?.();
+    },
+    whenDefined: (name) => (registry.has(name) ? Promise.resolve() : new Promise((done) => waiting.set(name, done))),
+  };
   globalThis.document = { createElement: (name) => ({ localName: name }) };
 }
 
@@ -73,7 +81,7 @@ test('PKG-050 the host draws all when the module names no area of the cockpit, a
 
 test('PKG-050 an entry the manifest does not name asks nothing, and a missing web component is reported', async () => {
   installBrowser();
-  const host = hostOfFiles();
+  const host = hostOfFiles({ definedWithin: 50 });
   assert.equal(await host.ask('TaxiRide', 'UserTaskList', {}), undefined);
   await assert.rejects(host.draw('TaxiRide', { entry: 'Parts', element: 'taxi-ride-x-all' }), { code: 'ELEMENT_NOT_DEFINED' });
 });

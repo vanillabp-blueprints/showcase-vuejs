@@ -65,6 +65,12 @@ export type Texts = {
   clearSearch: string;
   filterColumn: string;
   resetSearches: string;
+  partLoadFailed: string;
+  partNotDefined: string;
+  partCannotBeCreated: string;
+  partWrongName: string;
+  partRetry: string;
+  partReload: string;
 };
 
 export type TextKey = keyof Texts;

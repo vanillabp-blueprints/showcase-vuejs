@@ -65,4 +65,10 @@ export const de: Partial<Texts> = {
   clearSearch: 'Leeren',
   filterColumn: 'Filtern',
   resetSearches: 'Suchen und Filter zurücksetzen',
+  partLoadFailed: 'Die Teile des Moduls {module} konnten nicht geladen werden.',
+  partNotDefined: 'Das Modul {module} hat die Web Component {element} seines Eintrags {entry} nicht rechtzeitig definiert.',
+  partCannotBeCreated: 'Die Web Component {element} des Moduls {module} konnte nicht erzeugt werden.',
+  partWrongName: 'Das Modul {module} nennt die Web Component {element}, die das Cockpit nicht annimmt.',
+  partRetry: 'Erneut versuchen',
+  partReload: 'Seite neu laden',
 };

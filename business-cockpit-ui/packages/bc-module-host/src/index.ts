@@ -15,16 +15,26 @@ export { answerRequests, type ActionHandler, type Actions } from './answer.ts';
 /** The areas of the page of a user task and of a case in this cockpit, besides `all`. */
 export const PAGE_AREAS: readonly string[] = Object.freeze(['body', 'information', 'actions']);
 
-export type HostErrorCode = 'MANIFEST_FAILED' | 'ENTRY_FAILED' | 'WRONG_ELEMENT_NAME' | 'ELEMENT_NOT_DEFINED';
+export type HostErrorCode = 'MANIFEST_FAILED' | 'ENTRY_FAILED' | 'WRONG_ELEMENT_NAME' | 'ELEMENT_NOT_DEFINED' | 'ELEMENT_FAILED';
+
+/** Where a failure happened: the entry and the web component are known once a part is drawn. */
+export interface HostErrorPlace {
+  entry?: string;
+  element?: string;
+}
 
 export class BcHostError extends Error {
   readonly code: HostErrorCode;
   readonly workflowModuleId: string;
+  readonly entry?: string;
+  readonly element?: string;
 
-  constructor(code: HostErrorCode, workflowModuleId: string, message: string) {
+  constructor(code: HostErrorCode, workflowModuleId: string, message: string, place: HostErrorPlace = {}) {
     super(`Workflow module "${workflowModuleId}": ${message}`);
     this.code = code;
     this.workflowModuleId = workflowModuleId;
+    this.entry = place.entry;
+    this.element = place.element;
   }
 }
 
@@ -35,7 +45,11 @@ export interface ModuleHostOptions {
   importModule?: (url: string) => Promise<Record<string, unknown>>;
   /** The areas this cockpit draws. Defaults to `PAGE_AREAS`. */
   areas?: readonly string[];
+  /** How long a web component may take to be defined once its visual entry is loaded, in milliseconds. Defaults to 10 seconds. */
+  definedWithin?: number;
 }
+
+const DEFINED_WITHIN_DEFAULT = 10_000;
 
 /** The web components of a part, by area. */
 export type DrawnAreas = { [area: string]: HTMLElement };
@@ -56,9 +70,11 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
   const readText = options.readText ?? readFromNetwork;
   const importModule = options.importModule ?? importFromNetwork;
   const areasOfCockpit = options.areas ?? PAGE_AREAS;
+  const definedWithin = options.definedWithin ?? DEFINED_WITHIN_DEFAULT;
   const manifestUrls = new Map<string, string>();
   const manifests = new Map<string, Promise<BcManifest>>();
   const loadedEntries = new Map<string, Promise<Record<string, unknown>>>();
+  const failedImports = new Map<string, number>();
 
   const manifestUrlOf = (workflowModuleId: string) => {
     const url = manifestUrls.get(workflowModuleId);
@@ -83,10 +99,15 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     const url = entryUrl(manifest, entry, manifestUrlOf(workflowModuleId));
     if (url === undefined) return undefined;
     if (!loadedEntries.has(url)) {
+      // Chromium keeps a failed import() of an address for the life of the page, so a retry asks for another address of the same file.
+      const failures = failedImports.get(url) ?? 0;
       loadedEntries.set(
         url,
-        importModule(url).catch((error: Error) => {
+        importModule(failures === 0 ? url : `${url}?retry=${failures}`).catch((error: Error) => {
+          // A retry reads the manifest again as well: the module may have been deployed again meanwhile.
           loadedEntries.delete(url);
+          failedImports.set(url, failures + 1);
+          manifests.delete(workflowModuleId);
           throw new BcHostError('ENTRY_FAILED', workflowModuleId, `the entry ${entry} (${url}) fails to load: ${error.message}`);
         }),
       );
@@ -102,6 +123,38 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     return Object.hasOwn(element, AREA_ALL) ? { [AREA_ALL]: element[AREA_ALL] } : undefined;
   };
 
+  /** Resolves once the browser defines the web component, and fails when that takes longer than the limit. */
+  const waitUntilDefined = async (workflowModuleId: string, entry: string, name: string): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tooLate = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new BcHostError(
+          'ELEMENT_NOT_DEFINED',
+          workflowModuleId,
+          `the entry ${entry} does not define the web component "${name}" within ${definedWithin / 1000} seconds.`,
+          { entry, element: name },
+        );
+        console.error(error.message);
+        reject(error);
+      }, definedWithin);
+    });
+    try {
+      await Promise.race([customElements.whenDefined(name), tooLate]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const createElementOf = (workflowModuleId: string, entry: string, name: string): HTMLElement => {
+    try {
+      return document.createElement(name);
+    } catch (error) {
+      const failure = new BcHostError('ELEMENT_FAILED', workflowModuleId, `the web component "${name}" of the entry ${entry} cannot be created: ${(error as Error).message}`, { entry, element: name });
+      console.error(failure.message);
+      throw failure;
+    }
+  };
+
   return {
     /** Tells the host where a module serves its manifest: the folder of `bc-manifest.json`, absolute or relative to the page. */
     register(workflowModuleId: string, baseUrl: string) {
@@ -112,6 +165,9 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
 
     /** Whether the host knows where the module serves its manifest. */
     isRegistered: (workflowModuleId: string) => manifestUrls.has(workflowModuleId),
+
+    /** The ids of the modules the host knows. */
+    registeredIds: (): string[] => [...manifestUrls.keys()],
 
     /** Step one. Calls the function a data entry exports; `undefined` when the module has no such entry. */
     async ask(workflowModuleId: string, entry: keyof typeof EXPORT_NAMES, ...args: unknown[]) {
@@ -153,16 +209,17 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       const prefix = `${elementPrefix(workflowModuleId)}-`;
       for (const name of Object.values(names)) {
         if (!name.startsWith(prefix)) {
-          throw new BcHostError('WRONG_ELEMENT_NAME', workflowModuleId, `the web component "${name}" does not start with "${prefix}".`);
+          throw new BcHostError('WRONG_ELEMENT_NAME', workflowModuleId, `the web component "${name}" does not start with "${prefix}".`, { entry: parts.entry, element: name });
         }
       }
-      await loadEntry(workflowModuleId, parts.entry);
+      const everyNameDefined = Object.values(names).every((name) => customElements.get(name));
+      if (!everyNameDefined) {
+        await loadEntry(workflowModuleId, parts.entry);
+        await Promise.all(Object.values(names).map((name) => waitUntilDefined(workflowModuleId, parts.entry, name)));
+      }
       const drawn: DrawnAreas = {};
       for (const [area, name] of Object.entries(names)) {
-        if (!customElements.get(name)) {
-          throw new BcHostError('ELEMENT_NOT_DEFINED', workflowModuleId, `the entry ${parts.entry} does not define the web component "${name}".`);
-        }
-        drawn[area] = document.createElement(name);
+        drawn[area] = createElementOf(workflowModuleId, parts.entry, name);
       }
       return drawn;
     },

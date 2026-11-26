@@ -65,4 +65,10 @@ export const en: Texts = {
   clearSearch: 'Clear',
   filterColumn: 'Filter',
   resetSearches: 'Reset searches and filters',
+  partLoadFailed: 'The parts of the module {module} could not be loaded.',
+  partNotDefined: 'The module {module} did not define the web component {element} of its entry {entry} in time.',
+  partCannotBeCreated: 'The web component {element} of the module {module} could not be created.',
+  partWrongName: 'The module {module} named the web component {element}, which the cockpit does not accept.',
+  partRetry: 'Try again',
+  partReload: 'Reload the page',
 };
