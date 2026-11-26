@@ -24,6 +24,10 @@ user-interface:
 
 business-cockpit:
   application-uri: http://localhost:8080
+  user-directory:
+    keycloak:
+      server-url: http://localhost:8180
+      client-secret: local-directory-secret
   jwt:
     # For local use only: openssl rand -base64 32
     hmacSHA256-base64: bG9jYWwta2V5LW9ubHktZm9yLXRoZS1kZXZlbG9wZXI=

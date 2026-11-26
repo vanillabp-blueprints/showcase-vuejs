@@ -34,6 +34,8 @@ user-interface:
   uri: ${USER_INTERFACE_URI}
 
 business-cockpit:
+  title-short: Cockpit
+  title-long: Business Cockpit
   application-uri: ${COCKPIT_URI}
   default-locale: en
   additional-properties:
@@ -44,3 +46,11 @@ business-cockpit:
       from: ${MAIL_FROM:cockpit@acme.example}
   jwt:
     hmacSHA256-base64: ${COCKPIT_JWT_KEY}
+  user-directory:
+    type: keycloak
+    keycloak:
+      server-url: ${KEYCLOAK_URL}
+      realm: business-cockpit
+      client-id: business-cockpit-directory
+      client-secret: ${KEYCLOAK_DIRECTORY_SECRET}
+      user-id: username
