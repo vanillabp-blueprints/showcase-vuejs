@@ -1,0 +1,26 @@
+export type Language = 'en' | 'de' | 'fr' | 'es';
+
+export type Texts = {
+  myTasks: string;
+  allTasks: string;
+  cases: string;
+  notifications: string;
+  language: string;
+  logout: string;
+  openMenu: string;
+  lists: string;
+};
+
+export type TextKey = keyof Texts;
+
+// The default language comes first, because it is the first fallback.
+export const defaultLanguage: Language = 'en';
+
+type LanguageFiles = Record<Language, Partial<Texts>>;
+
+// The chosen language, then the default language, then the first language there is.
+export const translationOf = (files: LanguageFiles, chosen: Language, key: TextKey): string => {
+  const candidates = [files[chosen], files[defaultLanguage], ...Object.values(files)];
+  const found = candidates.find((file) => file?.[key] !== undefined);
+  return found?.[key] ?? key;
+};
