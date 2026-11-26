@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answerTheCockpit, berta, clara, rowOfTask, rowsOf, task } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
+import { names } from '../../../e2e/modules/vue-module/src/names.js';
 
 const loanTask = (id: string, extra: object = {}) =>
   task(id, { workflowModuleId: 'vue-module', bpmnProcessId: 'LoanApproval', taskDefinition: 'approveLoan', details: { amount: 500 }, workflowModuleUri: '/wm/vue-module', ...extra });
@@ -259,4 +260,156 @@ test('TF-023 the note of an open task is an input field in the header, visible a
   await expect(note).toBeVisible();
   await expect(note).toHaveValue('Remember the phone call');
   await expect(actionsOf(page).getByRole('button', { name: 'Note' })).toHaveCount(0);
+});
+
+const loadingSign = (page: Page) => page.getByTestId('loading-sign');
+const partNote = (page: Page) => page.getByTestId('part-note');
+const taskRequest = /\/gui\/api\/v1\/usertask\/t1(\?.*)?$/;
+const dataEntry = '**/wm/vue-module/entries/UserTaskForm-*.js*';
+const loanEntry = '**/wm/vue-module/entries/ApproveLoanForm-*.js*';
+const reviewEntry = '**/wm/vue-module/entries/ReviewForm-*.js*';
+
+const slowly = (page: Page, pattern: string | RegExp, milliseconds: number) =>
+  page.route(pattern, async (route) => {
+    await new Promise((done) => setTimeout(done, milliseconds));
+    await route.fallback();
+  });
+
+const failOnce = async (page: Page, pattern: string | RegExp) => {
+  let failed = false;
+  await page.route(pattern, (route) => (failed ? route.fallback() : ((failed = true), route.abort())));
+};
+
+test('TF-025 opening a task shows a loading state of its own while the task loads, while the data entry loads and while the visual entry loads', async ({ page }) => {
+  await answerTasks(page, [loanTask('t1')]);
+  for (const slow of [taskRequest, dataEntry, loanEntry]) await slowly(page, slow, 900);
+  // A step may be over before a poll looks, so the page writes down every step its loading sign shows.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { stepsSeen: seen });
+    new MutationObserver(() => {
+      const step = document.querySelector('[data-testid="loading-sign"]')?.getAttribute('data-step');
+      if (step && seen.at(-1) !== step) seen.push(step);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto('/tasks/t1');
+
+  await expect(page.getByText('Amount: 500')).toBeVisible();
+  await expect(loadingSign(page)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { stepsSeen: string[] }).stepsSeen)).toEqual(['task', 'ask', 'draw']);
+});
+
+test('TF-026 a task which does not load shows a note with a retry button, and the retry shows the form', async ({ page }) => {
+  await answerTasks(page, [loanTask('t1')]);
+  await failOnce(page, taskRequest);
+  await page.goto('/tasks/t1');
+  await expect(partNote(page)).toContainText('The task could not be loaded');
+  await page.getByTestId('part-retry').click();
+  await expect(page.getByText('Amount: 500')).toBeVisible();
+  await expect(partNote(page)).toHaveCount(0);
+});
+
+test('TF-026 a task the module has no form for shows a note of its own and no retry button', async ({ page }) => {
+  await answerTasks(page, [loanTask('t1', { taskDefinition: 'unknownTask' })]);
+  await page.goto('/tasks/t1');
+  await expect(page.getByTestId('no-form')).toHaveText('The module has no form for this task.');
+  await expect(page.getByTestId('part-retry')).toHaveCount(0);
+  await expect(partNote(page)).toHaveCount(0);
+});
+
+for (const [what, pattern] of [['the data entry', dataEntry], ['the visual entry', loanEntry]] as const) {
+  test(`TF-026 ${what} which fails to load shows a note with a retry button, and the retry shows the form`, async ({ page }) => {
+    await answerTasks(page, [loanTask('t1')]);
+    await failOnce(page, pattern);
+    await page.goto('/tasks/t1');
+    await expect(partNote(page)).toContainText('vue-module');
+    await page.getByTestId('part-retry').click();
+    await expect(page.getByText('Amount: 500')).toBeVisible();
+    await expect(partNote(page)).toHaveCount(0);
+  });
+}
+
+test('TF-026 a web component not defined in time shows a note naming module, entry and web component', async ({ page }) => {
+  test.setTimeout(40_000);
+  await answerTasks(page, [loanTask('t1')]);
+  await page.route(loanEntry, (route) => route.fulfill({ body: 'export {};', contentType: 'text/javascript' }));
+  await page.goto('/tasks/t1');
+  await expect(partNote(page)).toBeVisible({ timeout: 20_000 });
+  for (const part of ['vue-module', 'ApproveLoanForm', 'vue-module-', '-page']) await expect(partNote(page)).toContainText(part);
+});
+
+test('TF-027 a string as element gives that one web component the whole area, an object gives each web component its area, and the visual entry is loaded', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await answerTasks(page, [loanTask('t1'), reviewTask('t2')]);
+
+  await page.goto('/tasks/t1');
+  await expect(area(page, 'all').getByText('Amount: 500')).toBeVisible();
+  await expect(area(page, 'body')).toBeEmpty();
+  await expect(page.locator('.column')).toBeHidden();
+  expect(asked.some((path) => /ApproveLoanForm-/.test(path))).toBe(true);
+
+  await page.goto('/tasks/t2');
+  await expect(area(page, 'body').getByText('Area: body')).toBeVisible();
+  await expect(area(page, 'information').getByText('Area: information')).toBeVisible();
+  await expect(area(page, 'all')).toBeEmpty();
+  expect(asked.some((path) => /ReviewForm-/.test(path))).toBe(true);
+});
+
+const answerFormWith = (page: Page, elements: Record<string, string>) =>
+  page.route(dataEntry, (route) =>
+    route.fulfill({ body: `export const userTaskForm = () => ({ entry: 'ReviewForm', element: ${JSON.stringify(elements)} });`, contentType: 'text/javascript' }));
+
+const reviewElementOf = (part: string) => names.userTask('LoanApproval', 'review', part);
+
+test('TF-029 the web component of all is drawn when the object names no area of the page, and never together with areas', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1')]);
+  await answerFormWith(page, { all: reviewElementOf('body'), somewhere: reviewElementOf('actions') });
+  await page.goto('/tasks/t1');
+  await expect(area(page, 'all').getByText('Area: all')).toBeVisible();
+  await expect(page.getByText('Area: actions')).toHaveCount(0);
+  await expect(area(page, 'body')).toBeEmpty();
+});
+
+test('TF-029 the areas the page knows are drawn and all is not drawn next to them', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1')]);
+  await answerFormWith(page, { all: reviewElementOf('actions'), body: reviewElementOf('body') });
+  await page.goto('/tasks/t1');
+  await expect(area(page, 'body').getByText('Area: body')).toBeVisible();
+  await expect(area(page, 'all')).toBeEmpty();
+  await expect(page.getByText('Area: actions')).toHaveCount(0);
+});
+
+test('TF-039 a second task of the same kind and the same task again load no entry and no manifest a second time', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await answerTasks(page, [loanTask('t1'), loanTask('t2')]);
+  const loaded = (pattern: RegExp) => asked.filter((path) => pattern.test(path)).length;
+  const goTo = (path: string) =>
+    page.evaluate(async (target) => (await import(/* @vite-ignore */ '/src/router.ts')).router.push(target), path);
+
+  await page.goto('/tasks/t1');
+  await expect(page.getByText('Amount: 500')).toBeVisible();
+  const once = () => {
+    expect(loaded(/bc-manifest\.json/)).toBe(1);
+    expect(loaded(/UserTaskForm-/)).toBe(1);
+    expect(loaded(/ApproveLoanForm-/)).toBe(1);
+  };
+  once();
+
+  for (const path of ['/tasks/t2', '/tasks', '/tasks/t1']) {
+    await goTo(path);
+    if (path !== '/tasks') await expect(page.getByText('Amount: 500')).toBeVisible();
+  }
+  once();
+});
+
+test('TF-040 the header of an open task shows neither the task title nor what the modules show in the area information', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1', { title: { en: 'Review the contract' } })]);
+  await page.goto('/tasks/t1');
+  await expect(area(page, 'information').getByText('Area: information')).toBeVisible();
+  await expect(actionsOf(page)).toBeVisible();
+  await expect(header(page)).not.toContainText('Review the contract');
+  await expect(header(page)).not.toContainText('Area: information');
+  await expect(header(page)).not.toContainText('Task: t1');
 });

@@ -15,6 +15,8 @@ const place = useTemplateRef<HTMLElement>('place');
 
 // What the page shows instead of the form: it is loading, the module has no form, or a step failed.
 const state = ref<'loading' | 'noForm' | 'drawn' | 'failed'>('loading');
+// The step the page waits for: the task, the module's answer for the form, or the drawing of its web components.
+const step = ref<'task' | 'ask' | 'draw'>('task');
 const failure = ref<unknown>();
 const failedTimes = ref(0);
 
@@ -41,13 +43,16 @@ const placeAreas = (workflowModuleId: string, areas: DrawnAreas) => {
 const show = async (userTaskId: string) => {
   clear();
   state.value = 'loading';
+  step.value = 'task';
   openTask.value = undefined;
   try {
     const task = await openTaskOf('all-tasks', userTaskId);
     openTask.value = task;
     announceChangeOf(task.id);
+    step.value = 'ask';
     await registerLateModule(task.workflowModuleId);
     const parts = (await moduleHost.ask(task.workflowModuleId, 'UserTaskForm', task)) as BcPageParts | undefined;
+    step.value = 'draw';
     const areas = parts && (await moduleHost.draw(task.workflowModuleId, parts));
     if (userTaskId !== props.id) return;
     if (!areas) {
@@ -82,7 +87,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="place" class="task-page" data-testid="task-page">
-    <v-progress-linear v-if="state === 'loading'" data-testid="loading-sign" indeterminate :aria-label="texts().loading" />
+    <v-progress-linear v-if="state === 'loading'" data-testid="loading-sign" :data-step="step" indeterminate :aria-label="texts().loading" />
     <PartNote
       v-else-if="state === 'failed'"
       :note="noteOf()"
