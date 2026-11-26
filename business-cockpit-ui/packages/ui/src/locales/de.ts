@@ -79,6 +79,8 @@ export const de: Partial<Texts> = {
   partReload: 'Seite neu laden',
   partUpdated: 'Das Modul {module} wurde aktualisiert. Lade die Seite neu, um seine neue Version zu zeigen.',
   taskNotLoaded: 'Die Aufgabe konnte nicht geladen werden.',
+  barrierSuspended: "Diese Aufgabe ist ausgesetzt. Sie ist lesbar, aber nicht bearbeitbar.",
+  barrierClaim: "Übernehmen Sie die Aufgabe, um sie zu bearbeiten.",
   taskHasNoForm: 'Das Modul hat kein Formular für diese Aufgabe.',
   giveBack: 'Zurückgeben',
 };

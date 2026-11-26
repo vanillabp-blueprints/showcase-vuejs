@@ -79,6 +79,8 @@ export const en: Texts = {
   partReload: 'Reload the page',
   partUpdated: 'The module {module} was updated. Reload the page to show its new version.',
   taskNotLoaded: 'The task could not be loaded.',
+  barrierSuspended: "This task is suspended. You can read it, but not work on it.",
+  barrierClaim: "Claim the task to work on it.",
   taskHasNoForm: 'The module has no form for this task.',
   giveBack: 'Give back',
 };

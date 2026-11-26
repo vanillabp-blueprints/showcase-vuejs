@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { BcPageParts, BcUserTask, DrawnAreas } from '@acme/bc-module-host';
+import { whyBarrierLiesOver } from './barrier';
 import { signedInUser } from './currentUser';
 import { announceChangeOf, openTask } from './openTask';
 import { moduleHost, registerLateModule } from './moduleHost';
+import BarrierLayer from './BarrierLayer.vue';
 import PartNote from './PartNote.vue';
 import { pageBus, setUpPart } from './partElements';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
-import { openTaskOf } from './taskActions';
+import { openTaskOf, readTask } from './taskActions';
+import { whenServerReportsChange } from './taskChangeListeners';
 import { texts } from './wording';
 
 const props = defineProps<{ id: string }>();
@@ -21,12 +24,15 @@ const failure = ref<unknown>();
 const failedTimes = ref(0);
 
 const drawn: HTMLElement[] = [];
+// The areas with a web component in them; only these get a barrier.
+const areasDrawn = ref<string[]>([]);
 let stopAnswering: (() => void)[] = [];
 
 const clear = () => {
   stopAnswering.forEach((stop) => stop());
   stopAnswering = [];
   drawn.splice(0).forEach((element) => element.remove());
+  areasDrawn.value = [];
   pageBus.clear();
 };
 
@@ -36,6 +42,7 @@ const placeAreas = (workflowModuleId: string, areas: DrawnAreas) => {
     stopAnswering.push(setUpPart(element, 'userTaskArea', workflowModuleId, { userTask: openTask.value as unknown as BcUserTask | undefined, currentUser: signedInUser.value, area }));
     place.value?.querySelector(`[data-area="${area}"]`)?.append(element);
     drawn.push(element);
+    areasDrawn.value = [...areasDrawn.value, area];
   }
 };
 
@@ -79,7 +86,21 @@ watch(() => props.id, show, { immediate: true });
 // A claim or another change of the task gives its web components the task again.
 watch(openTask, (task) => drawn.forEach((element) => Object.assign(element, { userTask: task })));
 
+// While the barrier lies over an area, its web component takes no click and no key press.
+const whyBarrier = computed(() => whyBarrierLiesOver(openTask.value, signedInUser.value?.id));
+const noteOfBarrier = computed(() => (whyBarrier.value === 'suspended' ? texts().barrierSuspended : texts().barrierClaim));
+watch([whyBarrier, areasDrawn], () => drawn.forEach((element) => { element.inert = !!whyBarrier.value; }));
+
+// The server reports a change of the open task: it is read again, without marking it as read once more.
+const stopHearing = whenServerReportsChange(async (taskIds) => {
+  const id = props.id;
+  if (!taskIds.includes(id) || state.value !== 'drawn') return;
+  const task = await readTask('all-tasks', id).catch(() => undefined);
+  if (task && id === props.id) openTask.value = task;
+});
+
 onBeforeUnmount(() => {
+  stopHearing();
   clear();
   openTask.value = undefined;
 });
@@ -97,11 +118,19 @@ onBeforeUnmount(() => {
       @retry="retry"
     />
     <p v-else-if="state === 'noForm'" data-testid="no-form" class="no-form">{{ texts().taskHasNoForm }}</p>
-    <div data-area="all" class="area all" />
-    <div data-area="body" class="area body" />
+    <div data-area="all" class="area all">
+      <BarrierLayer v-if="whyBarrier && areasDrawn.includes('all')" :note="noteOfBarrier" />
+    </div>
+    <div data-area="body" class="area body">
+      <BarrierLayer v-if="whyBarrier && areasDrawn.includes('body')" :note="noteOfBarrier" />
+    </div>
     <div class="column">
-      <div data-area="information" class="area information" />
-      <div data-area="actions" class="area actions" />
+      <div data-area="information" class="area information">
+        <BarrierLayer v-if="whyBarrier && areasDrawn.includes('information')" :note="noteOfBarrier" />
+      </div>
+      <div data-area="actions" class="area actions">
+        <BarrierLayer v-if="whyBarrier && areasDrawn.includes('actions')" :note="noteOfBarrier" />
+      </div>
     </div>
   </div>
 </template>
@@ -109,7 +138,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .task-page { display: flex; gap: var(--space-4); padding: var(--space-4); height: calc(100vh - 64px); box-sizing: border-box; }
 .area:empty, .column:not(:has(.area > *)) { display: none; }
-.area { overflow: auto; min-height: 0; }
+.area { display: grid; align-content: start; overflow: auto; min-height: 0; }
+.area > :deep(*) { grid-area: 1 / 1; min-width: 0; }
 .all, .body { flex: 1; }
 .column { display: flex; flex-direction: column; width: 24rem; max-width: 40%; }
 .information { flex: 1; }

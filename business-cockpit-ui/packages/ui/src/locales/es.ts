@@ -79,6 +79,8 @@ export const es: Partial<Texts> = {
   partReload: 'Recargar la página',
   partUpdated: 'El módulo {module} se actualizó. Recarga la página para mostrar su nueva versión.',
   taskNotLoaded: 'No se pudo cargar la tarea.',
+  barrierSuspended: "Esta tarea está suspendida. Puede leerla, pero no trabajar en ella.",
+  barrierClaim: "Reclame la tarea para trabajar en ella.",
   taskHasNoForm: 'El módulo no tiene formulario para esta tarea.',
   giveBack: 'Devolver',
 };

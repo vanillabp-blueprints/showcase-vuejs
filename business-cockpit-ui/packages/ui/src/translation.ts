@@ -29,6 +29,8 @@ export type Texts = {
   listIsCapped: string;
   loading: string;
   taskNotLoaded: string;
+  barrierSuspended: string;
+  barrierClaim: string;
   taskHasNoForm: string;
   giveBack: string;
   filterOpen: string;

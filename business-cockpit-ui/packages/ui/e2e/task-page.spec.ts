@@ -137,7 +137,7 @@ test('ACT-019 opening, claiming and marking in the task tab show in the list of 
 });
 
 const reviewTask = (id: string, extra: object = {}) =>
-  loanTask(id, { taskDefinition: 'review', title: { en: `Review ${id}` }, ...extra });
+  loanTask(id, { taskDefinition: 'review', title: { en: `Review ${id}` }, assignee: clara, ...extra });
 
 const area = (page: Page, name: string) => page.locator(`[data-area="${name}"]`);
 

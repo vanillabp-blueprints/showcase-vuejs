@@ -79,6 +79,8 @@ export const fr: Partial<Texts> = {
   partReload: 'Recharger la page',
   partUpdated: 'Le module {module} a été mis à jour. Rechargez la page pour afficher sa nouvelle version.',
   taskNotLoaded: "La tâche n'a pas pu être chargée.",
+  barrierSuspended: "Cette tâche est suspendue. Vous pouvez la lire, mais pas la traiter.",
+  barrierClaim: "Prenez la tâche en charge pour la traiter.",
   taskHasNoForm: "Le module n'a pas de formulaire pour cette tâche.",
   giveBack: 'Rendre',
 };
