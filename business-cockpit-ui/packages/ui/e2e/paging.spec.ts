@@ -25,11 +25,11 @@ test('SRCH-011 every request after the first sends the timestamp of the first an
   await expect.poll(() => listed.some((one) => one.pageNumber === 20)).toBe(true);
   expect(listed.slice(1).every((one) => one.initialTimestamp === listed[0].serverTimestamp)).toBe(true);
 
-  // A new look at the list starts a new timestamp.
-  const before = listed.length;
+  // A new look at the list starts a new timestamp. A request of the scrolling may still be on its way, so the first request of the new look is found by its filter, not by its position.
+  const first = listed[0];
   await page.getByTestId('status-line').getByRole('button', { name: /^All open/ }).click();
-  await expect.poll(() => listed.length).toBeGreaterThan(before);
-  expect(listed[before].initialTimestamp).toBeNull();
+  await expect.poll(() => listed.some((one) => one.mode !== first.mode && one.pageNumber === 0)).toBe(true);
+  expect(listed.find((one) => one.mode !== first.mode && one.pageNumber === 0)!.initialTimestamp).toBeNull();
 });
 
 test('SRCH-010 the list draws a window of pages and drops the far ones', async ({ page }) => {

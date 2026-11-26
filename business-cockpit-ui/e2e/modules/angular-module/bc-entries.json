@@ -3,6 +3,8 @@
   "WorkflowList": "src/data/workflow-list.ts",
   "UserTaskForm": "src/data/user-task-form.ts",
   "WorkflowPage": "src/data/workflow-page.ts",
+  "Header": "src/data/header.ts",
   "WelcomeForm": "src/parts/welcome-form.ts",
-  "OnboardingPage": "src/parts/onboarding-page.ts"
+  "OnboardingPage": "src/parts/onboarding-page.ts",
+  "HeaderElements": "src/parts/header-elements.ts"
 }

@@ -110,6 +110,9 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       manifests.delete(workflowModuleId);
     },
 
+    /** Whether the host knows where the module serves its manifest. */
+    isRegistered: (workflowModuleId: string) => manifestUrls.has(workflowModuleId),
+
     /** Step one. Calls the function a data entry exports; `undefined` when the module has no such entry. */
     async ask(workflowModuleId: string, entry: keyof typeof EXPORT_NAMES, ...args: unknown[]) {
       const loaded = await loadEntry(workflowModuleId, entry);

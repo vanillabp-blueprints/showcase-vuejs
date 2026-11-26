@@ -20,6 +20,7 @@ export type Texts = {
   columnEnded: string;
   taskListLabel: string;
   listNotLoaded: string;
+  cannotBeOpenedHere: string;
   listIsCapped: string;
   loading: string;
   filterOpen: string;

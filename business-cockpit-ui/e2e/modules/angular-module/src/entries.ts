@@ -5,6 +5,8 @@ export const entries = {
   WorkflowList: () => import('./data/workflow-list'),
   UserTaskForm: () => import('./data/user-task-form'),
   WorkflowPage: () => import('./data/workflow-page'),
+  Header: () => import('./data/header'),
   WelcomeForm: () => import('./parts/welcome-form'),
   OnboardingPage: () => import('./parts/onboarding-page'),
+  HeaderElements: () => import('./parts/header-elements'),
 };

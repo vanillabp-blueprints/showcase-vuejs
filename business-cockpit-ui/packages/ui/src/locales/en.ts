@@ -20,6 +20,7 @@ export const en: Texts = {
   columnEnded: 'Ended',
   taskListLabel: 'Tasks',
   listNotLoaded: 'The list could not be loaded.',
+  cannotBeOpenedHere: 'This entry cannot be opened here.',
   listIsCapped: 'Only the first {limit} entries in the current sort order are listed. Please narrow down the list with more criteria.',
   loading: 'Loading',
   filterOpen: 'Open',

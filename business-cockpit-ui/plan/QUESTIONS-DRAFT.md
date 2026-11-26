@@ -52,14 +52,6 @@ How many rows may a capped list hold when a live update adds rows above the limi
 
 Default taken: the limit plus the rows added live (`rowsAllowedOf` in listLimit.ts), because the server has not counted them yet. The list does not add rows live yet; the story of live updates must call it.
 
-## ASK-FLAKY-TL028 TL-028 fails once under load
-
-Story: S30
-Date: 2026-11-26
-Default taken: leave the test as it is; the story that touches the status line next (or the final test story) makes the footer-position assertion wait for the layout to settle instead of reading it at once. Do not loosen what the test proves.
-Why this default: one failure in a full run, green alone; the cause is a layout read under load.
-Answer: open
-
 ## ASK-MEASURE-CASES The memory measurement does not cover the case list yet
 
 Story: S30
@@ -79,14 +71,6 @@ Default taken: yes, the files are taken from `@vanillabp/bc-module-kit` 0.1.0-sn
 Which values have the row-state tokens `--bc-row-*` of the theme?
 
 Default taken: plain green, amber, red, grey and the subtle text colour, with a dark variant; the user interface still uses the Vuetify colours for its rows. A later story that restyles rows switches to these tokens.
-
-## ASK-FLAKY-SRCH011 SRCH-011 fails once under load
-
-Story: S32
-Date: 2026-11-26
-Default taken: leave as is; the final test story (every checklist item has a passing test) stabilises it and TL-028 (ASK-FLAKY-TL028) by waiting for the condition instead of a fixed read. Do not loosen what the tests prove.
-Why this default: green when run alone, red once in a full run under load.
-Answer: open
 
 ## Q-DRAFT-ANGULAR-NEWEST (S34)
 

@@ -388,12 +388,14 @@ test('TL-028 the status line is a footer below the rows and stays visible while 
   await expect(rowsOf(page).first()).toBeVisible();
 
   const statusLine = statusLineOf(page);
-  const lastRow = rowsOf(page).last();
-  await lastRow.scrollIntoViewIfNeeded();
-  const lineBox = (await statusLine.boundingBox())!;
-  const rowBox = (await lastRow.boundingBox())!;
-  expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(600);
-  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(lineBox.y + 1);
+  // The window of drawn rows grows while the list scrolls and the layout settles after the last scroll, so every try scrolls to the last drawn row and measures again.
+  await expect.poll(async () => {
+    const lastRow = rowsOf(page).last();
+    await lastRow.scrollIntoViewIfNeeded();
+    const lineBox = (await statusLine.boundingBox())!;
+    const rowBox = (await lastRow.boundingBox())!;
+    return { lineEnd: lineBox.y + lineBox.height <= 600, rowEndsAboveLine: rowBox.y + rowBox.height <= lineBox.y + 1 };
+  }).toEqual({ lineEnd: true, rowEndsAboveLine: true });
   await expect(statusLine).toBeInViewport();
 });
 

@@ -20,6 +20,8 @@ import { maxListEntries } from './maxListEntries';
 import { createPageLoader } from './pageLoader';
 import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
+import { UI_URI_TYPE_EXTERNAL } from '@acme/bc-module-host';
+import { prepareRow, rowLoadsEsModules } from './rowParts';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
 import { whenTasksChange } from './taskChangeListeners';
 import { initialsOf, shortFormOf } from './userNames';
@@ -190,6 +192,8 @@ const drawnRows = computed(() => {
   return Array.from({ length: Math.max(last - first + 1, 0) }, (_, offset) => first + offset);
 });
 const taskAtRow = (row: number): UserTask | undefined => pages.value[pageOfRow(row)]?.[row % pageSize];
+// A row of a module which registered after the page loaded adds its module to the registry.
+watch(() => drawnRows.value.map(taskAtRow), (rows) => rows.forEach((row) => row && prepareRow(row)), { immediate: true });
 const spaceAbove = computed(() => (drawnRows.value[0] ?? 0) * rowHeight);
 const spaceBelow = computed(() => (listedRows.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
 
@@ -357,6 +361,8 @@ const saveNote = (task: UserTask) => {
   act(() => writeNoteOfOne(props.screen, task.id, writing.text), () => { task.note = writing.text || undefined; }, [task]);
 };
 
+// A row of a type this user interface does not know is shown, but it cannot be opened.
+const isOpenedHere = (task: UserTask): boolean => rowLoadsEsModules(task) || task.uiUriType === UI_URI_TYPE_EXTERNAL;
 const taskPageOf = (task: UserTask): string => `/tasks/${task.id}`;
 const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 </script>
@@ -401,7 +407,11 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         <td data-column="workflowTitle">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title">
           <!-- A real link, and a task opens in a tab of its own. -->
-          <a :href="taskPageOf(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
+          <a v-if="isOpenedHere(task)" :href="taskPageOf(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
+          <template v-else>
+            <span>{{ textOf(task.title, language) }}</span>
+            <span class="not-opened-here">{{ texts().cannotBeOpenedHere }}</span>
+          </template>
         </td>
         <td data-column="dueDate"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
         <td data-column="assignee">
@@ -503,6 +513,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 .task-list :deep(tbody tr.space), .task-list :deep(tbody tr.space td), .task-list :deep(tbody tr.empty-row td) { padding: 0; border: 0; }
 tr.unread { font-weight: 700; }
 tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surface), 0.12); }
+td[data-column='title'] .not-opened-here { margin-inline-start: var(--space-2); color: rgba(var(--v-theme-on-surface), 0.7); font-size: 0.85em; }
 tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }
 tr.state-suspended { opacity: 0.6; }
 .claim-box { visibility: hidden; flex: none; }

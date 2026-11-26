@@ -1,29 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
 import { answerTheCockpit } from './cockpitAnswers';
-
-const modulesFolder = join(import.meta.dirname, '../../../e2e/modules');
-const contentTypes: Record<string, string> = { '.json': 'application/json', '.js': 'text/javascript' };
+import { registryEntryOf, serveTheModules } from './modulesServed';
 
 // The module with a Header entry and two modules whose manifests do not name it.
-const registry = ['react-module', 'vue-module', 'angular-module'].map((id) => ({ id, version: 1, uri: `/wm/${id}/` }));
-
-// The built test modules are served as the simulator will serve them, below /wm/<id>/.
-const serveTheModules = async (page: Page) => {
-  const asked: string[] = [];
-  await page.route('**/gui/api/v1/workflow-module', (route) => route.fulfill({ json: { modules: registry } }));
-  await page.route('**/wm/**', (route) => {
-    const path = new URL(route.request().url()).pathname.replace('/wm/', '');
-    asked.push(path);
-    const [moduleId, ...file] = path.split('/');
-    return route.fulfill({
-      body: readFileSync(join(modulesFolder, moduleId, 'dist', ...file)),
-      contentType: contentTypes[extname(path)] ?? 'text/plain',
-    });
-  });
-  return asked;
-};
+const registry = ['react-module', 'vue-module'].map(registryEntryOf);
 
 // The answers of the test for the settings are 404 on purpose; they are no message of a module.
 const isAMessageOfTheModules = (message: ConsoleMessage) =>
@@ -31,7 +11,7 @@ const isAMessageOfTheModules = (message: ConsoleMessage) =>
 
 const openTheCockpit = async (page: Page) => {
   await answerTheCockpit(page, []);
-  const asked = await serveTheModules(page);
+  const { asked } = await serveTheModules(page, registry.map(({ id }) => id));
   const messages: string[] = [];
   page.on('console', (message) => isAMessageOfTheModules(message) && messages.push(message.text()));
   page.on('pageerror', (error) => messages.push(error.message));

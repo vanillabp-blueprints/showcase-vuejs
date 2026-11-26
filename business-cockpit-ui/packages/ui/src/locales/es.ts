@@ -20,6 +20,7 @@ export const es: Partial<Texts> = {
   columnEnded: 'Finalizada',
   taskListLabel: 'Tareas',
   listNotLoaded: 'No se pudo cargar la lista.',
+  cannotBeOpenedHere: 'Esta entrada no se puede abrir aquí.',
   listIsCapped: 'Solo se listan las primeras {limit} entradas en el orden actual. Por favor, reduzca la lista con más criterios.',
   loading: 'Cargando',
   filterOpen: 'Abiertas',
