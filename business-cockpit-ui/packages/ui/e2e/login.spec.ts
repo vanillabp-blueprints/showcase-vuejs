@@ -33,21 +33,43 @@ test('AUTH-003 after the login the user interface shows the user of the backend'
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('AUTH-004 a 401 on a later request sends the browser to the login and shows no error page', async ({ page }) => {
-  await answerTheApp(page, () => ({ status: 200, body: clerk }));
-  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: 401 }));
-  await page.goto('/');
-  await expect(page.getByTestId('current-user')).toBeVisible();
+// The backend answers a page without a login with the login of the provider, here a page of its own.
+const theLogin = {
+  contentType: 'text/html',
+  body: '<title>Login of the provider</title><h1>Login of the provider</h1>',
+};
 
-  // A later request of the user interface, made with the client the application configured.
-  await page.evaluate(async () => {
+const askForALaterRequest = (page: Page) =>
+  page.evaluate(async () => {
     const { client } = await import('/src/generated/cockpit-gui-api/index.ts');
     await client.get({ url: '/app/current-user/settings/columns' }).catch(() => undefined);
   });
 
-  await expect(page).toHaveURL(new RegExp(`${loginOfTheBackend}$`));
+test('AUTH-004 AUTH-010 a 401 on a later request loads the current address again as a whole page', async ({ page }) => {
+  let loggedIn = true;
+  await answerTheApp(page, () => ({ status: 200, body: clerk }));
+  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: 401 }));
+  // The backend asks for the login before every page, so a page without a login is the login.
+  const pageRequests: string[] = [];
+  await page.route('**/some/screen**', (route) => {
+    pageRequests.push(route.request().url());
+    return loggedIn ? route.fallback() : route.fulfill(theLogin);
+  });
+  await page.goto('/some/screen?filter=open');
+  await expect(page.getByTestId('current-user')).toBeVisible();
+
+  loggedIn = false;
+  await askForALaterRequest(page);
+
   await expect(page.getByText('Login of the provider').first()).toBeVisible();
+  expect(pageRequests).toHaveLength(2);
   await expect(page.getByText(/error|failed|unauthorized/i)).toHaveCount(0);
+
+  // After the login the backend sends the browser back to the same address.
+  loggedIn = true;
+  await page.reload();
+  await expect(page).toHaveURL(/\/some\/screen\?filter=open$/);
+  await expect(page.getByTestId('current-user')).toBeVisible();
 });
 
 test('AUTH-005 the user interface has no login form and no user management', async ({ page }) => {
@@ -58,4 +80,49 @@ test('AUTH-005 the user interface has no login form and no user management', asy
 
   await expect(page.locator('form, input[type=password], input[type=email]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: /sign up|register|users/i })).toHaveCount(0);
+});
+
+test('AUTH-009 a deep link without a login shows the login, after the login the user interface shows the user', async ({ page }) => {
+  let loggedIn = false;
+  await answerTheApp(page, () => ({ status: 200, body: clerk }));
+  await page.route('**/deep/link**', (route) =>
+    loggedIn ? route.fallback() : route.fulfill(theLogin));
+
+  await page.goto('/deep/link?x=1');
+  await expect(page.getByText('Login of the provider').first()).toBeVisible();
+  await expect(page.getByTestId('current-user')).toHaveCount(0);
+
+  loggedIn = true;
+  await page.goto('/deep/link?x=1');
+  await expect(page.getByTestId('current-user')).toHaveText('Clara Clerk');
+});
+
+test('AUTH-006 the user interface asks nothing in the background to stay logged in', async ({ page }) => {
+  const requestsOfTheApp: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/gui/api/')) requestsOfTheApp.push(request.url());
+  });
+  await answerTheApp(page, () => ({ status: 200, body: clerk }));
+
+  await page.goto('/');
+  await expect(page.getByTestId('current-user')).toBeVisible();
+  const afterTheStart = requestsOfTheApp.length;
+  await page.waitForTimeout(3000);
+
+  expect(requestsOfTheApp.length).toBe(afterTheStart);
+});
+
+test('AUTH-007 the logout is a link to /logout, followed as a whole page', async ({ page }) => {
+  await answerTheApp(page, () => ({ status: 200, body: clerk }));
+  const logouts: string[] = [];
+  await page.route('**/logout', (route) => {
+    logouts.push(route.request().resourceType());
+    return route.fulfill({ status: 302, headers: { location: '/' } });
+  });
+  await page.goto('/');
+
+  await page.getByTestId('logout').click();
+
+  await expect(page).toHaveURL(/\/$/);
+  expect(logouts).toEqual(['document']);
 });

@@ -40,7 +40,8 @@ import org.testcontainers.utility.MountableFile;
  * the way a browser does. The checklist ids it proves are BE-005 (the chain of the GUI API),
  * BE-007 (login at the provider), BE-008 (401 without a login), BE-010 (the cookie is the only
  * credential), BE-011 (users and mappers), BE-013 (the realm of the local Keycloak), BE-017 (title,
- * 401 for a list, redirect to the provider) and BE-027 (the user directory of the realm). The
+ * 401 for a list, redirect to the provider), BE-027 (the user directory of the realm), BE-032 and
+ * AUTH-007 (the logout at the provider) and AUTH-009 (a deep link survives the login). The
  * start log proves for BE-006 that no chain is missing.
  */
 @ExtendWith(SuppressOutputExtension.class)
@@ -190,8 +191,68 @@ class ALoginAtKeycloakTest {
             .containsExactly("clerk");
     }
 
+    @Test
+    void theIdTokenIsKeptInACookieOfItsOwn() throws Exception {
+        logInAs("clerk", "clerk");
+
+        assertThat(cookies.getCookieStore().getCookies())
+            .filteredOn(cookie -> cookie.getName().equals("bc-id-token"))
+            .singleElement()
+            .satisfies(cookie -> {
+                assertThat(cookie.isHttpOnly()).isTrue();
+                assertThat(cookie.getPath()).isEqualTo("/logout");
+            });
+    }
+
+    @Test
+    void theLogoutEndsTheSessionAtTheProvider() throws Exception {
+        logInAs("clerk", "clerk");
+
+        final var logout = get("/logout");
+
+        assertThat(logout.statusCode()).isEqualTo(302);
+        final var endOfSession = logout.headers().firstValue("Location").orElseThrow();
+        assertThat(endOfSession)
+            .startsWith(keycloakUri() + "/realms/business-cockpit/protocol/openid-connect/logout")
+            .contains("id_token_hint=")
+            .contains("client_id=business-cockpit")
+            .contains("post_logout_redirect_uri=http://localhost:" + port + "/");
+        assertThat(logout.headers().allValues("Set-Cookie"))
+            .anyMatch(cookie -> cookie.startsWith("bc=;") && cookie.contains("Expires=Thu, 01 Jan 1970"))
+            .anyMatch(cookie -> cookie.startsWith("bc-id-token=") && cookie.contains("Max-Age=0"));
+        final var backAtTheCockpit = send(HttpRequest.newBuilder(URI.create(endOfSession)));
+        assertThat(backAtTheCockpit.statusCode()).isEqualTo(302);
+        assertThat(backAtTheCockpit.headers().firstValue("Location").orElseThrow())
+            .isEqualTo("http://localhost:" + port + "/");
+    }
+
+    @Test
+    void aReloadAfterTheLogoutAsksForANewLogin() throws Exception {
+        logInAs("clerk", "clerk");
+        final var logout = get("/logout");
+        send(HttpRequest.newBuilder(URI.create(logout.headers().firstValue("Location").orElseThrow())));
+
+        final var reload = followRedirectsUntilTheLoginForm(
+            send(HttpRequest.newBuilder(uri("/")).header("Accept", "text/html")));
+
+        assertThat(reload.body()).containsPattern(ACTION_OF_THE_LOGIN_FORM);
+    }
+
+    @Test
+    void aDeepLinkSurvivesTheLogin() throws Exception {
+        final var backAtTheCockpit = logInAs("clerk", "clerk", "/some/screen?filter=open");
+
+        assertThat(backAtTheCockpit.headers().firstValue("Location").orElseThrow())
+            .contains("/some/screen?filter=open");
+    }
+
     private void logInAs(final String user, final String password) throws Exception {
-        var answer = send(HttpRequest.newBuilder(uri("/")).header("Accept", "text/html"));
+        logInAs(user, password, "/");
+    }
+
+    private HttpResponse<String> logInAs(final String user, final String password, final String page)
+            throws Exception {
+        var answer = send(HttpRequest.newBuilder(uri(page)).header("Accept", "text/html"));
         assertThat(answer.statusCode()).as("page without login: %s", answer.headers()).isEqualTo(302);
         answer = followRedirectsUntilTheLoginForm(answer);
         final var loginForm = ACTION_OF_THE_LOGIN_FORM.matcher(answer.body());
@@ -205,6 +266,7 @@ class ALoginAtKeycloakTest {
         final var backAtTheCockpit = send(HttpRequest.newBuilder(
             URI.create(answer.headers().firstValue("Location").orElseThrow())));
         assertThat(backAtTheCockpit.statusCode()).isEqualTo(302);
+        return backAtTheCockpit;
     }
 
     private HttpResponse<String> followRedirectsUntilTheLoginForm(final HttpResponse<String> redirect)

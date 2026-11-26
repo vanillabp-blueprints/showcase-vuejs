@@ -10,7 +10,6 @@ import static org.springframework.security.web.servlet.util.matcher.PathPatternR
 
 import io.vanillabp.cockpit.config.properties.ApplicationProperties;
 import io.vanillabp.cockpit.support.security.jwt.JwtAuthenticationToken;
-import io.vanillabp.cockpit.support.security.jwt.JwtLogoutSuccessHandler;
 import io.vanillabp.cockpit.support.security.jwt.JwtMapper;
 import io.vanillabp.cockpit.support.security.jwt.JwtRenewalFilter;
 import io.vanillabp.cockpit.support.security.jwt.JwtSecurityContextRepository;
@@ -41,6 +40,9 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
  */
 @Configuration
 public class GuiSecurityConfiguration {
+
+    // The registration of the provider in application.yaml.
+    private static final String PROVIDER_ID = "keycloak";
 
     @Autowired
     private ApplicationProperties properties;
@@ -81,10 +83,11 @@ public class GuiSecurityConfiguration {
             .oauth2Login(login -> login
                 .authorizationEndpoint(endpoint -> endpoint
                     .authorizationRequestResolver(authorizationRequestsWithPkce(providers)))
+                .successHandler(new KeepTheIdTokenForTheLogout())
                 .withObjectPostProcessor(writeTheLoginTo(loginCookie)))
             .logout(logout -> logout
                 .logoutUrl("/logout")
-                .logoutSuccessHandler(logoutToTheStartPage()))
+                .logoutSuccessHandler(new LogoutAtTheProvider(properties.getJwt(), providers, PROVIDER_ID)))
             .addFilterAfter(new PassiveJwtSecurityFilter(properties.getJwt(), tokenOfLogin),
                 BasicAuthenticationFilter.class)
             .addFilterAfter(new JwtRenewalFilter(properties.getJwt(), tokenOfLogin, updatesRequestMatcher),
@@ -130,14 +133,6 @@ public class GuiSecurityConfiguration {
                 return filter;
             }
         };
-
-    }
-
-    private JwtLogoutSuccessHandler logoutToTheStartPage() {
-
-        final var logout = new JwtLogoutSuccessHandler(properties.getJwt());
-        logout.setDefaultTargetUrl("/");
-        return logout;
 
     }
 

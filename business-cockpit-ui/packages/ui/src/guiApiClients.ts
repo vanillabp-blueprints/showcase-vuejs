@@ -1,15 +1,15 @@
 import { client as cockpitClient } from './generated/cockpit-gui-api';
 import { client as officialClient } from './generated/official-gui-api';
 import { guiApiBasePathOf, updateStreamUrlOf } from './guiApiBasePath';
-import { goToTheLogin } from './login';
+import { loadTheCurrentAddressAgain } from './login';
 
 export const guiApiBasePath = guiApiBasePathOf(import.meta.env);
 
 export const updateStreamUrl = updateStreamUrlOf(guiApiBasePath);
 
-const sendToTheLoginOnUnauthorized = (response: Response): Response => {
+const loadTheCurrentAddressOnUnauthorized = (response: Response): Response => {
   if (response.status === 401) {
-    goToTheLogin();
+    loadTheCurrentAddressAgain();
   }
   return response;
 };
@@ -17,6 +17,6 @@ const sendToTheLoginOnUnauthorized = (response: Response): Response => {
 export const configureGuiApiClients = (): void => {
   for (const client of [officialClient, cockpitClient]) {
     client.setConfig({ baseUrl: guiApiBasePath });
-    client.interceptors.response.use(sendToTheLoginOnUnauthorized);
+    client.interceptors.response.use(loadTheCurrentAddressOnUnauthorized);
   }
 };

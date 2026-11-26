@@ -12,6 +12,10 @@ onMounted(async () => {
 
 <template>
   <main>
-    <span v-if="currentUser" data-testid="current-user">{{ currentUser.display ?? currentUser.id }}</span>
+    <template v-if="currentUser">
+      <span data-testid="current-user">{{ currentUser.display ?? currentUser.id }}</span>
+      <!-- A plain link: the browser has to follow the redirects to the provider and back. -->
+      <a href="/logout" data-testid="logout">Log out</a>
+    </template>
   </main>
 </template>
