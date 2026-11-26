@@ -12,6 +12,12 @@ const answerTheApp = async (page: Page, currentUser: () => { status: number; bod
       ? route.fulfill({ status, body: '' })
       : route.fulfill({ status, json: body });
   });
+  for (const countPath of ['usertask', 'workflow', 'current-user/usertask']) {
+    await page.route(`**/gui/api/v1/${countPath}/count`, (route) =>
+      route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', counts: [{ key: 'toggle', count: 0 }] } }));
+  }
+  // The update stream stays open and silent.
+  await page.route('**/gui/api/v1/updates', () => new Promise(() => undefined));
   await page.route(`**${loginOfTheBackend}`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<title>Login of the provider</title><h1>Login of the provider</h1>' }));
 };
@@ -121,6 +127,7 @@ test('AUTH-007 the logout is a link to /logout, followed as a whole page', async
   });
   await page.goto('/');
 
+  await page.getByTestId('menu-button').click();
   await page.getByTestId('logout').click();
 
   await expect(page).toHaveURL(/\/$/);

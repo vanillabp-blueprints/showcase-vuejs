@@ -1,5 +1,6 @@
 import { client as cockpitClient } from './generated/cockpit-gui-api';
 import { client as officialClient } from './generated/official-gui-api';
+import { createClient, createConfig } from './generated/official-gui-api/client';
 import { guiApiBasePathOf, updateStreamUrlOf } from './guiApiBasePath';
 import { loadTheCurrentAddressAgain } from './login';
 
@@ -14,9 +15,13 @@ const loadTheCurrentAddressOnUnauthorized = (response: Response): Response => {
   return response;
 };
 
+// What is assigned to the user personally has a base path of its own.
+export const clientOfMyTasks = createClient(createConfig({ throwOnError: true }));
+
 export const configureGuiApiClients = (): void => {
-  for (const client of [officialClient, cockpitClient]) {
-    client.setConfig({ baseUrl: guiApiBasePath });
+  clientOfMyTasks.setConfig({ baseUrl: `${guiApiBasePath}/current-user` });
+  for (const client of [officialClient, cockpitClient, clientOfMyTasks]) {
+    if (client !== clientOfMyTasks) client.setConfig({ baseUrl: guiApiBasePath });
     client.interceptors.response.use(loadTheCurrentAddressOnUnauthorized);
   }
 };

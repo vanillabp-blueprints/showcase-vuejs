@@ -1,21 +1,48 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import AppHeader from './AppHeader.vue';
+import AppMenu from './AppMenu.vue';
+import { askForAllCounts, askForTheCountsOfKind } from './counts';
 import { loadCurrentUser } from './currentUser';
 import type { User } from './generated/official-gui-api';
+import { LoginApi } from './generated/cockpit-gui-api';
+import { router, screens } from './router';
+import { listenToUpdates } from './updates';
 
 const currentUser = ref<User>();
+const title = ref('');
+const menuIsOpen = ref(false);
+
+const askAgainWhenTheTabIsVisible = () => {
+  if (document.visibilityState === 'visible') askForAllCounts();
+};
+
+const isListScreen = (path: string): boolean => screens.some((screen) => screen.isList && screen.path === path);
 
 onMounted(async () => {
-  currentUser.value = await loadCurrentUser();
+  const user = await loadCurrentUser();
+  if (!user) return;
+  title.value = (await new LoginApi().appInformation()).titleLong;
+  // The requests go out before the header shows the user, so a page which is quiet after it
+  // has nothing more to ask.
+  askForAllCounts();
+  listenToUpdates(askForTheCountsOfKind);
+  currentUser.value = user;
+});
+
+document.addEventListener('visibilitychange', askAgainWhenTheTabIsVisible);
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', askAgainWhenTheTabIsVisible));
+router.afterEach((to, from) => {
+  if (from.matched.length > 0 && to.fullPath !== from.fullPath && isListScreen(to.path)) askForAllCounts();
 });
 </script>
 
 <template>
-  <main>
+  <v-app>
     <template v-if="currentUser">
-      <span data-testid="current-user">{{ currentUser.display ?? currentUser.id }}</span>
-      <!-- A plain link: the browser has to follow the redirects to the provider and back. -->
-      <a href="/logout" data-testid="logout">Log out</a>
+      <AppHeader :title="title" :user-name="currentUser.display ?? currentUser.id" @open-menu="menuIsOpen = true" />
+      <AppMenu v-model="menuIsOpen" :user="currentUser" />
+      <v-main><router-view /></v-main>
     </template>
-  </main>
+  </v-app>
 </template>

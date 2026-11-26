@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import { counts } from './counts';
+import { screens } from './router';
+import { texts } from './wording';
+
+defineProps<{ title: string; userName: string }>();
+defineEmits<{ openMenu: [] }>();
+
+const toggleParts = [
+  { screen: 'my-tasks', label: () => texts().myTasks, count: () => counts.myTasks },
+  { screen: 'all-tasks', label: () => texts().allTasks, count: () => counts.allTasks },
+  { screen: 'cases', label: () => texts().cases, count: () => counts.cases },
+] as const;
+
+const pathOf = (screen: string): string => screens.find(({ name }) => name === screen)!.path;
+// A count which has not arrived yet leaves its brackets out.
+const labelWithCount = (label: string, count: number | undefined): string =>
+  count === undefined ? label : `${label} (${count})`;
+</script>
+
+<template>
+  <v-app-bar flat border>
+    <router-link to="/" class="title">{{ title }}</router-link>
+    <div data-testid="list-toggle" class="toggle">
+      <v-btn v-for="part in toggleParts" :key="part.screen" :to="pathOf(part.screen)" variant="text">
+        {{ labelWithCount(part.label(), part.count()) }}
+      </v-btn>
+    </div>
+    <v-spacer />
+    <span data-testid="current-user" class="user">{{ userName }}</span>
+    <v-app-bar-nav-icon data-testid="menu-button" :aria-label="texts().openMenu" @click="$emit('openMenu')" />
+  </v-app-bar>
+</template>
+
+<style scoped>
+.title {
+  margin: 0 var(--space-5);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+}
+.user {
+  margin-right: var(--space-2);
+}
+</style>
