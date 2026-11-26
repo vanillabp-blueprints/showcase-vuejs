@@ -86,5 +86,7 @@ export const en: Texts = {
   barrierSuspended: "This task is suspended. You can read it, but not work on it.",
   barrierClaim: "Claim the task to work on it.",
   taskHasNoForm: 'The module has no form for this task.',
+  caseNotLoaded: 'The case could not be loaded.',
+  caseHasNoPage: 'The module has no page for this case.',
   giveBack: 'Give back',
 };

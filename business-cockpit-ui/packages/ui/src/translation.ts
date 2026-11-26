@@ -34,6 +34,8 @@ export type Texts = {
   barrierSuspended: string;
   barrierClaim: string;
   taskHasNoForm: string;
+  caseNotLoaded: string;
+  caseHasNoPage: string;
   giveBack: string;
   filterOpen: string;
   filterAllOpen: string;

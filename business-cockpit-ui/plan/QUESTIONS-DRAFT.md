@@ -63,18 +63,4 @@ Which Angular release do the test modules use, Angular 20 of Q-MODULE-FRAMEWORKS
 
 Default taken: the newest (22.3.0), because PKG-056 asks for the newest release of each framework whatever the interview says. The dev shells and the interview answer stay at Angular 20 (zoneless).
 
-## ASK-EXT043 EXT-043 second half: entries load when a task or case page is shown
 
-Story: S38
-Date: 2026-11-26
-Default taken: EXT-043 is proven for list rows and, in S44 (TF-001), for the task page: it loads its entries when shown. The case-page story proves the same for the page of a case.
-Why this default: no task page existed in S38.
-Answer: open
-
-## ASK-EXT056-PAGES Are the areas of a task page and a case page proven for EXT-056?
-
-Story: S40
-Date: 2026-11-26
-Default taken: EXT-056 and `page.sendTo` between real areas are proven in the browser for the areas of a task page (S45, TF-016, TF-022). The case-page story must call `setUpPart` with `workflowArea`, join each area at `pageBus` and prove the same.
-Why this default: no task page and no case page existed in S40.
-Answer: open

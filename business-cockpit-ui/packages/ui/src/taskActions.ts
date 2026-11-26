@@ -1,4 +1,4 @@
-import { OfficialTasklistApi, OfficialWorkflowlistApi, type Person, type UserTask } from './generated/official-gui-api';
+import { OfficialTasklistApi, OfficialWorkflowlistApi, type Person, type UserTask, type Workflow } from './generated/official-gui-api';
 import { clientOfMyTasks } from './guiApiClients';
 import { isCaseScreen, type ListScreen } from './primaryFilters';
 import type { TaskScreen } from './taskListFetch';
@@ -65,3 +65,6 @@ export const openTaskOf = (screen: TaskScreen, userTaskId: string): Promise<User
 export const markOneAsRead = async (screen: TaskScreen, userTaskId: string, unread: boolean): Promise<void> => {
   await apiOf(screen).markTaskAsRead({ userTaskId, unread: unread || undefined });
 };
+
+export const readWorkflow = (workflowId: string): Promise<Workflow> =>
+  new OfficialWorkflowlistApi().getWorkflow({ workflowId });

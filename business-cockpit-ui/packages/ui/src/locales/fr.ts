@@ -86,5 +86,7 @@ export const fr: Partial<Texts> = {
   barrierSuspended: "Cette tâche est suspendue. Vous pouvez la lire, mais pas la traiter.",
   barrierClaim: "Prenez la tâche en charge pour la traiter.",
   taskHasNoForm: "Le module n'a pas de formulaire pour cette tâche.",
+  caseNotLoaded: "Le dossier n'a pas pu être chargé.",
+  caseHasNoPage: "Le module n'a pas de page pour ce dossier.",
   giveBack: 'Rendre',
 };

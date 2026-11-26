@@ -4,11 +4,13 @@ import { counts } from './counts';
 import BackToListButton from './BackToListButton.vue';
 import HeaderParts from './HeaderParts.vue';
 import TaskHeaderActions from './TaskHeaderActions.vue';
-import type { User } from './generated/official-gui-api';
+import WorkflowHeaderActions from './WorkflowHeaderActions.vue';
+import type { User, UserTask } from './generated/official-gui-api';
 import { noticeOfCount } from './listCap';
 import { router, screens } from './router';
 import { numberFormatterOf } from './formatting';
 import { openTask } from './openTask';
+import { openWorkflow } from './openWorkflow';
 import { stateOf } from './taskRowLook';
 import { language, texts } from './wording';
 
@@ -17,6 +19,9 @@ defineEmits<{ openMenu: [] }>();
 
 // A task has the burger menu replaced by the way back to the list.
 const isTaskPage = computed(() => router.currentRoute.value.name === 'task');
+
+// An open task or case gives the header the look of its row in the list.
+const openState = computed(() => { const open = openTask.value ?? openWorkflow.value; return open && stateOf(open as UserTask); });
 
 const toggleParts = [
   { screen: 'my-tasks', label: () => texts().myTasks, count: () => counts.myTasks },
@@ -31,7 +36,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
 </script>
 
 <template>
-  <v-app-bar flat border :class="openTask && `state-${stateOf(openTask)}`">
+  <v-app-bar flat border :class="openState && `state-${openState}`">
     <router-link to="/" class="title">{{ title }}</router-link>
     <div data-testid="list-toggle" class="toggle">
       <v-btn v-for="part in toggleParts" :key="part.screen" :to="pathOf(part.screen)" variant="text" :title="noticeOfCount(part.count())">
@@ -40,6 +45,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
     </div>
     <v-spacer />
     <TaskHeaderActions />
+    <WorkflowHeaderActions />
     <HeaderParts :user="user" />
     <span data-testid="current-user" class="user">{{ userName }}</span>
     <BackToListButton v-if="isTaskPage" />
@@ -58,7 +64,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
 .user {
   margin-right: var(--space-2);
 }
-/* An open task gives the header the look of its row in the list, except that no title is struck through here. */
+/* An open task or case gives the header the look of its row in the list, except that no title is struck through here. */
 .v-app-bar.state-completed, .v-app-bar.state-cancelled {
   background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 12%, rgb(var(--v-theme-surface)));
 }

@@ -86,5 +86,7 @@ export const de: Partial<Texts> = {
   barrierSuspended: "Diese Aufgabe ist ausgesetzt. Sie ist lesbar, aber nicht bearbeitbar.",
   barrierClaim: "Übernehmen Sie die Aufgabe, um sie zu bearbeiten.",
   taskHasNoForm: 'Das Modul hat kein Formular für diese Aufgabe.',
+  caseNotLoaded: 'Der Vorgang konnte nicht geladen werden.',
+  caseHasNoPage: 'Das Modul hat keine Seite für diesen Vorgang.',
   giveBack: 'Zurückgeben',
 };
