@@ -282,3 +282,93 @@ test('EXT-053 a module with the prefix of another module causes a warning', () =
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /TaxiRide.*taxi-ride|taxi-ride.*TaxiRide/);
 });
+
+// --- the page bus and the properties of a part --------------------------------------------------
+
+/** An element as far as the answers need it: it records the events dispatched on it. */
+function installEvents() {
+  globalThis.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+  const element = () => {
+    const listeners = {};
+    const seen = [];
+    return {
+      seen,
+      addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
+      removeEventListener: (type, listener) => (listeners[type] = (listeners[type] ?? []).filter((one) => one !== listener)),
+      dispatchEvent: (event) => { seen.push(event); (listeners[event.type] ?? []).forEach((listener) => listener(event)); return true; },
+    };
+  };
+  return element;
+}
+
+/** What the wrapper of the kit does: one request, the one answer. */
+const asked = (element, action, args = {}) => new Promise((resolve) => {
+  element.addEventListener('bc-response', (event) => resolve(event.detail));
+  element.dispatchEvent(new CustomEvent('bc-request', { detail: { requestId: 'r1', action, args } }));
+});
+
+test('EXT-054 a sendTo to an area without a web component on the page is answered with NO_TARGET', async () => {
+  const newElement = installEvents();
+  const { createPageBus, answerRequests } = await import('../src/index.ts');
+  const bus = createPageBus();
+  const sender = newElement();
+  bus.join('body', sender);
+  answerRequests(sender, bus.actions);
+
+  const answer = await asked(sender, 'page.sendTo', { target: 'information', message: 'hello' });
+
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, 'NO_TARGET');
+});
+
+test('EXT-054 a request that does not get through is answered with FAILED', async () => {
+  const newElement = installEvents();
+  const { answerRequests } = await import('../src/index.ts');
+  const element = newElement();
+  answerRequests(element, { 'userTask.claim': () => { throw new TypeError('Failed to fetch'); } });
+
+  const answer = await asked(element, 'userTask.claim', { userTaskId: 't1' });
+
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, 'FAILED');
+  assert.match(answer.error.message, /Failed to fetch/);
+});
+
+test('EXT-055 the page bus answers page.sendTo, page.subscribe and page.unsubscribe, and keeps a message until the area subscribes', async () => {
+  const newElement = installEvents();
+  const { createPageBus, answerRequests } = await import('../src/index.ts');
+  const bus = createPageBus();
+  const [body, information] = [newElement(), newElement()];
+  bus.join('body', body);
+  bus.join('information', information);
+  answerRequests(body, bus.actions);
+  answerRequests(information, bus.actions);
+
+  assert.deepEqual((await asked(body, 'page.sendTo', { target: 'information', message: 'early' })).ok, true);
+  const subscribed = await asked(information, 'page.subscribe');
+  assert.equal(subscribed.ok, true);
+  await new Promise((done) => setTimeout(done, 5));
+  const messages = information.seen.filter((event) => event.type === 'bc-message');
+  assert.deepEqual(messages.map((event) => event.detail), [{ subscriptionId: subscribed.result.subscriptionId, from: 'body', message: 'early' }]);
+
+  await asked(body, 'page.sendTo', { target: 'information', message: 'late' });
+  assert.equal(information.seen.filter((event) => event.type === 'bc-message').length, 2);
+
+  assert.equal((await asked(information, 'page.unsubscribe', { subscriptionId: subscribed.result.subscriptionId })).ok, true);
+  await asked(body, 'page.sendTo', { target: 'information', message: 'after' });
+  assert.equal(information.seen.filter((event) => event.type === 'bc-message').length, 2);
+});
+
+test('EXT-056 every kind of part gets exactly its properties', async () => {
+  const { propertiesOfPart } = await import('../src/index.ts');
+  const context = {
+    userTask: { id: 't1' }, workflow: { id: 'w1' }, workflowModule: { id: 'taxi-ride' },
+    language: 'de', currentUser: { id: 'clerk' }, data: { a: 1 }, area: 'body',
+  };
+
+  assert.deepEqual(propertiesOfPart('userTaskArea', context), { userTask: context.userTask, area: 'body', language: 'de', currentUser: context.currentUser });
+  assert.deepEqual(propertiesOfPart('workflowArea', context), { workflow: context.workflow, area: 'body', language: 'de', currentUser: context.currentUser });
+  assert.deepEqual(propertiesOfPart('dialog', context), { workflowModule: context.workflowModule, language: 'de', currentUser: context.currentUser, data: context.data });
+  assert.deepEqual(propertiesOfPart('other', context), { workflowModule: context.workflowModule, language: 'de', currentUser: context.currentUser });
+  assert.equal(propertiesOfPart('userTaskArea', { ...context, area: undefined }).area, 'all');
+});

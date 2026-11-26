@@ -1,14 +1,73 @@
-import type { Actions } from '@acme/bc-module-host';
-import { OfficialTasklistApi } from './generated/official-gui-api';
+import type { Actions, BcElementRef, BcNotification } from '@acme/bc-module-host';
+import { OfficialTasklistApi, OfficialWorkflowlistApi } from './generated/official-gui-api';
+import { overlays, showToast } from './cockpitOverlays';
+import { router } from './router';
 
-const userTaskIdOf = (args: Record<string, unknown>): string => String(args.userTaskId);
+const text = (value: unknown): string => String(value);
+
+// The server answers the four claim and assign actions without the changed user task.
+const claimActions = (): Actions => ({
+  'userTask.claim': async ({ userTaskId }) => {
+    await new OfficialTasklistApi().claimTask({ userTaskId: text(userTaskId) });
+  },
+  'userTask.unclaim': async ({ userTaskId }) => {
+    await new OfficialTasklistApi().claimTask({ userTaskId: text(userTaskId), unclaim: true });
+  },
+  'userTask.assign': async ({ userTaskId, userId }) => {
+    await new OfficialTasklistApi().assignTask({ userTaskId: text(userTaskId), userId: text(userId) });
+  },
+  'userTask.unassign': async ({ userTaskId, userId }) => {
+    await new OfficialTasklistApi().assignTask({ userTaskId: text(userTaskId), userId: text(userId), unassign: true });
+  },
+});
+
+const navigationActions = (): Actions => ({
+  'userTask.open': async ({ userTaskId }) => {
+    await router.push(`/tasks/${encodeURIComponent(text(userTaskId))}`);
+  },
+  'userTask.navigateToWorkflow': async ({ userTaskId }) => {
+    const { workflowId } = await new OfficialTasklistApi().getUserTask({ userTaskId: text(userTaskId) });
+    await router.push(`/workflows/${encodeURIComponent(text(workflowId))}`);
+  },
+  'workflow.navigateToWorkflow': async ({ workflowId }) => {
+    await router.push(`/workflows/${encodeURIComponent(text(workflowId))}`);
+  },
+  'workflow.getUserTasks': ({ workflowId, activeOnly, limitListAccordingToCurrentUsersPermissions }) =>
+    new OfficialWorkflowlistApi().getUserTasksOfWorkflow({
+      workflowId: text(workflowId),
+      llatcup: limitListAccordingToCurrentUsersPermissions !== false,
+      userTasksRequest: { mode: activeOnly ? 'OpenTasksWithFollowUp' : 'All' },
+    }),
+});
+
+// What the part which asked has to know to open a dialog of its own module.
+export type DialogOpener = (element: HTMLElement, dialog: BcElementRef, data: unknown) => Promise<HTMLElement>;
+
+const overlayActions = (openDialogOf: DialogOpener): Actions => ({
+  'cockpit.showNotification': (notification) => showToast(notification as unknown as BcNotification),
+  'cockpit.openDialog': async ({ element, entry, data }, asker) => {
+    // The request is answered when the dialog closes, not when it opens.
+    let close: (result: unknown) => void = () => {};
+    const closed = new Promise<unknown>((resolve) => (close = resolve));
+    const dialog = await openDialogOf(asker, { element, entry } as BcElementRef, data);
+    overlays.dialog = { element: dialog, close };
+    return closed;
+  },
+  'cockpit.closeDialog': ({ result }) => {
+    const open = overlays.dialog;
+    if (!open) return;
+    open.close(result);
+    // The answer goes out first; the web component leaves the page in a later task.
+    setTimeout(() => {
+      open.element.remove();
+      if (overlays.dialog === open) overlays.dialog = undefined;
+    });
+  },
+});
 
 // The actions a part of a module may ask for; every other action is answered with UNKNOWN_ACTION.
-export const cockpitActions: Actions = {
-  'userTask.claim': async (args) => {
-    await new OfficialTasklistApi().claimTask({ userTaskId: userTaskIdOf(args) });
-  },
-  'userTask.unclaim': async (args) => {
-    await new OfficialTasklistApi().claimTask({ userTaskId: userTaskIdOf(args), unclaim: true });
-  },
-};
+export const createCockpitActions = (openDialogOf: DialogOpener): Actions => ({
+  ...claimActions(),
+  ...navigationActions(),
+  ...overlayActions(openDialogOf),
+});

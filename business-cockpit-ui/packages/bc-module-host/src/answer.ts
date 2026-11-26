@@ -9,7 +9,8 @@ const answerTo = (element: HTMLElement, detail: object) =>
   element.dispatchEvent(new CustomEvent(RESPONSE_EVENT, { detail }));
 
 const failureOf = (error: unknown) => {
-  const { status, message } = error as { status?: number; message?: string };
+  const { status, message, code } = error as { status?: number; message?: string; code?: string };
+  if (typeof code === 'string') return { code, message };
   return typeof status === 'number'
     ? { code: ERROR_CODES.REFUSED, status, message }
     : { code: ERROR_CODES.FAILED, message: message ?? String(error) };

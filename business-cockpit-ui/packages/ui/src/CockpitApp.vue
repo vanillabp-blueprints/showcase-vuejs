@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AppHeader from './AppHeader.vue';
 import AppMenu from './AppMenu.vue';
+import CockpitOverlays from './CockpitOverlays.vue';
 import { askForAllCounts, askForTheCountsOfKind } from './counts';
 import { loadCurrentUser } from './currentUser';
 import type { User } from './generated/official-gui-api';
@@ -45,6 +46,7 @@ router.afterEach((to, from) => {
       <AppHeader :title="title" :user="currentUser" :user-name="currentUser.display ?? currentUser.id" @open-menu="menuIsOpen = true" />
       <AppMenu v-model="menuIsOpen" :user="currentUser" />
       <v-main><router-view /></v-main>
+      <CockpitOverlays />
     </template>
   </v-app>
 </template>

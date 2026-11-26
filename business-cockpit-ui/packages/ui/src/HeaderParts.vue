@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, useTemplateRef } from 'vue';
-import { answerRequests, type BcPageParts, type DrawnAreas } from '@acme/bc-module-host';
-import { cockpitActions } from './cockpitActions';
+import type { BcPageParts, DrawnAreas } from '@acme/bc-module-host';
 import type { User } from './generated/official-gui-api';
 import { moduleHost, onNewBuildOfModule, registerTheModules } from './moduleHost';
 import PartNote from './PartNote.vue';
+import { setUpPart } from './partElements';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
-import { language, texts } from './wording';
+import { texts } from './wording';
 
 const props = defineProps<{ user: User }>();
 const place = useTemplateRef<HTMLElement>('place');
@@ -36,8 +36,7 @@ const run = async (kind: Step['kind'], key: string, workflowModuleId: string, wo
 const placeDrawn = (workflowModuleId: string, drawn: DrawnAreas | undefined) => {
   for (const element of Object.values(drawn ?? {})) {
     drawnOfModule.set(workflowModuleId, [...(drawnOfModule.get(workflowModuleId) ?? []), element]);
-    Object.assign(element, { language: language.value, currentUser: props.user });
-    stopAnswering.push(answerRequests(element, cockpitActions));
+    stopAnswering.push(setUpPart(element, 'other', workflowModuleId, { currentUser: props.user }));
     place.value?.append(element);
   }
 };
