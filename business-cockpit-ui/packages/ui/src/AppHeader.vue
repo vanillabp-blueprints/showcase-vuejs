@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { counts } from './counts';
 import { screens } from './router';
-import { texts } from './wording';
+import { numberFormatterOf } from './formatting';
+import { language, texts } from './wording';
 
 defineProps<{ title: string; userName: string }>();
 defineEmits<{ openMenu: [] }>();
@@ -15,7 +16,7 @@ const toggleParts = [
 const pathOf = (screen: string): string => screens.find(({ name }) => name === screen)!.path;
 // A count which has not arrived yet leaves its brackets out.
 const labelWithCount = (label: string, count: number | undefined): string =>
-  count === undefined ? label : `${label} (${count})`;
+  count === undefined ? label : `${label} (${numberFormatterOf(language.value).format(count)})`;
 </script>
 
 <template>

@@ -18,7 +18,8 @@
   "scripts": {
     "dev": "npm run dev --workspace packages/ui",
     "fetch:openapi": "node scripts/fetch-openapi.mjs",
-    "prebuild": "npm run fetch:openapi",
+    "check:texts": "node scripts/check-texts.mjs",
+    "prebuild": "npm run check:texts && npm run fetch:openapi",
     "build": "npm run build --workspaces --if-present && npm run build:jars",
     "build:jars": "node jars/build-jars.mjs",
     "test": "node --test scripts/*.test.mjs packages/ui/test/*.test.mjs e2e/simulator/test/*.test.mjs",
