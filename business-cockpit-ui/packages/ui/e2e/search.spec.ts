@@ -112,3 +112,93 @@ test('SRCH-006 a button resets all searches and filters', async ({ page }) => {
   await expect(searchFieldOf(page)).toHaveValue('');
   await expect.poll(() => lastListed(asked).searchQueries ?? []).toEqual([]);
 });
+
+type Sorted = { sort?: string; sortAscending?: boolean; initialTimestamp?: string };
+const headerOf = (page: Page, column: string) => page.locator(`th[data-column="${column}"]`);
+const sortOn = (page: Page, column: string, name: string) => headerOf(page, column).getByRole('button', { name, exact: true }).click();
+const lastSort = (asked: Asked) => {
+  const { sort, sortAscending } = lastListed(asked) as Sorted;
+  return { sort, sortAscending };
+};
+
+test('SRCH-007 a click sorts, a second turns the direction, a third goes back to the default', async ({ page }) => {
+  const asked = await recordWhatIsAsked(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await sortOn(page, 'businessId', 'Business ID');
+  await expect.poll(() => lastSort(asked)).toEqual({ sort: 'businessId', sortAscending: true });
+  await expect(headerOf(page, 'businessId')).toHaveAttribute('aria-sort', 'ascending');
+  await sortOn(page, 'businessId', 'Business ID');
+  await expect.poll(() => lastSort(asked)).toEqual({ sort: 'businessId', sortAscending: false });
+  await expect(headerOf(page, 'businessId')).toHaveAttribute('aria-sort', 'descending');
+  await sortOn(page, 'businessId', 'Business ID');
+  await expect.poll(() => lastSort(asked)).toEqual({ sort: undefined, sortAscending: undefined });
+  await expect(headerOf(page, 'businessId')).not.toHaveAttribute('aria-sort', /ascending|descending/);
+  await sortOn(page, 'title', 'Title');
+  await sortOn(page, 'dueDate', 'Due');
+  await expect.poll(() => lastSort(asked)).toEqual({ sort: 'dueDate', sortAscending: true });
+  await expect(headerOf(page, 'title')).not.toHaveAttribute('aria-sort', /ascending|descending/);
+});
+
+test('SRCH-008 a text per language sorts by its language, a person by sort name and id', async ({ page }) => {
+  const asked = await recordWhatIsAsked(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await sortOn(page, 'title', 'Title');
+  await expect.poll(() => lastSort(asked).sort).toBe('title.en');
+  await sortOn(page, 'workflowTitle', 'Case kind');
+  await expect.poll(() => lastSort(asked).sort).toBe('workflowTitle.en');
+  await sortOn(page, 'assignee', 'Assignee');
+  await expect.poll(() => lastSort(asked).sort).toBe('assignee.sort,assignee.id');
+});
+
+test('SRCH-009 only sortable columns offer sorting, only filterable columns offer a filter', async ({ page }) => {
+  await recordWhatIsAsked(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(headerOf(page, 'title').getByRole('button', { name: 'Title', exact: true })).toBeVisible();
+  await expect(headerOf(page, 'candidateUsers').getByRole('button')).toHaveCount(0);
+  await expect(headerOf(page, 'id').getByRole('button')).toHaveCount(0);
+  await expect(headerOf(page, 'dueDate').getByRole('button', { name: 'Due', exact: true })).toBeVisible();
+  await expect(headerOf(page, 'dueDate').getByRole('button', { name: 'Filter' })).toHaveCount(0);
+  await expect(headerOf(page, 'assignee').getByRole('button', { name: 'Filter' })).toHaveCount(0);
+  await expect(headerOf(page, 'title').getByRole('button', { name: 'Filter' })).toHaveCount(1);
+});
+
+test('SRCH-026 the search ignores case; a click takes a suggestion, Enter takes the input', async ({ page }) => {
+  const asked = await recordWhatIsAsked(page, [{ item: 'Meier', count: 3 }]);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await searchFieldOf(page).fill('mEI');
+  await page.getByRole('option', { name: 'Meier' }).click();
+  await expect.poll(() => lastListed(asked).searchQueries).toEqual([{ query: 'Meier', caseInsensitive: true }]);
+  await searchFieldOf(page).fill('mEIer');
+  await searchFieldOf(page).press('Enter');
+  await expect.poll(() => lastListed(asked).searchQueries).toEqual([{ query: 'mEIer', caseInsensitive: true }]);
+});
+
+test('SRCH-027 a new sort or a new search loads the list again, without the old start timestamp', async ({ page }) => {
+  const asked = await recordWhatIsAsked(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  const loaded = asked.listed.length;
+  await sortOn(page, 'title', 'Title');
+  await expect.poll(() => asked.listed.length).toBe(loaded + 1);
+  await searchFieldOf(page).fill('abc');
+  await searchFieldOf(page).press('Enter');
+  await expect.poll(() => asked.listed.length).toBe(loaded + 2);
+  for (const request of asked.listed.slice(loaded)) expect((request as Sorted).initialTimestamp).toBeUndefined();
+});
+
+test('SRCH-033 the search stands after the tools and takes the rest of the toolbar', async ({ page }) => {
+  await recordWhatIsAsked(page);
+  for (const list of ['/tasks', '/my-tasks']) {
+    await page.goto(list);
+    await expect(rowsOf(page)).toHaveCount(1);
+    const toolbar = (await toolbarOf(page).boundingBox())!;
+    const field = (await searchFieldOf(page).locator('xpath=ancestor::div[contains(@class,"v-input")][1]').boundingBox())!;
+    const lastTool = (await toolbarOf(page).getByRole('button', { name: 'Reset searches and filters' }).boundingBox())!;
+    expect(field.x).toBeGreaterThanOrEqual(lastTool.x + lastTool.width);
+    expect(toolbar.x + toolbar.width - (field.x + field.width)).toBeLessThanOrEqual(16);
+  }
+});

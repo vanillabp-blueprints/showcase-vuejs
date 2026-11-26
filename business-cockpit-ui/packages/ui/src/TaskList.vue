@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
+import { mdiArrowDown, mdiArrowUp, mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import ColumnFilter from './ColumnFilter.vue';
 import FollowUpForm from './FollowUpForm.vue';
@@ -12,7 +12,8 @@ import StatusLine from './StatusLine.vue';
 import { claim, claimOne, markAsRead, propose, readTask, removeCandidate, setFollowUp, startOfDay, writeNote, writeNoteOfOne } from './taskActions';
 import TaskToolbar from './TaskToolbar.vue';
 import { hasSearches, noSearches, searchQueriesOf, withColumnFilter, type Searches } from './taskSearch';
-import { fixedColumnsOf, sortPathOf, textOf, type TaskColumn } from './taskColumns';
+import { fixedColumnsOf, sortPathOf, sortPathsOf, textOf, type TaskColumn } from './taskColumns';
+import { sortAfterClick, type Sort } from './taskSort';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { whenTasksChange } from './updates';
@@ -41,14 +42,25 @@ const filterBy = (column: TaskColumn, term: string) => { searches.value = withCo
 const termOf = (column: TaskColumn): string => searches.value.columnFilters[sortPathOf(column, language.value)] ?? '';
 const resetSearches = () => { searches.value = noSearches(); };
 
+// The sort of the user; a new sort loads the list again, which starts a new look at the list.
+const sort = ref<Sort>(undefined);
+const sortBy = (column: TaskColumn) => { sort.value = sortAfterClick(sort.value, sortPathsOf(column, language.value)); };
+const sortMarkOf = (column: TaskColumn): 'ascending' | 'descending' | 'none' => {
+  if (sort.value?.path !== sortPathsOf(column, language.value)) return 'none';
+  return sort.value.ascending ? 'ascending' : 'descending';
+};
+
+const sortIconOf = (mark: 'ascending' | 'descending' | 'none'): string | undefined =>
+  ({ ascending: mdiArrowUp, descending: mdiArrowDown, none: undefined })[mark];
+
 const choose = (filter: PrimaryFilter) => {
   primaryFilter.value = filter;
   settings.set(primaryFilterSettingKeyOf(props.screen), filter);
 };
 
 watch(
-  () => [props.screen, primaryFilter.value, searchQueries.value] as const,
-  async ([screen, filter, queries], previous) => {
+  () => [props.screen, primaryFilter.value, searchQueries.value, sort.value] as const,
+  async ([screen, filter, queries, sorted], previous) => {
     // A list which opens first reads the primary filter it was left on.
     if (previous === undefined || previous[0] !== screen) {
       const chosen = await chosenLastOn(screen);
@@ -58,9 +70,9 @@ watch(
         return;
       }
     }
-    const loaded = await fetchFirstTasks(screen, filter, queries).catch(() => undefined);
+    const loaded = await fetchFirstTasks(screen, filter, queries, sorted).catch(() => undefined);
     // The user may have gone to the other list or filter while the answer was on its way.
-    if (screen !== props.screen || filter !== primaryFilter.value || queries !== searchQueries.value) return;
+    if (screen !== props.screen || filter !== primaryFilter.value || queries !== searchQueries.value || sorted !== sort.value) return;
     tasks.value = loaded ?? [];
     loadFailed.value = loaded === undefined;
   },
@@ -246,8 +258,9 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
-        <th v-for="column in columns" :key="column.path" :data-column="column.path">
+        <th v-for="column in columns" :key="column.path" :data-column="column.path" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
           <v-icon v-if="column.path === 'candidateUsers'" :icon="mdiAccountMultiple" :aria-label="texts()[column.heading!]" />
+          <v-btn v-else-if="column.sortable" class="sort-button" variant="text" size="small" :append-icon="sortIconOf(sortMarkOf(column))" @click="sortBy(column)">{{ texts()[column.heading!] }}</v-btn>
           <template v-else-if="column.heading">{{ texts()[column.heading] }}</template>
           <ColumnFilter v-if="column.filterable" :term="termOf(column)" @filter="filterBy(column, $event)" />
         </th>
@@ -347,6 +360,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   backdrop-filter: blur(8px);
 }
 .assignee { display: inline-flex; align-items: center; }
+.sort-button { text-transform: none; letter-spacing: normal; font-weight: inherit; padding-inline: 4px; }
 .claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
 .claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
 tr.unread { font-weight: 700; }
