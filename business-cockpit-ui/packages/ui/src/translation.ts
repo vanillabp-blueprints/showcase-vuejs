@@ -53,6 +53,8 @@ export type Texts = {
   selectRow: string;
   actionFailed: string;
   askClaimOfColleague: string;
+  askClaimWithoutUnassignable: string;
+  askProposeWithoutUnassignable: string;
   yes: string;
   no: string;
   taskHasEnded: string;

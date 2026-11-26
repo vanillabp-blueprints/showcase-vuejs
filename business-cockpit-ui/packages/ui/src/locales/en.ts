@@ -53,6 +53,8 @@ export const en: Texts = {
   selectRow: 'Select the row',
   actionFailed: 'The action failed.',
   askClaimOfColleague: 'Another user holds the task. Claim it anyway?',
+  askClaimWithoutUnassignable: 'The selection also holds ended or suspended tasks. Claim all but these?',
+  askProposeWithoutUnassignable: 'The selection also holds ended or suspended tasks. Propose all but these?',
   yes: 'Yes',
   no: 'No',
   taskHasEnded: 'The task has ended.',

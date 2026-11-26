@@ -12,8 +12,9 @@ import { texts } from './wording';
 const props = defineProps<{
   screen: TaskScreen;
   selectedCount: number;
-  hasEnded: boolean;
-  hasSuspended: boolean;
+  // Whether any selected task could take the change; a tool which would send nothing is disabled.
+  canAssign: boolean;
+  canChange: boolean;
   searchText: string;
   filters: SearchQuery[];
   hasSearches: boolean;
@@ -29,10 +30,8 @@ const emit = defineEmits<{
 }>();
 
 const nothingSelected = () => props.selectedCount === 0;
-// An ended task takes no change; mark as read and unread stay.
-const cannotChange = () => nothingSelected() || props.hasEnded;
-// A suspended task takes no claim and no proposal either; follow-up, note and mark as read stay.
-const cannotAssign = () => cannotChange() || props.hasSuspended;
+const cannotChange = () => nothingSelected() || !props.canChange;
+const cannotAssign = () => nothingSelected() || !props.canAssign;
 
 const searchDelayInMilliseconds = 250;
 

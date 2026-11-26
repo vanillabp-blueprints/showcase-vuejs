@@ -53,6 +53,8 @@ export const es: Partial<Texts> = {
   selectRow: 'Seleccionar la fila',
   actionFailed: 'La acción falló.',
   askClaimOfColleague: 'Otro usuario tiene la tarea. ¿Asumirla de todos modos?',
+  askClaimWithoutUnassignable: 'La selección contiene también tareas finalizadas o suspendidas. ¿Tomar todas menos estas?',
+  askProposeWithoutUnassignable: 'La selección contiene también tareas finalizadas o suspendidas. ¿Proponer todas menos estas?',
   yes: 'Sí',
   no: 'No',
   taskHasEnded: 'La tarea ha terminado.',

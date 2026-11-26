@@ -53,6 +53,8 @@ export const de: Partial<Texts> = {
   selectRow: 'Zeile auswählen',
   actionFailed: 'Die Aktion ist fehlgeschlagen.',
   askClaimOfColleague: 'Eine andere Person hält die Aufgabe. Trotzdem übernehmen?',
+  askClaimWithoutUnassignable: 'Die Auswahl enthält auch beendete oder ausgesetzte Aufgaben. Alle außer diesen übernehmen?',
+  askProposeWithoutUnassignable: 'Die Auswahl enthält auch beendete oder ausgesetzte Aufgaben. Alle außer diesen vorschlagen?',
   yes: 'Ja',
   no: 'Nein',
   taskHasEnded: 'Die Aufgabe ist beendet.',

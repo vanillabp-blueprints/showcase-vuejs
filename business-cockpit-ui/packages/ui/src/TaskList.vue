@@ -206,7 +206,10 @@ const select = (task: UserTask, on: boolean | null) => {
   selected.value = next;
 };
 const selectedTasks = computed(() => tasks.value.filter((task) => selected.value.has(task.id)));
-const selectedIds = (): string[] => selectedTasks.value.map((task) => task.id);
+const idsOf = (some: UserTask[]): string[] => some.map((task) => task.id);
+
+// Another list shows other rows, and an action must never reach a task the user no longer sees.
+watch(() => props.screen, () => { selected.value = new Set(); });
 
 const conflict = 409;
 
@@ -214,6 +217,8 @@ const hasEnded = (task: UserTask): boolean => !!task.endedAt;
 // A task which ended while suspended is ended, not suspended.
 const isSuspended = (task: UserTask): boolean => !!task.suspendedAt && !task.endedAt;
 const takesNoAssigning = (task: UserTask): boolean => hasEnded(task) || isSuspended(task);
+const takesAssigning = (task: UserTask): boolean => !takesNoAssigning(task);
+const takesChange = (task: UserTask): boolean => !hasEnded(task);
 const isHeldByOther = (task: UserTask): boolean => !!task.assignee && !isClaimedByMe(task);
 
 // The row shows the task as the server has it now.
@@ -260,22 +265,30 @@ const act = async (call: () => Promise<void>, showEffect: () => void, affected: 
   }
 };
 
-// Taking over what a colleague holds is never done without asking, every time.
-const claimAfterQuestion = ref<() => void>();
-const ask = (affected: UserTask[], claimNow: () => void) => {
-  if (affected.some(isHeldByOther)) claimAfterQuestion.value = claimNow;
-  else claimNow();
-};
+// A question waits for its answer; on yes the action goes on.
+const waitingQuestion = ref<{ text: string; goOn: () => void }>();
 const answerQuestion = (yes: boolean) => {
-  const claimNow = claimAfterQuestion.value;
-  claimAfterQuestion.value = undefined;
-  if (yes) claimNow?.();
+  const waiting = waitingQuestion.value;
+  waitingQuestion.value = undefined;
+  if (yes) waiting?.goOn();
 };
 
-const claimSelected = () => {
-  const affected = selectedTasks.value;
-  ask(affected, () => act(() => claim(props.screen, affected.map((task) => task.id)), () => affected.forEach((task) => { task.assignee = signedInUser.value; }), affected));
+// Taking over what a colleague holds is never done without asking, every time.
+const ask = (affected: UserTask[], claimNow: () => void) => {
+  if (affected.some(isHeldByOther)) waitingQuestion.value = { text: texts().askClaimOfColleague, goOn: claimNow };
+  else claimNow();
 };
+
+// Ended and suspended tasks of a selection are left out, but only after the user said yes.
+const leaveOutUnassignable = (affected: UserTask[], questionText: string, goOn: (rest: UserTask[]) => void) => {
+  const rest = affected.filter(takesAssigning);
+  if (rest.length === affected.length) goOn(rest);
+  else waitingQuestion.value = { text: questionText, goOn: () => goOn(rest) };
+};
+
+const claimSelected = () =>
+  leaveOutUnassignable(selectedTasks.value, texts().askClaimWithoutUnassignable, (affected) =>
+    ask(affected, () => act(() => claim(props.screen, idsOf(affected)), () => affected.forEach((task) => { task.assignee = signedInUser.value; }), affected)));
 
 const claimOrGiveBack = (task: UserTask, on: boolean | null) => {
   const claimNow = () => act(() => claimOne(props.screen, task.id, !on), () => { task.assignee = on ? signedInUser.value : undefined; }, [task], !on);
@@ -284,9 +297,9 @@ const claimOrGiveBack = (task: UserTask, on: boolean | null) => {
 };
 
 const proposeSelected = (person: Person) => {
-  const affected = selectedTasks.value;
   const proposedTo = (task: UserTask) => { task.candidateUsers = [...personsOf(task).filter((one) => one.id !== person.id), person]; };
-  act(() => propose(props.screen, selectedIds(), person), () => affected.forEach(proposedTo), affected);
+  leaveOutUnassignable(selectedTasks.value, texts().askProposeWithoutUnassignable, (affected) =>
+    act(() => propose(props.screen, idsOf(affected), person), () => affected.forEach(proposedTo), affected));
 };
 
 const remove = (task: UserTask, person: Person) =>
@@ -295,7 +308,7 @@ const remove = (task: UserTask, person: Person) =>
 const markSelected = (unread: boolean) => {
   const affected = selectedTasks.value;
   const readAt = unread ? undefined : new Date().toISOString();
-  act(() => markAsRead(props.screen, selectedIds(), unread), () => affected.forEach((task) => { task.read = readAt; }), affected);
+  act(() => markAsRead(props.screen, idsOf(affected), unread), () => affected.forEach((task) => { task.read = readAt; }), affected);
 };
 
 // A task put aside leaves the list of the open tasks until its date; the date shows in the other lists.
@@ -321,11 +334,12 @@ const chooseFollowUpOf = (task: UserTask, day: string | undefined) => {
   putOnFollowUp([task], day);
 };
 
-const followUpOnSelected = (day: string | undefined) => putOnFollowUp(selectedTasks.value, day);
+// An ended task is a record and takes no follow-up date and no note.
+const followUpOnSelected = (day: string | undefined) => putOnFollowUp(selectedTasks.value.filter(takesChange), day);
 
 const noteOnSelected = (text: string) => {
-  const affected = selectedTasks.value;
-  act(() => writeNote(props.screen, selectedIds(), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
+  const affected = selectedTasks.value.filter(takesChange);
+  act(() => writeNote(props.screen, idsOf(affected), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
 };
 
 // The note of one row is written in its cell: a click opens the input, Enter or leaving it saves, Escape drops it.
@@ -355,8 +369,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     :filters="filterQueries"
     :has-searches="hasSearches(searches)"
     :selected-count="selected.size"
-    :has-ended="selectedTasks.some(hasEnded)"
-    :has-suspended="selectedTasks.some(isSuspended)"
+    :can-assign="selectedTasks.some(takesAssigning)"
+    :can-change="selectedTasks.some(takesChange)"
     @claim="claimSelected"
     @propose="proposeSelected"
     @mark="markSelected"
@@ -452,9 +466,9 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   </div>
   <v-snackbar v-model="loadFailed" color="error">{{ texts().listNotLoaded }}</v-snackbar>
   <v-snackbar v-model="noticeShown" color="error">{{ notice }}</v-snackbar>
-  <v-dialog :model-value="!!claimAfterQuestion" max-width="420" @update:model-value="answerQuestion(false)">
+  <v-dialog :model-value="!!waitingQuestion" max-width="420" @update:model-value="answerQuestion(false)">
     <v-card>
-      <v-card-text>{{ texts().askClaimOfColleague }}</v-card-text>
+      <v-card-text>{{ waitingQuestion?.text }}</v-card-text>
       <v-card-actions>
         <v-spacer />
         <v-btn variant="text" @click="answerQuestion(false)">{{ texts().no }}</v-btn>
