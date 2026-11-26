@@ -1,3 +1,4 @@
+import { tellListeners } from './taskChangeListeners';
 import { UpdatesApi, type UserTaskUpdate } from './generated/cockpit-gui-api';
 
 // The update stream tells which kind of entity changed, with the name of the event. It is
@@ -15,15 +16,7 @@ export const listenToUpdates = async (onUpdateOfKind: (kind: string) => void): P
   }
 };
 
-const taskListeners = new Set<(taskIds: string[]) => void>();
-
 const tellTheLists = (updates: UserTaskUpdate[]) => {
   const changed = updates.filter(({ event }) => event.type === 'UPDATE').map(({ event }) => event.id);
-  if (changed.length > 0) taskListeners.forEach((listener) => listener(changed));
-};
-
-// A list hears which tasks changed; the returned call ends the hearing.
-export const whenTasksChange = (listener: (taskIds: string[]) => void): (() => void) => {
-  taskListeners.add(listener);
-  return () => taskListeners.delete(listener);
+  if (changed.length > 0) tellListeners(changed);
 };

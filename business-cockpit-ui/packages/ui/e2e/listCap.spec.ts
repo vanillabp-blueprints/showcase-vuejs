@@ -117,3 +117,16 @@ test('SRCH-028 the loading sign shows on the first load only, not while more pag
   clearInterval(watching);
   expect(shownAgain).toBe(false);
 });
+
+test('SRCH-032 the scroll bar is sized from the smaller of the total and the limit, in rows of the fixed height', async ({ page }) => {
+  const sizeOfListWith = async (total: number) => {
+    await page.unrouteAll();
+    await openListOf(page, total);
+    return wrapperOf(page).evaluate((wrapper) => wrapper.scrollHeight - wrapper.querySelector('thead')!.getBoundingClientRect().height);
+  };
+  for (const [total, rows] of [[5000, 5000], [limit, limit], [limit + 50_000, limit]] as const) {
+    const height = await sizeOfListWith(total);
+    const noticeRowHeight = total > limit ? 80 : 0;
+    expect(Math.abs(height - rows * rowHeight)).toBeLessThanOrEqual(noticeRowHeight + 4);
+  }
+});

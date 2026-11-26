@@ -45,3 +45,9 @@ Date: 2026-11-26
 Default taken: ACT-016 is proven for the list only. The story that builds the header of an open task (slice `task-page`, TF- ids) must add the test that the header shows the same claim behaviour.
 Why this default: no task page existed in S23.
 Answer: open
+
+## Q-DRAFT-LIVE-ROWS-ABOVE-LIMIT (S30)
+
+How many rows may a capped list hold when a live update adds rows above the limit?
+
+Default taken: the limit plus the rows added live (`rowsAllowedOf` in listLimit.ts), because the server has not counted them yet. The list does not add rows live yet; the story of live updates must call it.

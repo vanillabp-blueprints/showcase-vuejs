@@ -30,9 +30,9 @@ export const turnWheel = async (page: Page, turns: number, rows: number, pauseMs
 export const jumpTo = (page: Page, share: number) =>
   wrapperOf(page).evaluate((wrapper, at) => { wrapper.scrollTop = (wrapper.scrollHeight - wrapper.clientHeight) * at; }, share);
 
-export const openList = async (page: Page, total: number, delayOfAnswer = 0) => {
+export const openList = async (page: Page, total: number, delayOfAnswer = 0, path = '/tasks') => {
   const listed = await answerPagesOf(page, total, delayOfAnswer);
-  await page.goto('/tasks');
+  await page.goto(path);
   await expect(rowsOf(page).first()).toBeVisible();
   return listed;
 };

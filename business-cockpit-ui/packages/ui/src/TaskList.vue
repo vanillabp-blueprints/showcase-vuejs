@@ -15,10 +15,13 @@ import { hasSearches, noSearches, searchQueriesOf, withColumnFilter, type Search
 import { fixedColumnsOf, sortPathOf, sortPathsOf, textOf, type TaskColumn } from './taskColumns';
 import { sortAfterClick, type Sort } from './taskSort';
 import { isCapped, listedRowsOf, noticeOfCappedList } from './listCap';
+import { cutPageAtLimit } from './listLimit';
+import { maxListEntries } from './maxListEntries';
+import { createPageLoader } from './pageLoader';
 import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
-import { whenTasksChange } from './updates';
+import { whenTasksChange } from './taskChangeListeners';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
@@ -76,9 +79,7 @@ const choose = (filter: PrimaryFilter) => {
 // What the list asks the server for in one look: the same filters and sort, and the timestamp of the first answer.
 type Look = { screen: TaskScreen; filter: PrimaryFilter; queries: SearchQuery[]; sorted: Sort; timestamp?: string; number: number };
 let look: Look | undefined;
-const onItsWay = new Set<number>();
 const pauseOfScrolling = 100;
-let scrollPause: ReturnType<typeof setTimeout> | undefined;
 
 const scrollTop = ref(0);
 const areaHeight = ref(0);
@@ -90,38 +91,34 @@ const measureArea = () => {
 const visibleRows = computed(() => visibleRowsOf(scrollTop.value, areaHeight.value, listedRows.value));
 const windowPages = () => windowOf(visibleRows.value, listedRows.value);
 
+const loader = createPageLoader<UserTask>({
+  pause: pauseOfScrolling,
+  wantedPages: windowPages,
+  fetchPage: (number) => loadPage(number),
+  onChange: (held) => { pages.value = held; },
+  onFailure: () => { loadFailed.value = true; },
+});
+
 const dropFarPages = () => {
-  const held = windowPages();
-  pages.value = Object.fromEntries(Object.entries(pages.value).filter(([number]) => held.includes(Number(number))));
+  const wanted = windowPages();
+  loader.hold(Object.fromEntries(Object.entries(loader.held()).filter(([number]) => wanted.includes(Number(number)))));
 };
 
+// Asks the server for one page of the current look and holds it if it is still in the window.
 const loadPage = async (number: number) => {
   const current = look;
-  if (!current || pages.value[number] || onItsWay.has(number)) return;
-  onItsWay.add(number);
-  try {
-    const answer = await fetchTasksPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp);
-    if (current !== look) return;
-    current.timestamp ??= answer.serverTimestamp;
-    total.value = answer.page.totalElements;
-    if (windowPages().includes(number)) pages.value = { ...pages.value, [number]: answer.userTasks };
-  } finally {
-    onItsWay.delete(number);
-  }
+  if (!current) return;
+  const answer = await fetchTasksPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp);
+  if (current !== look) return;
+  current.timestamp ??= answer.serverTimestamp;
+  total.value = answer.page.totalElements;
+  if (windowPages().includes(number)) loader.hold({ ...loader.held(), [number]: cutPageAtLimit(answer.userTasks, number, pageSize, maxListEntries) });
 };
-
-const missingPages = () => windowPages().filter((number) => !pages.value[number] && !onItsWay.has(number));
-const loadMissingPages = () => missingPages().forEach((number) => loadPage(number).catch(() => { loadFailed.value = true; }));
-
-// The window moves on next to what is held, as with the mouse wheel: load at once. After a jump wait until the scrolling pauses.
-const isNextToWindow = (number: number): boolean => [number - 1, number + 1].some((next) => pages.value[next] || onItsWay.has(next));
 
 const whenScrolled = () => {
   measureArea();
   dropFarPages();
-  clearTimeout(scrollPause);
-  if (missingPages().every(isNextToWindow)) loadMissingPages();
-  else scrollPause = setTimeout(loadMissingPages, pauseOfScrolling);
+  loader.scrolled();
 };
 
 let stopWatchingArea: (() => void) | undefined;
@@ -135,7 +132,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   stopWatchingArea?.();
-  clearTimeout(scrollPause);
+  loader.close();
   look = undefined;
 });
 
@@ -143,8 +140,7 @@ onBeforeUnmount(() => {
 let looks = 0;
 const startLook = (screen: TaskScreen, filter: PrimaryFilter, queries: SearchQuery[], sorted: Sort, atTop: boolean): Look => {
   look = { screen, filter, queries, sorted, number: ++looks };
-  onItsWay.clear();
-  pages.value = {};
+  loader.reset();
   if (atTop) {
     total.value = 0;
     const wrapper = area();
@@ -172,7 +168,7 @@ watch(
     firstLoadRunning.value = true;
     let refusal: unknown;
     const firstPage = pageOfRow(visibleRows.value.first);
-    await loadPage(firstPage).catch((failure) => { refusal = failure; });
+    await loader.load(firstPage).catch((failure) => { refusal = failure; });
     if (current === look) firstLoadRunning.value = false;
     // The user may have gone to the other list or filter while the answer was on its way.
     if (current !== look) return;
@@ -183,7 +179,7 @@ watch(
       return;
     }
     loadFailed.value = !!refusal;
-    if (!refusal) loadMissingPages();
+    if (!refusal) loader.loadMissing();
   },
   { immediate: true },
 );
@@ -222,8 +218,8 @@ const isHeldByOther = (task: UserTask): boolean => !!task.assignee && !isClaimed
 
 // The row shows the task as the server has it now.
 const redraw = (current: UserTask[]) => {
-  pages.value = Object.fromEntries(Object.entries(pages.value).map(([number, rows]) =>
-    [number, rows.map((task) => current.find((one) => one.id === task.id) ?? task)]));
+  loader.hold(Object.fromEntries(Object.entries(loader.held()).map(([number, rows]) =>
+    [number, rows.map((task) => current.find((one) => one.id === task.id) ?? task)])));
 };
 
 const reasonOfConflict = (current: UserTask[]): string => {
