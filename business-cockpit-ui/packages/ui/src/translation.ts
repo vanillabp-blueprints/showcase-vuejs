@@ -41,6 +41,10 @@ export type Texts = {
   noPersonFound: string;
   removeCandidate: string;
   noteLabel: string;
+  toolFollowUp: string;
+  followUpDateLabel: string;
+  setFollowUp: string;
+  deleteFollowUp: string;
   save: string;
   cancel: string;
   claimTask: string;

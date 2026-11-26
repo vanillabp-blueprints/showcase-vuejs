@@ -38,6 +38,14 @@ export const writeNoteOfOne = async (screen: TaskScreen, userTaskId: string, tex
   await apiOf(screen).setUserTaskNote({ userTaskId, noteRequest: { text } });
 };
 
+// The task comes back at the start of its day, in the time zone of the browser; no day clears the date.
+export const startOfDay = (day: string): string => new Date(`${day}T00:00:00`).toISOString();
+
+export const setFollowUp = async (screen: TaskScreen, userTaskIds: string[], timestamp: string | undefined): Promise<void> => {
+  await Promise.all(userTaskIds.map((userTaskId) =>
+    apiOf(screen).setFollowUpDate({ userTaskId, followUpDateRequest: timestamp ? { timestamp } : {} })));
+};
+
 export const findPersons = async (query: string): Promise<Person[]> => {
   const answer = await new OfficialTasklistApi().findUsers({ query, limit: mostHits });
   return answer.users ?? [];

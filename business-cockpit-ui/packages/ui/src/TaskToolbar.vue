@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { Person } from './generated/official-gui-api';
+import FollowUpForm from './FollowUpForm.vue';
 import { findPersons } from './taskActions';
 import { shortFormOf } from './userNames';
 import { texts } from './wording';
@@ -11,6 +12,7 @@ const emit = defineEmits<{
   propose: [person: Person];
   mark: [unread: boolean];
   note: [text: string];
+  followUp: [day: string | undefined];
 }>();
 
 const nothingSelected = () => props.selectedCount === 0;
@@ -46,6 +48,13 @@ watch(proposeOpen, (open) => {
   searched.value = false;
 });
 
+const followUpOpen = ref(false);
+
+const chooseFollowUp = (day: string | undefined) => {
+  followUpOpen.value = false;
+  emit('followUp', day);
+};
+
 const noteOpen = ref(false);
 const noteText = ref('');
 
@@ -76,6 +85,13 @@ const saveNote = () => {
 
     <v-btn variant="text" size="small" :disabled="nothingSelected()" @click="emit('mark', false)">{{ texts().toolMarkAsRead }}</v-btn>
     <v-btn variant="text" size="small" :disabled="nothingSelected()" @click="emit('mark', true)">{{ texts().toolMarkAsUnread }}</v-btn>
+
+    <v-btn variant="text" size="small" :disabled="nothingSelected()">
+      {{ texts().toolFollowUp }}
+      <v-menu v-model="followUpOpen" activator="parent" :close-on-content-click="false">
+        <FollowUpForm @choose="chooseFollowUp" />
+      </v-menu>
+    </v-btn>
 
     <v-btn variant="text" size="small" :disabled="nothingSelected()">
       {{ texts().toolNote }}

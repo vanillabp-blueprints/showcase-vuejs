@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
 import { computed, nextTick, ref, watch } from 'vue';
+import FollowUpForm from './FollowUpForm.vue';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
 import type { Person, UserTask } from './generated/official-gui-api';
 import { defaultPrimaryFilter, isPrimaryFilter, primaryFilterSettingKeyOf, type PrimaryFilter } from './primaryFilters';
 import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
-import { claim, claimOne, markAsRead, propose, removeCandidate, writeNote, writeNoteOfOne } from './taskActions';
+import { claim, claimOne, markAsRead, propose, removeCandidate, setFollowUp, startOfDay, writeNote, writeNoteOfOne } from './taskActions';
 import TaskToolbar from './TaskToolbar.vue';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
@@ -104,6 +105,28 @@ const markSelected = (unread: boolean) => {
   act(() => markAsRead(props.screen, selectedIds(), unread), () => affected.forEach((task) => { task.read = readAt; }));
 };
 
+// A task put aside leaves the list of the open tasks until its date; the date shows in the other lists.
+const isPutAside = (task: UserTask): boolean => !!task.followUpDate && new Date(task.followUpDate) > new Date();
+
+const putOnFollowUp = (affected: UserTask[], day: string | undefined) => {
+  const timestamp = day && startOfDay(day);
+  const showEffect = () => {
+    affected.forEach((task) => { task.followUpDate = timestamp; });
+    if (primaryFilter.value !== 'OpenTasksWithoutFollowUp') return;
+    tasks.value = tasks.value.filter((task) => !isPutAside(task));
+  };
+  act(() => setFollowUp(props.screen, affected.map((task) => task.id), timestamp), showEffect);
+};
+
+// The follow-up form of a row is open for one row at a time.
+const followUpOpenOn = ref<string>();
+const chooseFollowUpOf = (task: UserTask, day: string | undefined) => {
+  followUpOpenOn.value = undefined;
+  putOnFollowUp([task], day);
+};
+
+const followUpOnSelected = (day: string | undefined) => putOnFollowUp(selectedTasks.value, day);
+
 const noteOnSelected = (text: string) => {
   const affected = selectedTasks.value;
   act(() => writeNote(props.screen, selectedIds(), text), () => affected.forEach((task) => { task.note = text || undefined; }));
@@ -135,6 +158,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @propose="proposeSelected"
     @mark="markSelected"
     @note="noteOnSelected"
+    @follow-up="followUpOnSelected"
   />
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
@@ -198,7 +222,12 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           />
           <template v-else>{{ task.note }}</template>
         </td>
-        <td v-if="isShown('followUpDate')" data-column="followUpDate"><span :title="dateOf(task.followUpDate).hover">{{ dateOf(task.followUpDate).text }}</span></td>
+        <td v-if="isShown('followUpDate')" data-column="followUpDate" class="follow-up-cell">
+          <span :title="dateOf(task.followUpDate).hover">{{ dateOf(task.followUpDate).text }}</span>
+          <v-menu activator="parent" :close-on-content-click="false" :model-value="followUpOpenOn === task.id" @update:model-value="followUpOpenOn = $event ? task.id : undefined">
+            <FollowUpForm @choose="chooseFollowUpOf(task, $event)" />
+          </v-menu>
+        </td>
         <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
       </tr>
     </tbody>
@@ -231,6 +260,7 @@ tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }
 tr.state-suspended { opacity: 0.6; }
 .claim-box { visibility: hidden; flex: none; }
 td[data-column='assignee']:hover .claim-box, td[data-column='assignee']:focus-within .claim-box { visibility: visible; }
+.follow-up-cell { cursor: pointer; min-width: 100px; }
 .note-cell { cursor: text; min-width: 120px; }
 .candidates { display: inline-block; }
 .candidate { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 0 12px; }
