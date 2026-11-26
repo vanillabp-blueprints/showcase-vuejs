@@ -9,6 +9,7 @@ import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
+import { isUnread, stateOf } from './taskRowLook';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
@@ -71,7 +72,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       </tr>
     </thead>
     <tbody>
-      <tr v-for="task in tasks" :key="task.id" data-testid="task-row">
+      <tr v-for="task in tasks" :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
         <td data-column="id"><v-checkbox-btn :aria-label="textOf(task.title, language)" /></td>
         <td data-column="businessId">{{ task.businessId }}</td>
         <td data-column="workflowTitle">{{ textOf(task.workflowTitle, language) }}</td>
@@ -123,5 +124,9 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 .assignee { display: inline-flex; align-items: center; }
 .claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
 .claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
+tr.unread { font-weight: 700; }
+tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surface), 0.12); }
+tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }
+tr.state-suspended { opacity: 0.6; }
 th[data-column='candidateUsers'], td[data-column='candidateUsers'] { width: 40px; padding-inline: 4px; text-align: center; }
 </style>

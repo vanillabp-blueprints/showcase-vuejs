@@ -1,31 +1,28 @@
 # Costs
-
 Model: Claude Sonnet 5.5 (`claude-sonnet-5-5`). Prices from https://platform.claude.com/docs/en/about-claude/pricing, read 2026-11-26, USD per million tokens:
-
 | Input | Cache write (5 min) | Cache read | Output |
 |-------|---------------------|------------|--------|
 | 2.00  | 2.50                | 0.10       | 10.00  |
-
-Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output × 10.00) / 1,000,000. Cache writes are priced as 5-minute writes. A cell with `n/a` means the harness did not report that number for the story. The harness reports one total token count per sub-agent and the number of tool calls, no split. So `# Messages` holds the tool calls of the sub-agent, the split columns are `n/a`, and the total sits in the story column text. Cost stays `n/a` where the split is unknown.
+Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output × 10.00) / 1,000,000. Cache writes are priced as 5-minute writes. Numbers come from the transcript of each sub-agent, summed by `tools/cost_row.py` (one count per API message). `# Messages` is the number of API messages of the sub-agent. Cache write is 5-minute writes at 2.50 and 1-hour writes at 4.00. `n/a` means no transcript exists for it. Duration is the wall-clock time the harness reported for the sub-agent.
 
 | Story | Duration | # Messages | Input tokens | Cache write | Cache read | Output tokens | Est. cost USD |
 |-------|----------|------------|--------------|-------------|------------|---------------|---------------|
-| Interview and plan (main agent, S00) | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| S01 (total tokens 98,478) | 3 min 50 s | 20 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S02 (total tokens 86,695) | 3 min 9 s | 19 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S03 (total tokens 77,571) | 1 min 57 s | 16 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S04 (total tokens 90,114) | 1 min 31 s | 13 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S05 (total tokens 104,058) | 4 min 29 s | 24 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S06 (total tokens 169,706) | 10 min 41 s | 51 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S07 (total tokens 87,068) | 4 min 10 s | 18 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S08 (total tokens 101,777) | 13 min 27 s | 31 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S09 (total tokens 77,612) | 3 min 56 s | 16 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S10 (total tokens 115,122) | 6 min 23 s | 33 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S11 (total tokens 65,518) | 1 min 14 s | 8 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S12 (total tokens 62,157) | 1 min 20 s | 10 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S13 (total tokens 70,219) | 1 min 54 s | 12 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S14 (total tokens 121,128) | 3 min 41 s | 27 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S15 (total tokens 69,949) | 1 min 49 s | 13 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S16 (total tokens 144,569) | 9 min 10 s | 50 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S17 (total tokens 108,396) | 4 min 10 s | 20 tool calls | n/a | n/a | n/a | n/a | n/a |
-| S18 (total tokens 66,537) | 1 min 23 s | 10 tool calls | n/a | n/a | n/a | n/a | n/a |
+| Main agent: interview, plan, steering (S00 to S18) | n/a (whole session so far) | 87 | 178 | 224,950 | 14,865,343 | 48,711 | 2.87 |
+| S01 | 3 min 50 s | 21 | 42 | 98,070 | 1,642,256 | 18,400 | 0.59 |
+| S02 | 3 min 9 s | 19 | 38 | 59,360 | 1,310,514 | 14,047 | 0.42 |
+| S03 | 1 min 57 s | 17 | 34 | 50,094 | 1,045,220 | 12,843 | 0.36 |
+| S04 | 1 min 31 s | 12 | 24 | 62,731 | 806,344 | 8,734 | 0.32 |
+| S05 | 4 min 29 s | 24 | 48 | 76,649 | 1,894,291 | 19,815 | 0.58 |
+| S06 | 10 min 41 s | 51 | 102 | 142,218 | 6,046,451 | 36,704 | 1.33 |
+| S07 | 4 min 10 s | 19 | 38 | 59,725 | 1,263,873 | 12,104 | 0.40 |
+| S08 | 13 min 27 s | 31 | 62 | 74,683 | 2,490,303 | 19,100 | 0.63 |
+| S09 | 3 min 56 s | 17 | 34 | 50,173 | 1,052,701 | 9,557 | 0.33 |
+| S10 | 6 min 23 s | 33 | 66 | 87,600 | 2,655,584 | 25,900 | 0.74 |
+| S11 | 1 min 14 s | 8 | 16 | 37,539 | 397,362 | 6,893 | 0.20 |
+| S12 | 1 min 20 s | 11 | 22 | 34,795 | 547,157 | 6,455 | 0.21 |
+| S13 | 1 min 54 s | 13 | 26 | 42,927 | 722,919 | 7,333 | 0.25 |
+| S14 | 3 min 41 s | 27 | 54 | 93,766 | 2,346,106 | 20,988 | 0.68 |
+| S15 | 1 min 49 s | 13 | 26 | 42,585 | 734,604 | 8,515 | 0.27 |
+| S16 | 9 min 10 s | 49 | 98 | 117,159 | 5,172,571 | 30,130 | 1.11 |
+| S17 | 4 min 10 s | 21 | 42 | 81,052 | 1,614,256 | 21,970 | 0.58 |
+| S18 | 1 min 23 s | 10 | 20 | 39,150 | 524,682 | 4,916 | 0.20 |

@@ -395,3 +395,45 @@ test('TL-028 the status line is a footer below the rows and stays visible while 
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(lineBox.y + 1);
   await expect(statusLine).toBeInViewport();
 });
+
+const rowOfTask = (page: Page, id: string) => rowsOf(page).filter({ has: page.getByRole('link', { name: `Check ${id}`, exact: true }) });
+
+test('TL-007 a row whose task the user has not read is bold', async ({ page }) => {
+  await answerTheCockpit(page, [task('unread'), task('seen', { read: '2026-01-01T09:00:00Z' })], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(2);
+
+  await expect(rowOfTask(page, 'unread')).toHaveCSS('font-weight', '700');
+  await expect(rowOfTask(page, 'seen')).toHaveCSS('font-weight', '400');
+});
+
+test('TL-023 a row looks as the state of its task says, the end deciding before the suspension', async ({ page }) => {
+  const ended = '2026-01-02T09:00:00Z';
+  await answerTheCockpit(page, [
+    task('active', { read: ended }),
+    task('completed', { read: ended, endedAt: ended, endReason: 'COMPLETED' }),
+    task('cancelled', { read: ended, endedAt: ended, endReason: 'CANCELLED' }),
+    task('suspended', { read: ended, suspendedAt: ended }),
+    task('cancelledSuspended', { read: ended, endedAt: ended, endReason: 'CANCELLED', suspendedAt: ended }),
+  ], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(5);
+
+  const look = (id: string) => rowOfTask(page, id).evaluate((row) => {
+    const style = getComputedStyle(row);
+    const title = getComputedStyle(row.querySelector('[data-column="title"] a')!);
+    const other = getComputedStyle(row.querySelector('[data-column="businessId"]')!);
+    return {
+      grey: style.backgroundColor !== 'rgba(0, 0, 0, 0)',
+      lighter: Number(style.opacity) < 1 || Number(other.opacity) < 1 || Number(title.opacity) < 1,
+      titleStruck: title.textDecorationLine.includes('line-through'),
+      otherStruck: other.textDecorationLine.includes('line-through'),
+    };
+  });
+
+  expect(await look('active')).toEqual({ grey: false, lighter: false, titleStruck: false, otherStruck: false });
+  expect(await look('completed')).toEqual({ grey: true, lighter: false, titleStruck: false, otherStruck: false });
+  expect(await look('cancelled')).toEqual({ grey: true, lighter: false, titleStruck: true, otherStruck: false });
+  expect(await look('suspended')).toEqual({ grey: false, lighter: true, titleStruck: false, otherStruck: false });
+  expect(await look('cancelledSuspended')).toEqual({ grey: true, lighter: false, titleStruck: true, otherStruck: false });
+});
