@@ -6,8 +6,9 @@ Model: Claude Sonnet 5.5 (`claude-sonnet-5-5`). Prices from https://platform.cla
 |-------|---------------------|------------|--------|
 | 2.00  | 2.50                | 0.10       | 10.00  |
 
-Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output × 10.00) / 1,000,000. Cache writes are priced as 5-minute writes. A cell with `n/a` means the harness did not report that number for the story.
+Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output × 10.00) / 1,000,000. Cache writes are priced as 5-minute writes. A cell with `n/a` means the harness did not report that number for the story. The harness reports one total token count per sub-agent and the number of tool calls, no split. So `# Messages` holds the tool calls of the sub-agent, the split columns are `n/a`, and the total sits in the story column text. Cost stays `n/a` where the split is unknown.
 
 | Story | Duration | # Messages | Input tokens | Cache write | Cache read | Output tokens | Est. cost USD |
 |-------|----------|------------|--------------|-------------|------------|---------------|---------------|
 | Interview and plan (main agent, S00) | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| S01 (total tokens 98,478) | 3 min 50 s | 20 tool calls | n/a | n/a | n/a | n/a | n/a |
