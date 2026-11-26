@@ -16,6 +16,7 @@ import io.vanillabp.cockpit.support.security.jwt.JwtSecurityContextRepository;
 import io.vanillabp.cockpit.support.security.jwt.JwtUserDetailsProvider;
 import io.vanillabp.cockpit.support.security.jwt.PassiveJwtSecurityFilter;
 import io.vanillabp.cockpit.support.security.usercontext.UserDetailsProvider;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -64,6 +65,10 @@ public class GuiSecurityConfiguration {
             .cors(AbstractHttpConfigurer::disable)
             .anonymous(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(requests -> requests
+                // A later dispatch of a request that was checked already, for example the
+                // end of an update stream whose browser tab was closed.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
+                .permitAll()
                 .requestMatchers(appInfoRequestMatcher, currentUserRequestMatcher, assetsRequestMatcher,
                     staticRequestMatcher)
                 .permitAll()

@@ -41,8 +41,8 @@ import org.testcontainers.utility.MountableFile;
  * BE-007 (login at the provider), BE-008 (401 without a login), BE-010 (the cookie is the only
  * credential), BE-011 (users and mappers), BE-013 (the realm of the local Keycloak), BE-017 (title,
  * 401 for a list, redirect to the provider), BE-027 (the user directory of the realm), BE-032 and
- * AUTH-007 (the logout at the provider) and AUTH-009 (a deep link survives the login). The
- * start log proves for BE-006 that no chain is missing.
+ * AUTH-007 (the logout at the provider), AUTH-009 (a deep link survives the login) and BE-033
+ * (a closed update stream). The start log proves for BE-006 that no chain is missing.
  */
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
@@ -236,6 +236,23 @@ class ALoginAtKeycloakTest {
             send(HttpRequest.newBuilder(uri("/")).header("Accept", "text/html")));
 
         assertThat(reload.body()).containsPattern(ACTION_OF_THE_LOGIN_FORM);
+    }
+
+    @Test
+    void aClosedUpdateStreamWritesNoAuthenticationErrorIntoTheLog(final CapturedOutput log) throws Exception {
+        logInAs("clerk", "clerk");
+        final var stream = browser.send(
+            HttpRequest.newBuilder(uri("/gui/api/v1/updates")).header("Accept", "text/event-stream").build(),
+            BodyHandlers.ofInputStream());
+        assertThat(stream.statusCode()).isEqualTo(200);
+
+        // The browser closes the tab while the stream is open.
+        stream.body().close();
+        Thread.sleep(3000);
+
+        assertThat(log.getAll())
+            .doesNotContain("AuthenticationCredentialsNotFoundException")
+            .doesNotContain("Servlet container error notification for disconnected client");
     }
 
     @Test
