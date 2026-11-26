@@ -1,0 +1,3 @@
+#!/bin/sh
+set -e
+npx playwright test --grep "DS-016|DS-017|DS-018|DS-019|DS-020|DS-021"
