@@ -52,12 +52,13 @@ test('PKG-040 a test entry which imports a framework fails', () => {
   }
 });
 
-test('PKG-041 EXPORT_NAMES maps the four minimum entries and DATA_ENTRIES is its keys', () => {
+test('PKG-041 EXPORT_NAMES maps the four minimum entries and Header, and DATA_ENTRIES is its keys', () => {
   assert.deepEqual(kit.EXPORT_NAMES, {
     UserTaskList: 'userTaskListColumns',
     WorkflowList: 'workflowListColumns',
     UserTaskForm: 'userTaskForm',
     WorkflowPage: 'workflowPage',
+    Header: 'header',
   });
   assert.deepEqual(kit.DATA_ENTRIES, Object.keys(kit.EXPORT_NAMES));
   assert.equal(kit.AREA_ALL, 'all');
@@ -74,8 +75,10 @@ test('PKG-041 the size limit is 32 KB by default and applies to the four entries
   const over = moduleBuild({ 'list.js': big(32 * 1024) }, { UserTaskList: 'list.js' });
   assert.notEqual(check(over).status, 0);
   const header = moduleBuild({ 'header.js': big(32 * 1024) }, { Header: 'header.js' });
-  assert.equal(check(header).status, 0, 'an entry of the module is visual without --data-entry');
-  assert.notEqual(check(header, '--data-entry', 'Header').status, 0);
+  assert.notEqual(check(header).status, 0, 'Header is a data entry of the interview, so no --data-entry is needed');
+  const pages = moduleBuild({ 'pages.js': big(32 * 1024) }, { Pages: 'pages.js' });
+  assert.equal(check(pages).status, 0, 'an entry the interview did not choose is visual without --data-entry');
+  assert.notEqual(check(pages, '--data-entry', 'Pages').status, 0);
 });
 
 test('PKG-042 a data entry imports files of its own folder only', () => {
@@ -126,7 +129,7 @@ test('PKG-043 the module kit does not depend on @vanillabp and ships no host', (
   const all = JSON.stringify({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.bundledDependencies });
   assert.equal(all.includes('@vanillabp'), false);
   assert.equal(pkg.bundleDependencies, undefined);
-  for (const file of ['src/index.js', 'src/check.js', 'src/entries.js', 'src/manifest.js', 'src/protocol.js', 'src/define-element.js', 'src/element-names.js']) {
+  for (const file of ['src/index.js', 'src/check.js', 'src/manifest.js', 'src/protocol.js', 'src/define-element.js', 'src/element-names.js']) {
     const source = readFileSync(join(kitFolder, file), 'utf8');
     assert.equal(source.includes('@vanillabp'), false, file);
     assert.equal(/\bfetch\s*\(|[^{]\bimport\s*\(\s*[^'\s]/.test(source), false, `${file} fetches and loads nothing`);

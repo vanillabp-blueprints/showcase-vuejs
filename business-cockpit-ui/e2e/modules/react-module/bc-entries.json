@@ -1,0 +1,10 @@
+{
+  "UserTaskList": "src/data/user-task-list.js",
+  "WorkflowList": "src/data/workflow-list.js",
+  "UserTaskForm": "src/data/user-task-form.js",
+  "WorkflowPage": "src/data/workflow-page.js",
+  "Header": "src/data/header.js",
+  "AssessRiskForm": "src/parts/assess-risk-form.jsx",
+  "RidePage": "src/parts/ride-page.jsx",
+  "HeaderElements": "src/parts/header-elements.jsx"
+}

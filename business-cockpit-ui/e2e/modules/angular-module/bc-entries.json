@@ -1,0 +1,8 @@
+{
+  "UserTaskList": "src/data/user-task-list.ts",
+  "WorkflowList": "src/data/workflow-list.ts",
+  "UserTaskForm": "src/data/user-task-form.ts",
+  "WorkflowPage": "src/data/workflow-page.ts",
+  "WelcomeForm": "src/parts/welcome-form.ts",
+  "OnboardingPage": "src/parts/onboarding-page.ts"
+}

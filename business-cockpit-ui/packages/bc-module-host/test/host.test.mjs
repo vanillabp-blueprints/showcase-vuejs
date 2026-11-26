@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as types from '@acme/bc-types';
+import * as kit from '@acme/bc-module-kit';
+import { BcHostError, createModuleHost } from '../src/index.ts';
+
+const sourceOfHost = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/index.ts'), 'utf8');
+
+/** A browser as far as the host needs it: the registry of web components and createElement. */
+function installBrowser(definedNames = []) {
+  const registry = new Map(definedNames.map((name) => [name, class {}]));
+  globalThis.customElements = { get: (name) => registry.get(name), define: (name, element) => registry.set(name, element) };
+  globalThis.document = { createElement: (name) => ({ localName: name }) };
+}
+
+const manifest = { manifestVersion: 1, entries: { UserTaskForm: 'form.js', Parts: 'parts.js', Header: 'header.js', WorkflowPage: 'page.js' } };
+const files = {
+  'https://m.test/wm/taxi-ride/bc-manifest.json': JSON.stringify(manifest),
+  'https://m.test/wm/taxi-ride/form.js': {
+    userTaskForm: (userTask) => ({ entry: 'Parts', element: { all: 'taxi-ride-x-all', body: 'taxi-ride-x-body', other: 'taxi-ride-x-other' }, userTask }),
+  },
+  'https://m.test/wm/taxi-ride/header.js': { header: () => [] },
+  'https://m.test/wm/taxi-ride/parts.js': {},
+  'https://m.test/wm/taxi-ride/page.js': { notTheName: () => undefined },
+};
+const hostOfFiles = (options = {}) => {
+  const host = createModuleHost({
+    readText: async (url) => files[url] ?? Promise.reject(new Error('404')),
+    importModule: async (url) => files[url],
+    ...options,
+  });
+  host.register('TaxiRide', 'https://m.test/wm/taxi-ride');
+  return host;
+};
+
+test('PKG-051 the kit and the host agree on the prefix of a module id', () => {
+  assert.equal(kit.elementPrefix('TaxiRide'), 'taxi-ride');
+  assert.equal(kit.elementPrefix('loan_approval.2'), 'loan-approval-2');
+  assert.equal(kit.elementPrefix('4711'), 'wm-4711');
+  assert.equal(typeof kit.createElementNames, 'function');
+  assert.equal(createModuleHost.length <= 1, true);
+});
+
+test('PKG-051 the host refuses a web component whose name does not start with the prefix of the module', async () => {
+  installBrowser(['other-module-x']);
+  await assert.rejects(hostOfFiles().draw('TaxiRide', { entry: 'Parts', element: 'other-module-x' }), (error) => {
+    assert.ok(error instanceof BcHostError);
+    assert.equal(error.code, 'WRONG_ELEMENT_NAME');
+    assert.match(error.message, /TaxiRide/);
+    return true;
+  });
+});
+
+test('PKG-050 the host asks the data entry and draws the areas of the interview', async () => {
+  installBrowser(['taxi-ride-x-all', 'taxi-ride-x-body', 'taxi-ride-x-other']);
+  const host = hostOfFiles();
+  const parts = await host.ask('TaxiRide', 'UserTaskForm', { id: '1' });
+  const drawn = await host.draw('TaxiRide', parts);
+  assert.deepEqual(Object.keys(drawn), ['body'], 'the area the cockpit knows, not all and not the unknown area');
+  assert.equal(drawn.body.localName, 'taxi-ride-x-body');
+});
+
+test('PKG-050 the host draws all when the module names no area of the cockpit, and nothing when it names neither', async () => {
+  installBrowser(['taxi-ride-x-all', 'taxi-ride-x-other']);
+  const host = hostOfFiles({ areas: ['body'] });
+  const drawnAll = await host.draw('TaxiRide', { entry: 'Parts', element: { all: 'taxi-ride-x-all', other: 'taxi-ride-x-other' } });
+  assert.deepEqual(Object.keys(drawnAll), ['all']);
+  assert.equal(await host.draw('TaxiRide', { entry: 'Parts', element: { other: 'taxi-ride-x-other' } }), undefined);
+});
+
+test('PKG-050 an entry the manifest does not name asks nothing, and a missing web component is reported', async () => {
+  installBrowser();
+  const host = hostOfFiles();
+  assert.equal(await host.ask('TaxiRide', 'UserTaskList', {}), undefined);
+  await assert.rejects(host.draw('TaxiRide', { entry: 'Parts', element: 'taxi-ride-x-all' }), { code: 'ELEMENT_NOT_DEFINED' });
+});
+
+test('PKG-057 the host calls the function EXPORT_NAMES names, and it writes no export name itself', async () => {
+  const host = hostOfFiles();
+  assert.deepEqual(await host.ask('TaxiRide', 'Header'), [], `calls ${kit.EXPORT_NAMES.Header}`);
+  const reported = [];
+  const original = console.error;
+  console.error = (message) => reported.push(message);
+  try {
+    assert.equal(await host.ask('TaxiRide', 'WorkflowPage', {}), undefined);
+  } finally {
+    console.error = original;
+  }
+  assert.match(reported[0], new RegExp(`${kit.EXPORT_NAMES.WorkflowPage}.*TaxiRide|TaxiRide.*${kit.EXPORT_NAMES.WorkflowPage}`));
+  for (const exportName of Object.values(kit.EXPORT_NAMES)) {
+    assert.equal(sourceOfHost.includes(`'${exportName}'`), false, `the host source names ${exportName}`);
+    assert.equal(sourceOfHost.includes(`"${exportName}"`), false, `the host source names ${exportName}`);
+  }
+  assert.equal(types.EXPORT_NAMES, kit.EXPORT_NAMES, 'one EXPORT_NAMES for the types library and the kit');
+});

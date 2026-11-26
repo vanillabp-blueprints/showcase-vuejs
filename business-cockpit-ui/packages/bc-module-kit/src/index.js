@@ -4,7 +4,6 @@
  * @module @acme/bc-module-kit
  */
 
-export * from './entries.js';
 export * from './manifest.js';
 export * from './protocol.js';
 export * from './define-element.js';

@@ -6,7 +6,7 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
-import { EXPORT_NAMES } from './entries.js';
+import { EXPORT_NAMES } from '@acme/bc-types';
 import { readManifest } from './manifest.js';
 
 /** The limit of a data entry with every file it imports: 32 KB before compression. */

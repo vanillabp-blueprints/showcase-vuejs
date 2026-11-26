@@ -87,3 +87,9 @@ Date: 2026-11-26
 Default taken: leave as is; the final test story (every checklist item has a passing test) stabilises it and TL-028 (ASK-FLAKY-TL028) by waiting for the condition instead of a fixed read. Do not loosen what the tests prove.
 Why this default: green when run alone, red once in a full run under load.
 Answer: open
+
+## Q-DRAFT-ANGULAR-NEWEST (S34)
+
+Which Angular release do the test modules use, Angular 20 of Q-MODULE-FRAMEWORKS or the newest?
+
+Default taken: the newest (22.3.0), because PKG-056 asks for the newest release of each framework whatever the interview says. The dev shells and the interview answer stay at Angular 20 (zoneless).

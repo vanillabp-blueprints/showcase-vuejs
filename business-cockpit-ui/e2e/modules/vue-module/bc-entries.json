@@ -1,0 +1,8 @@
+{
+  "UserTaskList": "src/data/user-task-list.js",
+  "WorkflowList": "src/data/workflow-list.js",
+  "UserTaskForm": "src/data/user-task-form.js",
+  "WorkflowPage": "src/data/workflow-page.js",
+  "ApproveLoanForm": "src/parts/approve-loan-form.js",
+  "LoanPage": "src/parts/loan-page.js"
+}
