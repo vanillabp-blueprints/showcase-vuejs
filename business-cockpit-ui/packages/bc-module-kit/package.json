@@ -1,0 +1,10 @@
+{
+  "name": "@acme/bc-module-kit",
+  "version": "0.1.0-SNAPSHOT",
+  "type": "module",
+  "files": ["dist"],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "dependencies": { "@acme/bc-types": "0.1.0-SNAPSHOT" }
+}
