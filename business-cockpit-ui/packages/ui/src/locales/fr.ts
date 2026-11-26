@@ -71,4 +71,5 @@ export const fr: Partial<Texts> = {
   partWrongName: 'Le module {module} nomme le web component {element}, que le cockpit n’accepte pas. Un nom de ce module doit commencer par {prefix}.',
   partRetry: 'Réessayer',
   partReload: 'Recharger la page',
+  partUpdated: 'Le module {module} a été mis à jour. Rechargez la page pour afficher sa nouvelle version.',
 };

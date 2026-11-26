@@ -71,4 +71,5 @@ export const en: Texts = {
   partWrongName: 'The module {module} named the web component {element}, which the cockpit does not accept. A name of this module has to start with {prefix}.',
   partRetry: 'Try again',
   partReload: 'Reload the page',
+  partUpdated: 'The module {module} was updated. Reload the page to show its new version.',
 };

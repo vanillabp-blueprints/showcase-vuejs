@@ -227,3 +227,58 @@ test('EXT-047 the manifest is read again after the recheck time and not before, 
   assert.equal(reads.length, 3);
   assert.equal(kit.MANIFEST_FILE_NAME, 'bc-manifest.json');
 });
+
+test('EXT-048 and EXT-049 a new build drops the loaded entries and tells its users; a name of the earlier build is refused', async () => {
+  installBrowser();
+  const second = { manifestVersion: 1, buildVersion: '2', entries: { Header: 'header2.js', Parts: 'parts2.js' } };
+  const current = { text: JSON.stringify({ ...manifest, buildVersion: '1' }) };
+  const imports = [];
+  const told = [];
+  const host = createModuleHost({
+    manifestRecheckMs: 10,
+    readText: async () => current.text,
+    importModule: async (address) => {
+      imports.push(address);
+      if (address.endsWith('parts.js')) globalThis.customElements.define('taxi-ride-x-one', class {});
+      return address.endsWith('header.js') ? { header: () => [] } : {};
+    },
+    onNewBuild: (id) => told.push(id),
+  });
+  host.register('TaxiRide', 'https://m.test/wm/taxi-ride');
+  await host.draw('TaxiRide', { entry: 'Parts', element: 'taxi-ride-x-one' });
+  await host.ask('TaxiRide', 'Header');
+  current.text = JSON.stringify(second);
+  await new Promise((done) => setTimeout(done, 30));
+  await host.ask('TaxiRide', 'Header');
+  await new Promise((done) => setTimeout(done));
+
+  assert.deepEqual(told, ['TaxiRide']);
+  assert.ok(imports.includes('https://m.test/wm/taxi-ride/header2.js'));
+  assert.throws(() => host.canDrawAtOnce('TaxiRide', { entry: 'Parts', element: 'taxi-ride-x-one' }), (error) => error.code === 'ALREADY_DEFINED');
+});
+
+test('EXT-051 a module without a manifest has no parts and its manifest is read once', async () => {
+  installBrowser();
+  const reads = [];
+  const host = hostOfFiles({ manifestRecheckMs: 1, readText: async (url) => void reads.push(url) });
+  assert.equal(await host.ask('TaxiRide', 'Header'), undefined);
+  await new Promise((done) => setTimeout(done, 10));
+  assert.equal(await host.ask('TaxiRide', 'Header'), undefined);
+  assert.equal(await host.draw('TaxiRide', { entry: 'Parts', element: 'taxi-ride-x-one' }), undefined);
+  assert.equal(reads.length, 1);
+});
+
+test('EXT-053 a module with the prefix of another module causes a warning', () => {
+  const warnings = [];
+  const real = console.warn;
+  console.warn = (text) => warnings.push(text);
+  try {
+    const host = hostOfFiles();
+    host.register('taxi-ride', 'https://m.test/wm/other');
+    host.register('loan', 'https://m.test/wm/loan');
+  } finally {
+    console.warn = real;
+  }
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /TaxiRide.*taxi-ride|taxi-ride.*TaxiRide/);
+});

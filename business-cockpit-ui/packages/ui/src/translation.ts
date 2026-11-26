@@ -71,6 +71,7 @@ export type Texts = {
   partWrongName: string;
   partRetry: string;
   partReload: string;
+  partUpdated: string;
 };
 
 export type TextKey = keyof Texts;

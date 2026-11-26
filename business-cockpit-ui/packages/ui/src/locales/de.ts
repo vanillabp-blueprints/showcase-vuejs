@@ -71,4 +71,5 @@ export const de: Partial<Texts> = {
   partWrongName: 'Das Modul {module} nennt die Web Component {element}, die das Cockpit nicht annimmt. Ein Name dieses Moduls muss mit {prefix} beginnen.',
   partRetry: 'Erneut versuchen',
   partReload: 'Seite neu laden',
+  partUpdated: 'Das Modul {module} wurde aktualisiert. Lade die Seite neu, um seine neue Version zu zeigen.',
 };

@@ -3,14 +3,15 @@ import { onBeforeUnmount, onMounted, reactive, useTemplateRef } from 'vue';
 import { answerRequests, type BcPageParts, type DrawnAreas } from '@acme/bc-module-host';
 import { cockpitActions } from './cockpitActions';
 import type { User } from './generated/official-gui-api';
-import { moduleHost, registerTheModules } from './moduleHost';
+import { moduleHost, onNewBuildOfModule, registerTheModules } from './moduleHost';
 import PartNote from './PartNote.vue';
-import { canBeTriedAgain, noteOfFailure } from './partFailure';
+import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
 import { language, texts } from './wording';
 
 const props = defineProps<{ user: User }>();
 const place = useTemplateRef<HTMLElement>('place');
 const stopAnswering: (() => void)[] = [];
+const drawnOfModule = new Map<string, HTMLElement[]>();
 
 // Ask and draw have their own state: a step is loading, or failed, or it is not listed any more.
 type Step = { kind: 'ask' | 'draw'; workflowModuleId: string; failure?: unknown; failedTimes: number; retry: () => void };
@@ -32,8 +33,9 @@ const run = async (kind: Step['kind'], key: string, workflowModuleId: string, wo
   }
 };
 
-const placeDrawn = (drawn: DrawnAreas | undefined) => {
+const placeDrawn = (workflowModuleId: string, drawn: DrawnAreas | undefined) => {
   for (const element of Object.values(drawn ?? {})) {
+    drawnOfModule.set(workflowModuleId, [...(drawnOfModule.get(workflowModuleId) ?? []), element]);
     Object.assign(element, { language: language.value, currentUser: props.user });
     stopAnswering.push(answerRequests(element, cockpitActions));
     place.value?.append(element);
@@ -43,8 +45,8 @@ const placeDrawn = (drawn: DrawnAreas | undefined) => {
 const drawPart = (key: string, workflowModuleId: string, parts: BcPageParts) =>
   run('draw', key, workflowModuleId, () =>
     moduleHost.canDrawAtOnce(workflowModuleId, parts)
-      ? placeDrawn(moduleHost.drawAtOnce(workflowModuleId, parts))
-      : moduleHost.draw(workflowModuleId, parts).then(placeDrawn),
+      ? placeDrawn(workflowModuleId, moduleHost.drawAtOnce(workflowModuleId, parts))
+      : moduleHost.draw(workflowModuleId, parts).then((drawn) => placeDrawn(workflowModuleId, drawn)),
   );
 
 const askModule = (workflowModuleId: string) =>
@@ -53,11 +55,24 @@ const askModule = (workflowModuleId: string) =>
     answer?.forEach((parts, index) => void drawPart(`${workflowModuleId}/${index}`, workflowModuleId, parts));
   });
 
+// A module deployed again: its parts of the header are asked and drawn again, the old ones go.
+const askAgain = (workflowModuleId: string) => {
+  drawnOfModule.get(workflowModuleId)?.forEach((element) => element.remove());
+  drawnOfModule.delete(workflowModuleId);
+  for (const key of steps.keys()) if (key.startsWith(`${workflowModuleId}/`)) steps.delete(key);
+  void askModule(workflowModuleId);
+};
+
+let stopListening = () => {};
 onMounted(async () => {
+  stopListening = onNewBuildOfModule(askAgain);
   await registerTheModules().catch((error: Error) => console.error(error.message));
   moduleHost.registeredIds().forEach((workflowModuleId) => void askModule(workflowModuleId));
 });
-onBeforeUnmount(() => stopAnswering.forEach((stop) => stop()));
+onBeforeUnmount(() => {
+  stopListening();
+  stopAnswering.forEach((stop) => stop());
+});
 </script>
 
 <template>
@@ -69,6 +84,7 @@ onBeforeUnmount(() => stopAnswering.forEach((stop) => stop()));
         :note="noteOfFailure(step.failure, step.workflowModuleId, texts())"
         :can-try-again="canBeTriedAgain(step.failure)"
         :failed-times="step.failedTimes"
+        :must-reload="needsReload(step.failure)"
         @retry="step.retry"
       />
       <v-progress-circular v-else data-testid="part-loading" :data-step="step.kind" indeterminate size="16" width="2" :aria-label="texts().loading" />

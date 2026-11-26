@@ -1,8 +1,19 @@
 import { createModuleHost } from '@acme/bc-module-host';
 import { OfficialWorkflowModulesApi, type WorkflowModule } from './generated/official-gui-api';
 
+// Who wants to know that a module was deployed again: the header and the menu ask their data entries again.
+type NewBuildListener = (workflowModuleId: string) => void;
+const newBuildListeners = new Set<NewBuildListener>();
+
+export const onNewBuildOfModule = (listener: NewBuildListener): (() => void) => {
+  newBuildListeners.add(listener);
+  return () => newBuildListeners.delete(listener);
+};
+
 // The one registry and loader of the user interface: no screen imports a part of a module itself.
-export const moduleHost = createModuleHost();
+export const moduleHost = createModuleHost({
+  onNewBuild: (workflowModuleId) => newBuildListeners.forEach((listener) => listener(workflowModuleId)),
+});
 
 const modulesApi = new OfficialWorkflowModulesApi();
 

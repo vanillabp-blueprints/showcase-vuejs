@@ -16,7 +16,13 @@ export { answerRequests, type ActionHandler, type Actions } from './answer.ts';
 /** The areas of the page of a user task and of a case in this cockpit, besides `all`. */
 export const PAGE_AREAS: readonly string[] = Object.freeze(['body', 'information', 'actions']);
 
-export type HostErrorCode = 'MANIFEST_FAILED' | 'ENTRY_FAILED' | 'WRONG_ELEMENT_NAME' | 'ELEMENT_NOT_DEFINED' | 'ELEMENT_FAILED';
+export type HostErrorCode =
+  | 'MANIFEST_FAILED'
+  | 'ENTRY_FAILED'
+  | 'WRONG_ELEMENT_NAME'
+  | 'ALREADY_DEFINED'
+  | 'ELEMENT_NOT_DEFINED'
+  | 'ELEMENT_FAILED';
 
 /** Where a failure happened: the entry and the web component are known once a part is drawn. */
 export interface HostErrorPlace {
@@ -44,8 +50,8 @@ export class BcHostError extends Error {
 }
 
 export interface ModuleHostOptions {
-  /** Reads a text from an address. Defaults to `fetch`, without a cache. */
-  readText?: (url: string) => Promise<string>;
+  /** Reads a text from an address, `undefined` when there is none (404). Defaults to `fetch`, without a cache. */
+  readText?: (url: string) => Promise<string | undefined>;
   /** Loads an ES module. Defaults to `import()`. */
   importModule?: (url: string) => Promise<Record<string, unknown>>;
   /** The areas this cockpit draws. Defaults to `PAGE_AREAS`. */
@@ -54,6 +60,8 @@ export interface ModuleHostOptions {
   definedWithin?: number;
   /** How old the manifest of a module may be before it is read again, in milliseconds. Defaults to `MANIFEST_RECHECK_MS`. */
   manifestRecheckMs?: number;
+  /** Called when the manifest of a module names another build than the one the host holds. */
+  onNewBuild?: (workflowModuleId: string, manifest: BcManifest, previous: BcManifest) => void;
 }
 
 const DEFINED_WITHIN_DEFAULT = 10_000;
@@ -66,10 +74,19 @@ type ManifestRead = { promise: Promise<BcManifest>; readAt: number };
 /** The web components of a part, by area. */
 export type DrawnAreas = { [area: string]: HTMLElement };
 
-const readFromNetwork = async (url: string): Promise<string> => {
+const readFromNetwork = async (url: string): Promise<string | undefined> => {
   const response = await fetch(url, { cache: 'no-cache' });
+  if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`${url} answers ${response.status}`);
   return response.text();
+};
+
+// What a module without a manifest has: no entries, so no parts.
+const NO_MANIFEST: BcManifest = Object.freeze({ manifestVersion: 1, entries: Object.freeze({}) });
+
+const isNewBuild = (manifest: BcManifest, previous: BcManifest): boolean => {
+  if (manifest.buildVersion !== previous.buildVersion || manifest.buildTimestamp !== previous.buildTimestamp) return true;
+  return JSON.stringify(manifest.entries) !== JSON.stringify(previous.entries);
 };
 
 const importFromNetwork = (url: string): Promise<Record<string, unknown>> => import(/* @vite-ignore */ url);
@@ -86,7 +103,12 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
   const manifestUrls = new Map<string, string>();
   const manifestRecheckMs = options.manifestRecheckMs ?? MANIFEST_RECHECK_MS;
   const manifests = new Map<string, ManifestRead>();
+  const onNewBuild = options.onNewBuild;
+  const modulesWithoutManifest = new Set<string>();
   const loadedEntries = new Map<string, Promise<Record<string, unknown>>>();
+  // The files which defined web components, by name; and the names a new build left without their file.
+  const fileOfName = new Map<string, { workflowModuleId: string; url: string }>();
+  const namesOfEarlierBuild = new Set<string>();
   const failedImports = new Map<string, number>();
 
   const manifestUrlOf = (workflowModuleId: string) => {
@@ -97,16 +119,32 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
 
   const readManifestOf = (workflowModuleId: string): Promise<BcManifest> => {
     const url = manifestUrlOf(workflowModuleId);
-    return readText(url).then(readManifest).catch((error: Error) => {
+    return readText(url).then((text) => {
+      if (text !== undefined) return readManifest(text);
+      modulesWithoutManifest.add(workflowModuleId);
+      return NO_MANIFEST;
+    }).catch((error: Error) => {
       throw new BcHostError('MANIFEST_FAILED', workflowModuleId, `its manifest ${url} cannot be used: ${error.message}`);
     });
+  };
+
+  const folderOf = (workflowModuleId: string) => new URL('.', manifestUrlOf(workflowModuleId)).href;
+
+  // A new build drops what was loaded from the old one. Its web components stay defined, but a name whose file is gone must not be answered again.
+  const dropBuild = (workflowModuleId: string, manifest: BcManifest, previous: BcManifest) => {
+    const urlsOfBuild = new Set(Object.keys(manifest.entries).map((entry) => entryUrl(manifest, entry, manifestUrlOf(workflowModuleId))));
+    for (const url of [...loadedEntries.keys()]) if (url.startsWith(folderOf(workflowModuleId))) loadedEntries.delete(url);
+    for (const [name, defined] of fileOfName) {
+      if (defined.workflowModuleId === workflowModuleId && !urlsOfBuild.has(defined.url)) namesOfEarlierBuild.add(name);
+    }
+    queueMicrotask(() => onNewBuild?.(workflowModuleId, manifest, previous));
   };
 
   // The manifest is read when it is first needed, and again once the last read is older than the recheck time.
   // A failed first read is forgotten; a failed recheck goes on with the manifest in hand and is tried at the next ask.
   const manifestOf = (workflowModuleId: string): Promise<BcManifest> => {
     const known = manifests.get(workflowModuleId);
-    if (known && Date.now() - known.readAt <= manifestRecheckMs) return known.promise;
+    if (known && (modulesWithoutManifest.has(workflowModuleId) || Date.now() - known.readAt <= manifestRecheckMs)) return known.promise;
     const read = readManifestOf(workflowModuleId);
     if (known === undefined) {
       manifests.set(workflowModuleId, { promise: read, readAt: Date.now() });
@@ -115,10 +153,16 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       });
       return read;
     }
-    const recheck = read.catch(() => {
-      manifests.set(workflowModuleId, known);
-      return known.promise;
-    });
+    const recheck = Promise.all([read, known.promise]).then(
+      ([manifest, previous]) => {
+        if (isNewBuild(manifest, previous)) dropBuild(workflowModuleId, manifest, previous);
+        return manifest;
+      },
+      () => {
+        manifests.set(workflowModuleId, known);
+        return known.promise;
+      },
+    );
     manifests.set(workflowModuleId, { promise: recheck, readAt: Date.now() });
     return recheck;
   };
@@ -141,7 +185,7 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
         }),
       );
     }
-    return loadedEntries.get(url);
+    return { url, exports: await loadedEntries.get(url)! };
   };
 
   /** The web components to draw: the areas this cockpit knows, otherwise `all`, otherwise none. */
@@ -184,6 +228,18 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     }
   };
 
+  /** An earlier build of the module defined the name and the browser cannot define it again: the page has to be reloaded. */
+  const alreadyDefined = (workflowModuleId: string, entry: string, name: string): BcHostError => {
+    const error = new BcHostError(
+      'ALREADY_DEFINED',
+      workflowModuleId,
+      `the web component "${name}" was defined by an earlier build of the module in this page; reload the page to show the new build.`,
+      { entry, element: name },
+    );
+    console.error(error.message);
+    return error;
+  };
+
   /** The web components to draw, after the check of their names; a refused name is reported and nothing is loaded. */
   const acceptedNames = (workflowModuleId: string, parts: BcPageParts) => {
     const names = chooseAreas(parts.element);
@@ -192,12 +248,24 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     const prefixesOfOthers = [...manifestUrls.keys()].filter((id) => id !== workflowModuleId).map(prefixWithHyphenOf);
     for (const name of Object.values(names)) {
       const why = whyNameIsRefused(name, prefix, prefixesOfOthers);
-      if (why === undefined) continue;
+      if (why === undefined) {
+        if (namesOfEarlierBuild.has(name)) throw alreadyDefined(workflowModuleId, parts.entry, name);
+        continue;
+      }
       const error = new BcHostError('WRONG_ELEMENT_NAME', workflowModuleId, `${why} A name of this module has to start with "${prefix}".`, { entry: parts.entry, element: name, prefix });
       console.error(error.message);
       throw error;
     }
     return names;
+  };
+
+  const warnAboutSamePrefix = (workflowModuleId: string) => {
+    const prefix = prefixWithHyphenOf(workflowModuleId);
+    for (const other of manifestUrls.keys()) {
+      if (other !== workflowModuleId && prefixWithHyphenOf(other) === prefix) {
+        console.warn(`The workflow modules "${workflowModuleId}" and "${other}" have the same prefix "${prefix}" for their web components.`);
+      }
+    }
   };
 
   const createElements = (workflowModuleId: string, entry: string, names: { [area: string]: string }): DrawnAreas => {
@@ -212,6 +280,7 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       const folder = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`, globalThis.location?.href);
       manifestUrls.set(workflowModuleId, new URL(MANIFEST_FILE_NAME, folder).href);
       manifests.delete(workflowModuleId);
+      warnAboutSamePrefix(workflowModuleId);
     },
 
     /** Whether the host knows where the module serves its manifest. */
@@ -225,7 +294,7 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       const loaded = await loadEntry(workflowModuleId, entry);
       if (loaded === undefined) return undefined;
       const exportName = EXPORT_NAMES[entry];
-      const exported = loaded[exportName];
+      const exported = loaded.exports[exportName];
       if (typeof exported !== 'function') {
         console.error(`Workflow module "${workflowModuleId}": the entry ${entry} exports no function "${exportName}".`);
         return undefined;
@@ -276,8 +345,10 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       const names = acceptedNames(workflowModuleId, parts);
       if (names === undefined) return undefined;
       if (!Object.values(names).every((name) => customElements.get(name))) {
-        if ((await loadEntry(workflowModuleId, parts.entry)) === undefined) return undefined;
+        const loaded = await loadEntry(workflowModuleId, parts.entry);
+        if (loaded === undefined) return undefined;
         await Promise.all(Object.values(names).map((name) => waitUntilDefined(workflowModuleId, parts.entry, name)));
+        for (const name of Object.values(names)) fileOfName.set(name, { workflowModuleId, url: loaded.url });
       }
       return createElements(workflowModuleId, parts.entry, names);
     },
