@@ -1,0 +1,32 @@
+spring:
+  threads:
+    virtual:
+      enabled: true
+  mongodb:
+    uri: ${MONGODB_URI}
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: business-cockpit
+            client-secret: ${OIDC_CLIENT_SECRET}
+            scope: openid
+        provider:
+          keycloak:
+            issuer-uri: ${OIDC_ISSUER_URI}
+            user-name-attribute: preferred_username
+
+mongodb:
+  write-concern: majority
+  write-concern-journal: true
+
+bpms-api:
+  realm-name: BPMS-API
+  username: ${BPMS_API_USERNAME}
+  password: ${BPMS_API_PASSWORD}
+
+business-cockpit:
+  application-uri: ${COCKPIT_URI}
+  jwt:
+    hmacSHA256-base64: ${COCKPIT_JWT_KEY}
