@@ -69,3 +69,17 @@ test('PKG-020 the bundle has no import map, no es-module-shims and no module fed
     assert.deepEqual(names.filter((name) => /federation|es-module-shims|import-map/.test(name)), [], manifest);
   }
 });
+
+test('PKG-049 the module host depends on the module kit only and has no framework', () => {
+  const pkg = json('packages/bc-module-host/package.json');
+  assert.deepEqual(Object.keys(pkg.dependencies), ['@acme/bc-module-kit']);
+  assert.equal(pkg.peerDependencies, undefined);
+});
+
+test('PKG-049 no code of the user interface imports a module by itself', () => {
+  const sources = filesBelow(join(root, 'packages/ui/src')).filter((file) => /\.(ts|vue|js)$/.test(file));
+  assert.ok(sources.length > 0);
+  for (const file of sources) {
+    assert.equal(/(^|[^.\w$])import\s*\(/m.test(readFileSync(file, 'utf8')), false, `${file} calls import()`);
+  }
+});
