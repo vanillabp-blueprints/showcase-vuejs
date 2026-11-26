@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { counts } from './counts';
+import HeaderParts from './HeaderParts.vue';
+import type { User } from './generated/official-gui-api';
 import { noticeOfCount } from './listCap';
 import { screens } from './router';
 import { numberFormatterOf } from './formatting';
 import { language, texts } from './wording';
 
-defineProps<{ title: string; userName: string }>();
+defineProps<{ title: string; user: User; userName: string }>();
 defineEmits<{ openMenu: [] }>();
 
 const toggleParts = [
@@ -29,6 +31,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
       </v-btn>
     </div>
     <v-spacer />
+    <HeaderParts :user="user" />
     <span data-testid="current-user" class="user">{{ userName }}</span>
     <v-app-bar-nav-icon data-testid="menu-button" :aria-label="texts().openMenu" @click="$emit('openMenu')" />
   </v-app-bar>

@@ -42,7 +42,7 @@ router.afterEach((to, from) => {
 <template>
   <v-app>
     <template v-if="currentUser">
-      <AppHeader :title="title" :user-name="currentUser.display ?? currentUser.id" @open-menu="menuIsOpen = true" />
+      <AppHeader :title="title" :user="currentUser" :user-name="currentUser.display ?? currentUser.id" @open-menu="menuIsOpen = true" />
       <AppMenu v-model="menuIsOpen" :user="currentUser" />
       <v-main><router-view /></v-main>
     </template>

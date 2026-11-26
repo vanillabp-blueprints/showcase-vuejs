@@ -96,3 +96,45 @@ test('PKG-057 the host calls the function EXPORT_NAMES names, and it writes no e
   }
   assert.equal(types.EXPORT_NAMES, kit.EXPORT_NAMES, 'one EXPORT_NAMES for the types library and the kit');
 });
+
+const twoModules = () => {
+  const reads = [];
+  const known = {
+    'https://m.test/wm/taxi-ride/bc-manifest.json': JSON.stringify({ manifestVersion: 1, entries: { Header: 'header.js' } }),
+    'https://m.test/wm/taxi-ride/header.js': { header: () => [{ entry: 'Parts', element: 'taxi-ride-x' }] },
+    'https://m.test/wm/loans/bc-manifest.json': JSON.stringify({ manifestVersion: 1, entries: { UserTaskForm: 'form.js' } }),
+    'https://m.test/wm/loans/form.js': { userTaskForm: () => undefined },
+  };
+  const host = createModuleHost({
+    readText: async (url) => { reads.push(url); return known[url]; },
+    importModule: async (url) => known[url],
+  });
+  host.register('TaxiRide', 'https://m.test/wm/taxi-ride');
+  host.register('loans', 'https://m.test/wm/loans');
+  return { host, reads };
+};
+
+test('EXT-010 an extension point outside the lists asks every module, one for a row asks only the module of the row', async () => {
+  const outside = twoModules();
+  const answers = await outside.host.askAll('Header', { id: 'clara' });
+  assert.deepEqual(answers, [{ workflowModuleId: 'TaxiRide', answer: [{ entry: 'Parts', element: 'taxi-ride-x' }] }]);
+  assert.equal(outside.reads.length, 2);
+
+  const ofRow = twoModules();
+  await ofRow.host.ask('loans', 'UserTaskForm', { id: 't1' });
+  assert.deepEqual(ofRow.reads, ['https://m.test/wm/loans/bc-manifest.json']);
+});
+
+test('EXT-011 a module whose manifest names no such entry causes no error and no message', async () => {
+  const messages = [];
+  const original = console.error;
+  console.error = (message) => messages.push(message);
+  try {
+    const { host } = twoModules();
+    assert.equal(await host.ask('loans', 'Header'), undefined);
+    assert.deepEqual(await host.askAll('WorkflowPage'), []);
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(messages, []);
+});

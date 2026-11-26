@@ -10,6 +10,7 @@ import {
 } from '@acme/bc-module-kit';
 
 export * from '@acme/bc-module-kit';
+export { answerRequests, type ActionHandler, type Actions } from './answer.ts';
 
 /** The areas of the page of a user task and of a case in this cockpit, besides `all`. */
 export const PAGE_AREAS: readonly string[] = Object.freeze(['body', 'information', 'actions']);
@@ -102,9 +103,10 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
   };
 
   return {
-    /** Tells the host where a module serves its manifest: the folder of `bc-manifest.json`. */
+    /** Tells the host where a module serves its manifest: the folder of `bc-manifest.json`, absolute or relative to the page. */
     register(workflowModuleId: string, baseUrl: string) {
-      manifestUrls.set(workflowModuleId, new URL(MANIFEST_FILE_NAME, baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`).href);
+      const folder = new URL(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`, globalThis.location?.href);
+      manifestUrls.set(workflowModuleId, new URL(MANIFEST_FILE_NAME, folder).href);
       manifests.delete(workflowModuleId);
     },
 
@@ -119,6 +121,26 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
         return undefined;
       }
       return exported(...args);
+    },
+
+    /**
+     * Step one for an extension point outside the lists, the page of a user task and the page of a
+     * case: asks every registered module. A module whose manifest does not name the entry, or
+     * whose function answers `undefined`, adds nothing and causes no message; the others go on
+     * when one fails.
+     */
+    async askAll(entry: keyof typeof EXPORT_NAMES, ...args: unknown[]): Promise<{ workflowModuleId: string; answer: unknown }[]> {
+      const answers = await Promise.all(
+        [...manifestUrls.keys()].map(async (workflowModuleId) => {
+          try {
+            return { workflowModuleId, answer: await this.ask(workflowModuleId, entry, ...args) };
+          } catch (error) {
+            console.error((error as Error).message);
+            return { workflowModuleId, answer: undefined };
+          }
+        }),
+      );
+      return answers.filter(({ answer }) => answer !== undefined);
     },
 
     /** Steps two and three. Loads the visual entry and makes one web component per area to draw. */
