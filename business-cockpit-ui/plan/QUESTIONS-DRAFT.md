@@ -30,3 +30,9 @@ Default taken: the base path `/gui/api/v1/current-user` (client `clientOfMyTasks
 Which second user of the local realm proves that a user in no group sees nothing?
 
 Default taken: `visitor` with password `visitor`, no group, in `keycloak/realm.json`. It is for local use only, like `clerk`.
+
+## Q-DRAFT-PRIMARY-FILTER-PER-LIST (S17)
+
+Is the primary filter last chosen kept once, or once per list?
+
+Default taken: once per list, `bc:primaryFilter:all-tasks` and `bc:primaryFilter:my-tasks`. One shared key changes only `primaryFilterSettingKeyOf` in primaryFilters.ts.

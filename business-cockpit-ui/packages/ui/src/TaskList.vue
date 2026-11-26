@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { mdiAccount, mdiAccountMultiple } from '@mdi/js';
 import { computed, ref, watch } from 'vue';
-import { defaultPrimaryFilter } from './counts';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
 import type { Person, UserTask } from './generated/official-gui-api';
+import { defaultPrimaryFilter, isPrimaryFilter, primaryFilterSettingKeyOf, type PrimaryFilter } from './primaryFilters';
+import { settings } from './settings';
+import StatusLine from './StatusLine.vue';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
 import { initialsOf, shortFormOf } from './userNames';
@@ -14,14 +16,35 @@ const props = defineProps<{ screen: TaskScreen }>();
 
 const tasks = ref<UserTask[]>([]);
 const loadFailed = ref(false);
-const columns = computed<TaskColumn[]>(() => fixedColumnsOf(defaultPrimaryFilter));
+const primaryFilter = ref<PrimaryFilter>(defaultPrimaryFilter);
+const columns = computed<TaskColumn[]>(() => fixedColumnsOf(primaryFilter.value));
+
+// The primary filter chosen last, in every browser; the default one until somebody chose.
+const chosenLastOn = async (screen: TaskScreen): Promise<PrimaryFilter> => {
+  const chosen = await settings.get(primaryFilterSettingKeyOf(screen)).catch(() => undefined);
+  return isPrimaryFilter(chosen) ? chosen : defaultPrimaryFilter;
+};
+
+const choose = (filter: PrimaryFilter) => {
+  primaryFilter.value = filter;
+  settings.set(primaryFilterSettingKeyOf(props.screen), filter);
+};
 
 watch(
-  () => props.screen,
-  async (screen) => {
-    const loaded = await fetchFirstTasks(screen).catch(() => undefined);
-    // The user may have gone to the other list while the answer was on its way.
-    if (screen !== props.screen) return;
+  () => [props.screen, primaryFilter.value] as const,
+  async ([screen, filter], previous) => {
+    // A list which opens first reads the primary filter it was left on.
+    if (previous === undefined || previous[0] !== screen) {
+      const chosen = await chosenLastOn(screen);
+      if (screen !== props.screen) return;
+      if (chosen !== filter) {
+        primaryFilter.value = chosen;
+        return;
+      }
+    }
+    const loaded = await fetchFirstTasks(screen, filter).catch(() => undefined);
+    // The user may have gone to the other list or filter while the answer was on its way.
+    if (screen !== props.screen || filter !== primaryFilter.value) return;
     tasks.value = loaded ?? [];
     loadFailed.value = loaded === undefined;
   },
@@ -36,6 +59,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 </script>
 
 <template>
+  <div class="task-screen">
   <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
@@ -75,11 +99,14 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       </tr>
     </tbody>
   </v-table>
+  <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
+  </div>
   <v-snackbar v-model="loadFailed" color="error">{{ texts().listNotLoaded }}</v-snackbar>
 </template>
 
 <style scoped>
-.task-list { height: calc(100vh - 64px); }
+.task-screen { display: flex; flex-direction: column; height: calc(100vh - 64px); }
+.task-list { flex: 1; min-height: 0; }
 /* Both scroll bars have their room always, so the list does not draw itself again when one appears. */
 .task-list :deep(.v-table__wrapper) { overflow-x: scroll; overflow-y: auto; scrollbar-gutter: stable; }
 .task-list :deep(table) { min-width: 900px; }

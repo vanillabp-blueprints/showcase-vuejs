@@ -21,16 +21,28 @@ const task = (id: string, extra: object = {}) => ({
 
 const firstPage = { number: 0, size: 20, totalElements: 2, totalPages: 1 };
 
-type Requests = { all: unknown[]; mine: unknown[] };
+type Requests = { all: unknown[]; mine: unknown[]; counts: { filters: { key: string; mode?: string }[] }[]; settingsWritten: Record<string, unknown> };
 
-const answerTheCockpit = async (page: Page, allTasks: object[], myTasks: object[]) => {
-  const requests: Requests = { all: [], mine: [] };
+type Answers = { countOf?: Record<string, number>; settings?: Record<string, unknown> };
+
+const answerTheCockpit = async (page: Page, allTasks: object[], myTasks: object[], answers: Answers = {}) => {
+  const requests: Requests = { all: [], mine: [], counts: [], settingsWritten: {} };
+  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => {
+    const key = decodeURIComponent(route.request().url().split('/').pop()!);
+    if (route.request().method() === 'PUT') {
+      requests.settingsWritten[key] = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    }
+    return key in (answers.settings ?? {}) ? route.fulfill({ json: answers.settings![key] }) : route.fulfill({ status: 404 });
+  });
   await page.route('**/gui/api/v1/app/info', (route) =>
     route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0' } }));
   await page.route('**/gui/api/v1/app/current-user', (route) => route.fulfill({ json: clara }));
   await page.route('**/gui/api/v1/**/count', (route) => {
-    const { filters } = route.request().postDataJSON() as { filters: { key: string }[] };
-    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', counts: filters.map(({ key }) => ({ key, count: 1 })) } });
+    const asked = route.request().postDataJSON() as { filters: { key: string; mode?: string }[] };
+    requests.counts.push(asked);
+    const counts = asked.filters.map(({ key, mode }) => ({ key, count: answers.countOf?.[mode ?? ''] ?? 1 }));
+    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', counts } });
   });
   await page.route('**/gui/api/v1/updates', () => undefined);
   await page.route('**/gui/api/v1/usertask', (route) => {
@@ -247,4 +259,95 @@ test('TL-033 a list that fails shows no rows and a toast without status code, an
   await toggle.getByRole('link', { name: /All tasks/ }).click();
   await expect(rowsOf(page)).toHaveCount(1);
   await expect(rowsOf(page).first()).toContainText('Check t1');
+});
+
+const statusLineOf = (page: Page) => page.getByTestId('status-line');
+const modesOf = (requests: unknown[]) => requests.map((request) => (request as { mode: string }).mode);
+
+test('TL-001 the status line offers the primary filters of the interview with short translated labels', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:language': 'en' } });
+  await page.goto('/tasks');
+
+  const buttons = statusLineOf(page).getByRole('button');
+  await expect(buttons).toHaveText([/^Open/, /^All open/, /^Closed/]);
+
+  await page.unrouteAll();
+  await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:language': 'de' } });
+  await page.reload();
+  await expect(statusLineOf(page).getByRole('button')).toHaveText([/^Offen/, /^Alle offenen/, /^Erledigt/]);
+});
+
+test('TL-002 the list opens with the default primary filter of the interview', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  expect(modesOf(requests.all)).toEqual(['OpenTasksWithoutFollowUp']);
+  await expect(statusLineOf(page).getByRole('button', { name: /^Open/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(statusLineOf(page).getByRole('button', { name: /^Closed/ })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('TL-003 a primary filter shows its count in brackets, the count of the closed tasks only on mouse-over and not kept', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [task('t1')], [], {
+    countOf: { OpenTasksWithoutFollowUp: 3, OpenTasksWithFollowUp: 5, ClosedTasksOnly: 7 },
+  });
+  await page.goto('/tasks');
+  const line = statusLineOf(page);
+  await expect(line.getByRole('button', { name: /^Open/ })).toHaveText('Open (3)');
+  await expect(line.getByRole('button', { name: /^All open/ })).toHaveText('All open (5)');
+  const closed = line.getByRole('button', { name: /^Closed/ });
+  await expect(closed).toHaveText('Closed');
+  const asksForClosed = () => requests.counts.filter(({ filters }) => filters.some(({ mode }) => mode === 'ClosedTasksOnly')).length;
+  expect(asksForClosed()).toBe(0);
+
+  await closed.hover();
+  await expect(closed).toHaveText('Closed (7)');
+  expect(asksForClosed()).toBe(1);
+
+  await page.mouse.move(0, 0);
+  await expect(closed).toHaveText('Closed');
+  await closed.hover();
+  await expect(closed).toHaveText('Closed (7)');
+  expect(asksForClosed()).toBe(2);
+});
+
+test('TL-005 the primary filter last chosen is used again, the header counts keep the default', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  await statusLineOf(page).getByRole('button', { name: /^Closed/ }).click();
+  await expect.poll(() => modesOf(requests.all)).toEqual(['OpenTasksWithoutFollowUp', 'ClosedTasksOnly']);
+  await expect.poll(() => requests.settingsWritten).toEqual({ 'bc:primaryFilter:all-tasks': 'ClosedTasksOnly' });
+
+  await page.unrouteAll();
+  const again = await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:primaryFilter:all-tasks': 'ClosedTasksOnly' } });
+  await page.reload();
+  await expect(statusLineOf(page).getByRole('button', { name: /^Closed/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(modesOf(again.all)).toEqual(['ClosedTasksOnly']);
+  const toggleModes = again.counts.flatMap(({ filters }) => filters.filter(({ key, mode }) => key === 'toggle' && mode !== 'InProgress').map(({ mode }) => mode));
+  expect(toggleModes.length).toBeGreaterThan(0);
+  expect(new Set(toggleModes)).toEqual(new Set(['OpenTasksWithoutFollowUp']));
+});
+
+test('TL-006 the status line shows a legend for new, changed and removed rows and for completed, cancelled and suspended rows', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+
+  const legend = statusLineOf(page).getByTestId('legend');
+  await expect(legend.getByTestId('legend-entry')).toHaveText(['New', 'Changed', 'Removed', 'Completed', 'Cancelled', 'Suspended']);
+});
+
+test('TL-009 the follow-up column shows only for the primary filter with follow-up', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  const columns = () => page.locator('[data-testid="task-header"] [data-column]').evaluateAll((cells) =>
+    cells.map((cell) => cell.getAttribute('data-column')));
+
+  expect(await columns()).not.toContain('followUpDate');
+  await statusLineOf(page).getByRole('button', { name: /^All open/ }).click();
+  await expect.poll(columns).toContain('followUpDate');
+  await statusLineOf(page).getByRole('button', { name: /^Closed/ }).click();
+  await expect.poll(columns).not.toContain('followUpDate');
 });

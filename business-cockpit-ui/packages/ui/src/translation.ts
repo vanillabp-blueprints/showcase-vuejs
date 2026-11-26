@@ -20,6 +20,17 @@ export type Texts = {
   columnEnded: string;
   taskListLabel: string;
   listNotLoaded: string;
+  filterOpen: string;
+  filterAllOpen: string;
+  filterClosed: string;
+  primaryFilters: string;
+  legend: string;
+  legendNew: string;
+  legendChanged: string;
+  legendRemoved: string;
+  legendCompleted: string;
+  legendCancelled: string;
+  legendSuspended: string;
 };
 
 export type TextKey = keyof Texts;
