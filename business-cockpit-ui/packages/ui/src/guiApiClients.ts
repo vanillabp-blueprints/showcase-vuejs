@@ -15,6 +15,12 @@ const loadTheCurrentAddressOnUnauthorized = (response: Response): Response => {
   return response;
 };
 
+// A refused request throws an error which tells the status of the answer.
+const markWithStatus = (error: unknown, response?: Response): unknown => {
+  const body = typeof error === 'object' && error ? error : { message: String(error ?? '') };
+  return Object.assign(body, { status: response?.status });
+};
+
 // What is assigned to the user personally has a base path of its own.
 export const clientOfMyTasks = createClient(createConfig({ throwOnError: true }));
 
@@ -23,5 +29,6 @@ export const configureGuiApiClients = (): void => {
   for (const client of [officialClient, cockpitClient, clientOfMyTasks]) {
     if (client !== clientOfMyTasks) client.setConfig({ baseUrl: guiApiBasePath });
     client.interceptors.response.use(loadTheCurrentAddressOnUnauthorized);
+    client.interceptors.error.use(markWithStatus);
   }
 };

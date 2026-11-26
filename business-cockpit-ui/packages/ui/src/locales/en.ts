@@ -50,4 +50,10 @@ export const en: Texts = {
   claimTask: 'Claim the task',
   selectRow: 'Select the row',
   actionFailed: 'The action failed.',
+  askClaimOfColleague: 'Another user holds the task. Claim it anyway?',
+  yes: 'Yes',
+  no: 'No',
+  taskHasEnded: 'The task has ended.',
+  taskWasSuspended: 'The task was suspended.',
+  anotherUserHoldsTask: 'Another user holds the task.',
 };

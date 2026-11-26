@@ -1,4 +1,4 @@
-import { OfficialTasklistApi, type Person } from './generated/official-gui-api';
+import { OfficialTasklistApi, type Person, type UserTask } from './generated/official-gui-api';
 import { clientOfMyTasks } from './guiApiClients';
 import type { TaskScreen } from './taskListFetch';
 
@@ -45,6 +45,9 @@ export const setFollowUp = async (screen: TaskScreen, userTaskIds: string[], tim
   await Promise.all(userTaskIds.map((userTaskId) =>
     apiOf(screen).setFollowUpDate({ userTaskId, followUpDateRequest: timestamp ? { timestamp } : {} })));
 };
+
+export const readTask = (screen: TaskScreen, userTaskId: string): Promise<UserTask> =>
+  apiOf(screen).getUserTask({ userTaskId });
 
 export const findPersons = async (query: string): Promise<Person[]> => {
   const answer = await new OfficialTasklistApi().findUsers({ query, limit: mostHits });

@@ -50,4 +50,10 @@ export const es: Partial<Texts> = {
   claimTask: 'Asumir la tarea',
   selectRow: 'Seleccionar la fila',
   actionFailed: 'La acción falló.',
+  askClaimOfColleague: 'Otro usuario tiene la tarea. ¿Asumirla de todos modos?',
+  yes: 'Sí',
+  no: 'No',
+  taskHasEnded: 'La tarea ha terminado.',
+  taskWasSuspended: 'La tarea fue suspendida.',
+  anotherUserHoldsTask: 'Otro usuario tiene la tarea.',
 };

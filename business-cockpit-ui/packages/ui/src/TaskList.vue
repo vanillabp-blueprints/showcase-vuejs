@@ -8,7 +8,7 @@ import type { Person, UserTask } from './generated/official-gui-api';
 import { defaultPrimaryFilter, isPrimaryFilter, primaryFilterSettingKeyOf, type PrimaryFilter } from './primaryFilters';
 import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
-import { claim, claimOne, markAsRead, propose, removeCandidate, setFollowUp, startOfDay, writeNote, writeNoteOfOne } from './taskActions';
+import { claim, claimOne, markAsRead, propose, readTask, removeCandidate, setFollowUp, startOfDay, writeNote, writeNoteOfOne } from './taskActions';
 import TaskToolbar from './TaskToolbar.vue';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
@@ -70,39 +70,86 @@ const select = (task: UserTask, on: boolean | null) => {
 const selectedTasks = computed(() => tasks.value.filter((task) => selected.value.has(task.id)));
 const selectedIds = (): string[] => selectedTasks.value.map((task) => task.id);
 
-const actionFailed = ref(false);
+const notice = ref<string>();
+const noticeShown = computed({ get: () => !!notice.value, set: (shown) => { if (!shown) notice.value = undefined; } });
+
+const statusOfRefusal = (failure: unknown): number | undefined => (failure as { status?: number } | undefined)?.status;
+const badRequest = 400;
+const conflict = 409;
+
+const hasEnded = (task: UserTask): boolean => !!task.endedAt;
+const isHeldByOther = (task: UserTask): boolean => !!task.assignee && !isClaimedByMe(task);
+
+// The row shows the task as the server has it now.
+const redraw = (current: UserTask[]) => {
+  tasks.value = tasks.value.map((task) => current.find((one) => one.id === task.id) ?? task);
+};
+
+const reasonOfConflict = (current: UserTask[]): string => {
+  if (current.some(hasEnded)) return texts().taskHasEnded;
+  if (current.some((task) => task.suspendedAt)) return texts().taskWasSuspended;
+  return texts().actionFailed;
+};
+
+// Only the conflict and the refused unclaim are explained; every other failure says the same, so it reveals nothing.
+const explainRefusal = async (failure: unknown, affected: UserTask[], unclaiming: boolean) => {
+  const status = statusOfRefusal(failure);
+  const explanation = status === conflict ? reasonOfConflict : status === badRequest && unclaiming ? () => texts().anotherUserHoldsTask : undefined;
+  const current = explanation && await Promise.all(affected.map((task) => readTask(props.screen, task.id))).catch(() => undefined);
+  if (!explanation || !current) {
+    notice.value = texts().actionFailed;
+    return;
+  }
+  redraw(current);
+  notice.value = explanation(current);
+};
 
 // An action shows its effect in the rows as soon as the server has accepted it.
-const act = async (call: () => Promise<void>, showEffect: () => void) => {
+const act = async (call: () => Promise<void>, showEffect: () => void, affected: UserTask[], unclaiming = false) => {
   try {
     await call();
     showEffect();
-  } catch {
-    actionFailed.value = true;
+  } catch (failure) {
+    await explainRefusal(failure, affected, unclaiming);
   }
+};
+
+// Taking over what a colleague holds is never done without asking, every time.
+const claimAfterQuestion = ref<() => void>();
+const ask = (affected: UserTask[], claimNow: () => void) => {
+  if (affected.some(isHeldByOther)) claimAfterQuestion.value = claimNow;
+  else claimNow();
+};
+const answerQuestion = (yes: boolean) => {
+  const claimNow = claimAfterQuestion.value;
+  claimAfterQuestion.value = undefined;
+  if (yes) claimNow?.();
 };
 
 const claimSelected = () => {
   const affected = selectedTasks.value;
-  act(() => claim(props.screen, selectedIds()), () => affected.forEach((task) => { task.assignee = signedInUser.value; }));
+  ask(affected, () => act(() => claim(props.screen, affected.map((task) => task.id)), () => affected.forEach((task) => { task.assignee = signedInUser.value; }), affected));
 };
 
-const claimOrGiveBack = (task: UserTask, on: boolean | null) =>
-  act(() => claimOne(props.screen, task.id, !on), () => { task.assignee = on ? signedInUser.value : undefined; });
+const claimOrGiveBack = (task: UserTask, on: boolean | null) => {
+  const claimNow = () => act(() => claimOne(props.screen, task.id, !on), () => { task.assignee = on ? signedInUser.value : undefined; }, [task], !on);
+  if (on) ask([task], claimNow);
+  else claimNow();
+};
 
 const proposeSelected = (person: Person) => {
   const affected = selectedTasks.value;
   const proposedTo = (task: UserTask) => { task.candidateUsers = [...personsOf(task).filter((one) => one.id !== person.id), person]; };
-  act(() => propose(props.screen, selectedIds(), person), () => affected.forEach(proposedTo));
+  act(() => propose(props.screen, selectedIds(), person), () => affected.forEach(proposedTo), affected);
 };
 
 const remove = (task: UserTask, person: Person) =>
-  act(() => removeCandidate(props.screen, task.id, person), () => { task.candidateUsers = personsOf(task).filter((one) => one.id !== person.id); });
+  act(() => removeCandidate(props.screen, task.id, person), () => { task.candidateUsers = personsOf(task).filter((one) => one.id !== person.id); }, [task]);
 
 const markSelected = (unread: boolean) => {
   const affected = selectedTasks.value;
   const readAt = unread ? undefined : new Date().toISOString();
-  act(() => markAsRead(props.screen, selectedIds(), unread), () => affected.forEach((task) => { task.read = readAt; }));
+  act(() => markAsRead(props.screen, selectedIds(), unread), () => affected.forEach((task) => { task.read = readAt; }), affected);
 };
 
 // A task put aside leaves the list of the open tasks until its date; the date shows in the other lists.
@@ -115,11 +162,14 @@ const putOnFollowUp = (affected: UserTask[], day: string | undefined) => {
     if (primaryFilter.value !== 'OpenTasksWithoutFollowUp') return;
     tasks.value = tasks.value.filter((task) => !isPutAside(task));
   };
-  act(() => setFollowUp(props.screen, affected.map((task) => task.id), timestamp), showEffect);
+  act(() => setFollowUp(props.screen, affected.map((task) => task.id), timestamp), showEffect, affected);
 };
 
 // The follow-up form of a row is open for one row at a time.
 const followUpOpenOn = ref<string>();
+const openFollowUpOf = (task: UserTask, open: boolean) => {
+  if (!hasEnded(task)) followUpOpenOn.value = open ? task.id : undefined;
+};
 const chooseFollowUpOf = (task: UserTask, day: string | undefined) => {
   followUpOpenOn.value = undefined;
   putOnFollowUp([task], day);
@@ -129,12 +179,13 @@ const followUpOnSelected = (day: string | undefined) => putOnFollowUp(selectedTa
 
 const noteOnSelected = (text: string) => {
   const affected = selectedTasks.value;
-  act(() => writeNote(props.screen, selectedIds(), text), () => affected.forEach((task) => { task.note = text || undefined; }));
+  act(() => writeNote(props.screen, selectedIds(), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
 };
 
 // The note of one row is written in its cell: a click opens the input, Enter or leaving it saves, Escape drops it.
 const noteBeingWritten = ref<{ id: string; text: string }>();
 const startNote = async (task: UserTask) => {
+  if (hasEnded(task)) return;
   noteBeingWritten.value = { id: task.id, text: task.note ?? '' };
   await nextTick();
   document.querySelector<HTMLInputElement>('[data-testid="note-input"] input')?.focus();
@@ -143,7 +194,7 @@ const saveNote = (task: UserTask) => {
   const writing = noteBeingWritten.value;
   noteBeingWritten.value = undefined;
   if (writing?.id !== task.id || writing.text === (task.note ?? '')) return;
-  act(() => writeNoteOfOne(props.screen, task.id, writing.text), () => { task.note = writing.text || undefined; });
+  act(() => writeNoteOfOne(props.screen, task.id, writing.text), () => { task.note = writing.text || undefined; }, [task]);
 };
 
 const taskPageOf = (task: UserTask): string => `/tasks/${task.id}`;
@@ -154,6 +205,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   <div class="task-screen">
   <TaskToolbar
     :selected-count="selected.size"
+    :has-ended="selectedTasks.some(hasEnded)"
     @claim="claimSelected"
     @propose="proposeSelected"
     @mark="markSelected"
@@ -191,7 +243,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
               </v-tooltip>
             </span>
             <!-- Hidden until the mouse is over the cell, whether or not the details of the name show. -->
-            <v-checkbox-btn class="claim-box" :model-value="isClaimedByMe(task)" :aria-label="texts().claimTask" @update:model-value="claimOrGiveBack(task, $event)" />
+            <v-checkbox-btn class="claim-box" :model-value="isClaimedByMe(task)" 
+              :disabled="hasEnded(task)" :aria-label="texts().claimTask" @update:model-value="claimOrGiveBack(task, $event)" />
           </span>
         </td>
         <td data-column="candidateUsers">
@@ -202,7 +255,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
               <v-card class="candidate-list" data-testid="candidate-list">
                 <div v-for="person in personsOf(task)" :key="person.id" class="candidate" :title="`${person.display ?? person.id}, ${person.id}${person.email ? `, ${person.email}` : ''}`">
                   <span>{{ shortFormOf(person) }}</span>
-                  <v-btn :icon="mdiDelete" variant="text" size="x-small" :aria-label="`${texts().removeCandidate} ${shortFormOf(person)}`" @click="remove(task, person)" />
+                  <v-btn :icon="mdiDelete" variant="text" size="x-small" :disabled="hasEnded(task)" :aria-label="`${texts().removeCandidate} ${shortFormOf(person)}`" @click="remove(task, person)" />
                 </div>
               </v-card>
             </v-menu>
@@ -224,7 +277,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         </td>
         <td v-if="isShown('followUpDate')" data-column="followUpDate" class="follow-up-cell">
           <span :title="dateOf(task.followUpDate).hover">{{ dateOf(task.followUpDate).text }}</span>
-          <v-menu activator="parent" :close-on-content-click="false" :model-value="followUpOpenOn === task.id" @update:model-value="followUpOpenOn = $event ? task.id : undefined">
+          <v-menu activator="parent" :close-on-content-click="false" :model-value="followUpOpenOn === task.id" @update:model-value="openFollowUpOf(task, $event)">
             <FollowUpForm @choose="chooseFollowUpOf(task, $event)" />
           </v-menu>
         </td>
@@ -235,7 +288,17 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
   </div>
   <v-snackbar v-model="loadFailed" color="error">{{ texts().listNotLoaded }}</v-snackbar>
-  <v-snackbar v-model="actionFailed" color="error">{{ texts().actionFailed }}</v-snackbar>
+  <v-snackbar v-model="noticeShown" color="error">{{ notice }}</v-snackbar>
+  <v-dialog :model-value="!!claimAfterQuestion" max-width="420" @update:model-value="answerQuestion(false)">
+    <v-card>
+      <v-card-text>{{ texts().askClaimOfColleague }}</v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn variant="text" @click="answerQuestion(false)">{{ texts().no }}</v-btn>
+        <v-btn variant="tonal" @click="answerQuestion(true)">{{ texts().yes }}</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <style scoped>

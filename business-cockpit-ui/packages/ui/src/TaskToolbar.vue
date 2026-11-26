@@ -6,7 +6,7 @@ import { findPersons } from './taskActions';
 import { shortFormOf } from './userNames';
 import { texts } from './wording';
 
-const props = defineProps<{ selectedCount: number }>();
+const props = defineProps<{ selectedCount: number; hasEnded: boolean }>();
 const emit = defineEmits<{
   claim: [];
   propose: [person: Person];
@@ -16,6 +16,8 @@ const emit = defineEmits<{
 }>();
 
 const nothingSelected = () => props.selectedCount === 0;
+// An ended task takes no change; mark as read and unread stay.
+const cannotChange = () => nothingSelected() || props.hasEnded;
 
 const searchDelayInMilliseconds = 250;
 
@@ -67,9 +69,9 @@ const saveNote = () => {
 
 <template>
   <div class="task-toolbar" data-testid="task-toolbar" role="toolbar" :aria-label="texts().toolbar">
-    <v-btn variant="text" size="small" :disabled="nothingSelected()" @click="emit('claim')">{{ texts().toolClaim }}</v-btn>
+    <v-btn variant="text" size="small" :disabled="cannotChange()" @click="emit('claim')">{{ texts().toolClaim }}</v-btn>
 
-    <v-btn variant="text" size="small" :disabled="nothingSelected()">
+    <v-btn variant="text" size="small" :disabled="cannotChange()">
       {{ texts().toolPropose }}
       <!-- The details lie over the list, so the rows stay where they are. -->
       <v-menu v-model="proposeOpen" activator="parent" :close-on-content-click="false">
@@ -86,14 +88,14 @@ const saveNote = () => {
     <v-btn variant="text" size="small" :disabled="nothingSelected()" @click="emit('mark', false)">{{ texts().toolMarkAsRead }}</v-btn>
     <v-btn variant="text" size="small" :disabled="nothingSelected()" @click="emit('mark', true)">{{ texts().toolMarkAsUnread }}</v-btn>
 
-    <v-btn variant="text" size="small" :disabled="nothingSelected()">
+    <v-btn variant="text" size="small" :disabled="cannotChange()">
       {{ texts().toolFollowUp }}
       <v-menu v-model="followUpOpen" activator="parent" :close-on-content-click="false">
         <FollowUpForm @choose="chooseFollowUp" />
       </v-menu>
     </v-btn>
 
-    <v-btn variant="text" size="small" :disabled="nothingSelected()">
+    <v-btn variant="text" size="small" :disabled="cannotChange()">
       {{ texts().toolNote }}
       <v-menu v-model="noteOpen" activator="parent" :close-on-content-click="false">
         <v-card class="details" data-testid="note-details" min-width="320">

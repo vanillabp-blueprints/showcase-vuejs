@@ -50,6 +50,12 @@ export type Texts = {
   claimTask: string;
   selectRow: string;
   actionFailed: string;
+  askClaimOfColleague: string;
+  yes: string;
+  no: string;
+  taskHasEnded: string;
+  taskWasSuspended: string;
+  anotherUserHoldsTask: string;
 };
 
 export type TextKey = keyof Texts;

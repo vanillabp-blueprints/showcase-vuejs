@@ -50,4 +50,10 @@ export const de: Partial<Texts> = {
   claimTask: 'Aufgabe übernehmen',
   selectRow: 'Zeile auswählen',
   actionFailed: 'Die Aktion ist fehlgeschlagen.',
+  askClaimOfColleague: 'Eine andere Person hält die Aufgabe. Trotzdem übernehmen?',
+  yes: 'Ja',
+  no: 'Nein',
+  taskHasEnded: 'Die Aufgabe ist beendet.',
+  taskWasSuspended: 'Die Aufgabe wurde ausgesetzt.',
+  anotherUserHoldsTask: 'Eine andere Person hält die Aufgabe.',
 };
