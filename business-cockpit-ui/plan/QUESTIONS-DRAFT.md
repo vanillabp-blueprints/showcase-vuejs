@@ -44,13 +44,6 @@ How many rows may a capped list hold when a live update adds rows above the limi
 
 Default taken: the limit plus the rows added live (`rowsAllowedOf` in listLimit.ts), because the server has not counted them yet. The list does not add rows live yet; the story of live updates must call it.
 
-## ASK-MEASURE-CASES The memory measurement does not cover the case list yet
-
-Story: S30
-Date: 2026-11-26
-Default taken: the story of the slice `case-list` adds the case list to `e2e/measure.spec.ts` (SRCH-031).
-Why this default: the case list was a placeholder in S30.
-Answer: open
 
 ## Q-DRAFT-KIT-FROM-VANILLABP (S32)
 
@@ -84,4 +77,12 @@ Story: S40
 Date: 2026-11-26
 Default taken: EXT-056 and `page.sendTo` between real areas are proven in the browser for the areas of a task page (S45, TF-016, TF-022). The case-page story must call `setUpPart` with `workflowArea`, join each area at `pageBus` and prove the same.
 Why this default: no task page and no case page existed in S40.
+Answer: open
+
+## ASK-LIST-NODES-GROW A mounted list holds more DOM nodes after each visit
+
+Story: S50
+Date: 2026-11-27
+Default taken: SRCH-018 leaves to the notifications screen (which shows no list), as before the case list existed, and measures there. A scratch run with the list mounted again after each visit showed the node count growing by about 2000 per visit, on the task list too and without any change of S50. The cause is not found.
+Why this default: the case list made the old stand-in screen a real list, so the test measured a mounted list. The test keeps its point (what a list held is gone after leaving).
 Answer: open

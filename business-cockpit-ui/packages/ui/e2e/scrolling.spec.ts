@@ -53,14 +53,19 @@ test('SRCH-017 scrolling the whole list down and up three times keeps heap and D
 test('SRCH-018 opening and leaving the list again brings heap and DOM nodes back', async ({ page }) => {
   await openList(page, 3000);
   const devTools = await page.context().newCDPSession(page);
+  const openFromMenu = async (screen: string) => {
+    await page.getByTestId('menu-button').click();
+    await page.getByTestId('menu').locator(`[data-menu-part="${screen}"]`).click();
+  };
   const leaveAndReturn = async () => {
-    await page.getByRole('link', { name: /^Cases/ }).first().click();
-    await expect(page).toHaveURL(/workflows/);
-    await page.getByRole('link', { name: /^All tasks/ }).first().click();
+    // The screen it leaves to shows no list, so what the list held is measured after it is gone.
+    await openFromMenu('notifications');
+    await expect(page).toHaveURL(/notifications/);
+    await openFromMenu('all-tasks');
     await expect(rowsOf(page).first()).toBeVisible();
     await dragThroughList(page, 960);
-    await page.getByRole('link', { name: /^Cases/ }).first().click();
-    await expect(page).toHaveURL(/workflows/);
+    await openFromMenu('notifications');
+    await expect(page).toHaveURL(/notifications/);
     await page.waitForTimeout(300);
     return measure(devTools);
   };

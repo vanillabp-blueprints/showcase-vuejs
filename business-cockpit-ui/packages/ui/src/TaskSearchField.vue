@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { SearchQuery } from './generated/official-gui-api';
-import { fetchSuggestions, type TaskScreen } from './taskListFetch';
+import type { ListScreen } from './primaryFilters';
+import { fetchSuggestions } from './taskListFetch';
 import { texts } from './wording';
 
-const props = defineProps<{ screen: TaskScreen; text: string; filters: SearchQuery[] }>();
+const props = defineProps<{ screen: ListScreen; text: string; filters: SearchQuery[] }>();
 const emit = defineEmits<{ search: [text: string] }>();
 
 const minimumLength = 3;

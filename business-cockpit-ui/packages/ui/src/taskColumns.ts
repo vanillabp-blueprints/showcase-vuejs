@@ -1,4 +1,5 @@
-import type { UserTask, UserTaskRetrieveMode } from './generated/official-gui-api';
+import type { UserTask, Workflow } from './generated/official-gui-api';
+import { isCaseScreen, type ListScreen, type PrimaryFilter } from './primaryFilters';
 import { defaultLanguage, type Language, type TextKey } from './translation';
 
 export type TaskColumn = {
@@ -29,16 +30,27 @@ const fixedColumns: FixedColumn[] = [
   { path: 'endedAt', heading: 'columnEnded', sortable: true },
 ];
 
-const modesWithFollowUp: UserTaskRetrieveMode[] = ['OpenTasksWithFollowUp', 'OpenTaskOnlyFollowUp'];
+// The case list has its own columns; it has no read marker and shows neither who may see a case nor any task field.
+const fixedCaseColumns: (TaskColumn & { path: keyof Workflow })[] = [
+  { path: 'id' },
+  { path: 'businessId', heading: 'columnBusinessId', filterable: true, sortable: true },
+  { path: 'title', heading: 'columnTitle', kind: 'text-per-language', filterable: true, sortable: true },
+  { path: 'note', heading: 'columnNotes', filterable: true, sortable: true },
+  { path: 'createdAt', heading: 'columnCreated', sortable: true },
+  { path: 'endedAt', heading: 'columnEnded', sortable: true },
+];
 
-const isShownIn = (column: TaskColumn, mode: UserTaskRetrieveMode): boolean => {
+const modesWithFollowUp: PrimaryFilter[] = ['OpenTasksWithFollowUp'];
+const modesWithEnded: PrimaryFilter[] = ['ClosedTasksOnly', 'Done'];
+
+const isShownIn = (column: TaskColumn, mode: PrimaryFilter): boolean => {
   if (column.path === 'followUpDate') return modesWithFollowUp.includes(mode);
-  if (column.path === 'endedAt') return mode === 'ClosedTasksOnly';
+  if (column.path === 'endedAt') return modesWithEnded.includes(mode);
   return true;
 };
 
-export const fixedColumnsOf = (mode: UserTaskRetrieveMode): TaskColumn[] =>
-  fixedColumns.filter((column) => isShownIn(column, mode));
+export const fixedColumnsOf = (screen: ListScreen, mode: PrimaryFilter): TaskColumn[] =>
+  (isCaseScreen(screen) ? fixedCaseColumns : fixedColumns).filter((column) => isShownIn(column, mode));
 
 // The path the server sorts and filters by; it refuses a path that names no field of the list.
 export const sortPathOf = (column: TaskColumn, language: Language): string => {

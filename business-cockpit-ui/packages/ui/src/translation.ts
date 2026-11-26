@@ -23,7 +23,9 @@ export type Texts = {
   columnNotes: string;
   columnFollowUp: string;
   columnEnded: string;
+  columnCreated: string;
   taskListLabel: string;
+  caseListLabel: string;
   listNotLoaded: string;
   cannotBeOpenedHere: string;
   listIsCapped: string;
@@ -36,6 +38,8 @@ export type Texts = {
   filterOpen: string;
   filterAllOpen: string;
   filterClosed: string;
+  filterInProgress: string;
+  filterDone: string;
   primaryFilters: string;
   legend: string;
   legendNew: string;

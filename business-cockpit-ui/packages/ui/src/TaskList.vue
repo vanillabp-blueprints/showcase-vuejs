@@ -6,7 +6,7 @@ import FollowUpForm from './FollowUpForm.vue';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
 import type { Person, SearchQuery, UserTask } from './generated/official-gui-api';
-import { defaultPrimaryFilter, isPrimaryFilter, primaryFilterSettingKeyOf, type PrimaryFilter } from './primaryFilters';
+import { defaultPrimaryFilterOf, isCaseScreen, isPrimaryFilterOf, primaryFilterSettingKeyOf, type ListScreen, type PrimaryFilter } from './primaryFilters';
 import { settings } from './settings';
 import StatusLine from './StatusLine.vue';
 import { claim, claimOne, markAsRead, propose, readTask, removeCandidate, setFollowUp, startOfDay, writeNote, writeNoteOfOne } from './taskActions';
@@ -18,9 +18,9 @@ import { isCapped, listedRowsOf, noticeOfCappedList } from './listCap';
 import { cutPageAtLimit } from './listLimit';
 import { maxListEntries } from './maxListEntries';
 import { createPageLoader } from './pageLoader';
-import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
+import { fetchRowsPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
-import { UI_URI_TYPE_EXTERNAL } from '@acme/bc-module-host';
+import { UI_URI_TYPE_EXTERNAL, USER_TASK_LIST, WORKFLOW_LIST } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
 import { addressOfTask } from './taskAddress';
 import { columnsOfWindow, headingOf, valueAt, type ModuleColumn } from './moduleColumns';
@@ -35,7 +35,11 @@ import { whenTasksChange } from './taskChangeListeners';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
-const props = defineProps<{ screen: TaskScreen }>();
+const props = defineProps<{ screen: ListScreen }>();
+
+// What the list does with a task it does not do with a case; the case list has no claim, no follow-up and no read marker.
+const isCaseList = computed(() => isCaseScreen(props.screen));
+const taskScreen = computed(() => props.screen as TaskScreen);
 
 // The list holds the pages of its window only, by page number, and the total the server counts.
 const pages = ref<Record<number, UserTask[]>>({});
@@ -45,13 +49,13 @@ const listedRows = computed(() => listedRowsOf(total.value));
 const firstLoadRunning = ref(true);
 const tasks = computed<UserTask[]>(() => Object.values(pages.value).flat());
 const loadFailed = ref(false);
-const primaryFilter = ref<PrimaryFilter>(defaultPrimaryFilter);
-const columns = computed<TaskColumn[]>(() => fixedColumnsOf(primaryFilter.value));
+const primaryFilter = ref<PrimaryFilter>(defaultPrimaryFilterOf(props.screen));
+const columns = computed<TaskColumn[]>(() => fixedColumnsOf(props.screen, primaryFilter.value));
 
 // The primary filter chosen last, in every browser; the default one until somebody chose.
-const chosenLastOn = async (screen: TaskScreen): Promise<PrimaryFilter> => {
+const chosenLastOn = async (screen: ListScreen): Promise<PrimaryFilter> => {
   const chosen = await settings.get(primaryFilterSettingKeyOf(screen)).catch(() => undefined);
-  return isPrimaryFilter(chosen) ? chosen : defaultPrimaryFilter;
+  return isPrimaryFilterOf(screen, chosen) ? chosen : defaultPrimaryFilterOf(screen);
 };
 
 // The searches of the user; a new search or filter loads the list again.
@@ -87,7 +91,7 @@ const choose = (filter: PrimaryFilter) => {
 };
 
 // What the list asks the server for in one look: the same filters and sort, and the timestamp of the first answer.
-type Look = { screen: TaskScreen; filter: PrimaryFilter; queries: SearchQuery[]; sorted: Sort; timestamp?: string; number: number };
+type Look = { screen: ListScreen; filter: PrimaryFilter; queries: SearchQuery[]; sorted: Sort; timestamp?: string; number: number };
 let look: Look | undefined;
 const pauseOfScrolling = 100;
 
@@ -118,11 +122,11 @@ const dropFarPages = () => {
 const loadPage = async (number: number) => {
   const current = look;
   if (!current) return;
-  const answer = await fetchTasksPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp);
+  const answer = await fetchRowsPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp);
   if (current !== look) return;
   current.timestamp ??= answer.serverTimestamp;
-  total.value = answer.page.totalElements;
-  if (windowPages().includes(number)) loader.hold({ ...loader.held(), [number]: cutPageAtLimit(answer.userTasks, number, pageSize, maxListEntries) });
+  total.value = answer.totalElements;
+  if (windowPages().includes(number)) loader.hold({ ...loader.held(), [number]: cutPageAtLimit(answer.rows, number, pageSize, maxListEntries) });
 };
 
 const whenScrolled = () => {
@@ -148,7 +152,7 @@ onBeforeUnmount(() => {
 
 // A new look starts at the top with no rows and no timestamp; a reload of the same look stays where the user is.
 let looks = 0;
-const startLook = (screen: TaskScreen, filter: PrimaryFilter, queries: SearchQuery[], sorted: Sort, atTop: boolean): Look => {
+const startLook = (screen: ListScreen, filter: PrimaryFilter, queries: SearchQuery[], sorted: Sort, atTop: boolean): Look => {
   look = { screen, filter, queries, sorted, number: ++looks };
   loader.reset();
   if (atTop) {
@@ -161,6 +165,12 @@ const startLook = (screen: TaskScreen, filter: PrimaryFilter, queries: SearchQue
 };
 
 const reload = ref(0);
+
+// What the user searched and sorted by names fields of the kind of rows; the other kind has others.
+watch(() => isCaseScreen(props.screen), () => {
+  searches.value = noSearches();
+  sort.value = undefined;
+}, { flush: 'sync' });
 
 watch(
   () => [props.screen, primaryFilter.value, searchQueries.value, sort.value, reload.value] as const,
@@ -206,7 +216,7 @@ const spaceAbove = computed(() => (drawnRows.value[0] ?? 0) * rowHeight);
 const spaceBelow = computed(() => (listedRows.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
 
 // The columns of the modules follow the rows of the window; a module whose list part failed keeps a column for its note.
-const moduleColumns = createModuleColumns();
+const moduleColumns = createModuleColumns(() => (isCaseList.value ? WORKFLOW_LIST : USER_TASK_LIST));
 watch(tasks, (rows) => rows.forEach(moduleColumns.ask), { immediate: true });
 const columnsOfModules = computed(() => columnsOfWindow(tasks.value.map((task) => moduleColumns.answers.get(task.id))));
 const failedModules = computed(() => [...moduleColumns.failures].filter(([id]) => tasks.value.some((task) => task.workflowModuleId === id)));
@@ -217,7 +227,7 @@ const retryModule = (workflowModuleId: string) => moduleColumns.retry(workflowMo
 
 // Every column but the two as wide as an icon can be resized, and a module column only if it asks for it.
 const columnWidths = createColumnWidths(() => props.screen);
-const resizeablePaths = ['businessId', 'workflowTitle', 'title', 'dueDate', 'assignee', 'note', 'followUpDate', 'endedAt'];
+const resizeablePaths = ['businessId', 'workflowTitle', 'title', 'dueDate', 'assignee', 'note', 'followUpDate', 'createdAt', 'endedAt'];
 const widthOf = (path: string, declared?: string) => widthStyleOf(columnWidths.widthOf(path), declared);
 const startResize = (path: string, event: PointerEvent) =>
   columnWidths.startDrag(path, (event.currentTarget as HTMLElement).closest('th')!, event);
@@ -274,7 +284,7 @@ const reasonOfConflict = (current: UserTask[]): string => {
 const explainRefusal = async (failure: unknown, affected: UserTask[], unclaiming: boolean) => {
   const status = statusOfRefusal(failure);
   const explanation = status === conflict ? reasonOfConflict : status === badRequest && unclaiming ? () => texts().anotherUserHoldsTask : undefined;
-  const current = explanation && await Promise.all(affected.map((task) => readTask(props.screen, task.id))).catch(() => undefined);
+  const current = explanation && await Promise.all(affected.map((task) => readTask(taskScreen.value, task.id))).catch(() => undefined);
   if (!explanation || !current) {
     notice.value = texts().actionFailed;
     return;
@@ -286,7 +296,7 @@ const explainRefusal = async (failure: unknown, affected: UserTask[], unclaiming
 // A task another user or the workflow module changed is read again, so its row shows what the server holds.
 const readAgain = async (changedIds: string[]) => {
   const shown = tasks.value.filter((task) => changedIds.includes(task.id));
-  const current = await Promise.all(shown.map((task) => readTask(props.screen, task.id))).catch(() => undefined);
+  const current = await Promise.all(shown.map((task) => readTask(taskScreen.value, task.id))).catch(() => undefined);
   if (current) redraw(current);
 };
 const stopHearing = whenTasksChange(readAgain);
@@ -325,10 +335,10 @@ const leaveOutUnassignable = (affected: UserTask[], questionText: string, goOn: 
 
 const claimSelected = () =>
   leaveOutUnassignable(selectedTasks.value, texts().askClaimWithoutUnassignable, (affected) =>
-    ask(affected, () => act(() => claim(props.screen, idsOf(affected)), () => affected.forEach((task) => { task.assignee = signedInUser.value; }), affected)));
+    ask(affected, () => act(() => claim(taskScreen.value, idsOf(affected)), () => affected.forEach((task) => { task.assignee = signedInUser.value; }), affected)));
 
 const claimOrGiveBack = (task: UserTask, on: boolean | null) => {
-  const claimNow = () => act(() => claimOne(props.screen, task.id, !on), () => { task.assignee = on ? signedInUser.value : undefined; }, [task], !on);
+  const claimNow = () => act(() => claimOne(taskScreen.value, task.id, !on), () => { task.assignee = on ? signedInUser.value : undefined; }, [task], !on);
   if (on) ask([task], claimNow);
   else claimNow();
 };
@@ -336,16 +346,16 @@ const claimOrGiveBack = (task: UserTask, on: boolean | null) => {
 const proposeSelected = (person: Person) => {
   const proposedTo = (task: UserTask) => { task.candidateUsers = [...personsOf(task).filter((one) => one.id !== person.id), person]; };
   leaveOutUnassignable(selectedTasks.value, texts().askProposeWithoutUnassignable, (affected) =>
-    act(() => propose(props.screen, idsOf(affected), person), () => affected.forEach(proposedTo), affected));
+    act(() => propose(taskScreen.value, idsOf(affected), person), () => affected.forEach(proposedTo), affected));
 };
 
 const remove = (task: UserTask, person: Person) =>
-  act(() => removeCandidate(props.screen, task.id, person), () => { task.candidateUsers = personsOf(task).filter((one) => one.id !== person.id); }, [task]);
+  act(() => removeCandidate(taskScreen.value, task.id, person), () => { task.candidateUsers = personsOf(task).filter((one) => one.id !== person.id); }, [task]);
 
 const markSelected = (unread: boolean) => {
   const affected = selectedTasks.value;
   const readAt = unread ? undefined : new Date().toISOString();
-  act(() => markAsRead(props.screen, idsOf(affected), unread), () => affected.forEach((task) => { task.read = readAt; }), affected);
+  act(() => markAsRead(taskScreen.value, idsOf(affected), unread), () => affected.forEach((task) => { task.read = readAt; }), affected);
 };
 
 // A task put aside leaves the list of the open tasks until its date; the date shows in the other lists.
@@ -358,7 +368,7 @@ const putOnFollowUp = (affected: UserTask[], day: string | undefined) => {
     if (primaryFilter.value !== 'OpenTasksWithoutFollowUp' || !affected.some(isPutAside)) return;
     reload.value++;
   };
-  act(() => setFollowUp(props.screen, affected.map((task) => task.id), timestamp), showEffect, affected);
+  act(() => setFollowUp(taskScreen.value, affected.map((task) => task.id), timestamp), showEffect, affected);
 };
 
 // The follow-up form of a row is open for one row at a time.
@@ -376,13 +386,13 @@ const followUpOnSelected = (day: string | undefined) => putOnFollowUp(selectedTa
 
 const noteOnSelected = (text: string) => {
   const affected = selectedTasks.value.filter(takesChange);
-  act(() => writeNote(props.screen, idsOf(affected), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
+  act(() => writeNote(taskScreen.value, idsOf(affected), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
 };
 
 // The note of one row is written in its cell: a click opens the input, Enter or leaving it saves, Escape drops it.
 const noteBeingWritten = ref<{ id: string; text: string }>();
 const startNote = async (task: UserTask) => {
-  if (hasEnded(task)) return;
+  if (hasEnded(task) || isCaseList.value) return;
   noteBeingWritten.value = { id: task.id, text: task.note ?? '' };
   await nextTick();
   document.querySelector<HTMLInputElement>('[data-testid="note-input"] input')?.focus();
@@ -391,7 +401,7 @@ const saveNote = (task: UserTask) => {
   const writing = noteBeingWritten.value;
   noteBeingWritten.value = undefined;
   if (writing?.id !== task.id || writing.text === (task.note ?? '')) return;
-  act(() => writeNoteOfOne(props.screen, task.id, writing.text), () => { task.note = writing.text || undefined; }, [task]);
+  act(() => writeNoteOfOne(taskScreen.value, task.id, writing.text), () => { task.note = writing.text || undefined; }, [task]);
 };
 
 // A row of a type this user interface does not know is shown, but it cannot be opened.
@@ -425,7 +435,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @reset="resetSearches"
   />
   <v-progress-linear v-if="firstLoadRunning" data-testid="loading-sign" indeterminate :aria-label="texts().loading" />
-  <v-table class="task-list" density="compact" :aria-label="texts().taskListLabel">
+  <v-table class="task-list" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
         <th v-for="column in columns" :key="column.path" :data-column="column.path" :style="resizeablePaths.includes(column.path) ? widthOf(column.path) : undefined" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
@@ -446,20 +456,21 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       <tr v-if="spaceAbove > 0" class="space" :style="{ height: `${spaceAbove}px` }"><td :colspan="columnCount" /></tr>
       <template v-for="row in drawnRows" :key="taskAtRow(row)?.id ?? `empty-${row}`">
       <tr v-if="!taskAtRow(row)" class="empty-row"><td :colspan="columnCount" /></tr>
-      <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: isUnread(task) }]">
+      <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: !isCaseList && isUnread(task) }]">
         <td data-column="id"><v-checkbox-btn :model-value="selected.has(task.id)" :aria-label="texts().selectRow" @update:model-value="select(task, $event)" /></td>
         <td data-column="businessId" :style="widthOf('businessId')">{{ task.businessId }}</td>
-        <td data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
+        <td v-if="isShown('workflowTitle')" data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title" :style="widthOf('title')">
+          <span v-if="isCaseList">{{ textOf(task.title, language) }}</span>
           <!-- A real link, and a task opens in a tab of its own. -->
-          <a v-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" :rel="relOfTask(task)" @click="openInTab($event, task)">{{ textOf(task.title, language) }}</a>
+          <a v-else-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" :rel="relOfTask(task)" @click="openInTab($event, task)">{{ textOf(task.title, language) }}</a>
           <template v-else>
             <span>{{ textOf(task.title, language) }}</span>
             <span class="not-opened-here">{{ texts().cannotBeOpenedHere }}</span>
           </template>
         </td>
-        <td data-column="dueDate" :style="widthOf('dueDate')"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
-        <td data-column="assignee" :style="widthOf('assignee')">
+        <td v-if="isShown('dueDate')" data-column="dueDate" :style="widthOf('dueDate')"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
+        <td v-if="isShown('assignee')" data-column="assignee" :style="widthOf('assignee')">
           <span class="assignee">
             <!-- The slot of the bar is always there, so the names stay aligned. -->
             <span class="claimed-slot"><span v-if="isClaimedByMe(task)" class="claimed-bar" data-testid="claimed-bar" /></span>
@@ -475,7 +486,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
               :disabled="takesNoAssigning(task)" :aria-label="texts().claimTask" @update:model-value="claimOrGiveBack(task, $event)" />
           </span>
         </td>
-        <td data-column="candidateUsers">
+        <td v-if="isShown('candidateUsers')" data-column="candidateUsers">
           <span v-if="personsOf(task).length > 0" class="candidates">
             <v-icon v-if="personsOf(task).length === 1" :icon="mdiAccount" data-testid="candidates-one" />
             <v-icon v-else :icon="mdiAccountMultiple" data-testid="candidates-several" />
@@ -509,6 +520,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
             <FollowUpForm @choose="chooseFollowUpOf(task, $event)" />
           </v-menu>
         </td>
+        <td v-if="isShown('createdAt')" data-column="createdAt" :style="widthOf('createdAt')"><span :title="dateOf(task.createdAt).hover">{{ dateOf(task.createdAt).text }}</span></td>
         <td v-if="isShown('endedAt')" data-column="endedAt" :style="widthOf('endedAt')"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
         <td v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :style="column.resizeable ? widthOf(column.path, column.width) : widthStyleOf(undefined, column.width)" :class="`align-${valueCellOf(valueAt(task, column.path), language, texts(), column.type).align}`">
           <template v-for="cell in [valueCellOf(valueAt(task, column.path), language, texts(), column.type)]" :key="column.path">

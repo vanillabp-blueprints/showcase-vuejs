@@ -179,7 +179,7 @@ test('TL-032 the list is white, frosted where the page is not', async ({ page })
 
 test('COL-015 a module column with the path of a fixed column does not replace it', async () => {
   const { fixedColumnsOf, withModuleColumns } = await import('../src/taskColumns');
-  const fixed = fixedColumnsOf('OpenTasksWithoutFollowUp');
+  const fixed = fixedColumnsOf('all-tasks', 'OpenTasksWithoutFollowUp');
   const merged = withModuleColumns(fixed, [{ path: 'title', heading: 'columnNotes' }, { path: 'details.region' }]);
 
   expect(merged.map((column) => column.path)).toEqual([...fixed.map((column) => column.path), 'details.region']);
@@ -230,7 +230,7 @@ test('COL-019 a date with a time shows the date, a space and the time, never the
 
 test('COL-021 each fixed column has the path of its field and a sort path the server accepts', async () => {
   const { fixedColumnsOf, sortPathOf } = await import('../src/taskColumns');
-  const columns = fixedColumnsOf('ClosedTasksOnly');
+  const columns = fixedColumnsOf('all-tasks', 'ClosedTasksOnly');
   const serverRule = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/;
 
   expect(columns.find((column) => column.heading === 'columnCaseKind')?.path).toBe('workflowTitle');

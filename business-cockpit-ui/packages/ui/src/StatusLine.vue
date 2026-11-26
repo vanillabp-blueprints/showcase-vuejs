@@ -3,18 +3,18 @@ import { ref } from 'vue';
 import { askForTheCountOfClosedTasks, countsOfPrimaryFilters } from './counts';
 import { numberFormatterOf } from './formatting';
 import { noticeOfCount } from './listCap';
-import { closedPrimaryFilter, offeredPrimaryFilters, type PrimaryFilter } from './primaryFilters';
-import type { TaskScreen } from './taskListFetch';
+import { closedPrimaryFilter, isCaseScreen, offeredPrimaryFiltersOf, type ListScreen, type PrimaryFilter } from './primaryFilters';
 import type { TextKey } from './translation';
 import { language, texts } from './wording';
 
-const props = defineProps<{ screen: TaskScreen; chosen: PrimaryFilter }>();
+const props = defineProps<{ screen: ListScreen; chosen: PrimaryFilter }>();
 defineEmits<{ choose: [filter: PrimaryFilter] }>();
 
 // Shown while the mouse is over the button, and forgotten when it leaves.
 const countOfClosed = ref<number>();
 const showTheCountOfClosed = async () => {
-  countOfClosed.value = await askForTheCountOfClosedTasks(props.screen).catch(() => undefined);
+  if (isCaseScreen(props.screen)) return;
+  countOfClosed.value = await askForTheCountOfClosedTasks(props.screen as 'all-tasks' | 'my-tasks').catch(() => undefined);
 };
 const forgetTheCountOfClosed = () => {
   countOfClosed.value = undefined;
@@ -42,7 +42,7 @@ const legendEntries: { look: string; label: TextKey }[] = [
   <div class="status-line" data-testid="status-line">
     <div class="primary-filters" role="group" :aria-label="texts().primaryFilters">
       <v-btn
-        v-for="filter in offeredPrimaryFilters"
+        v-for="filter in offeredPrimaryFiltersOf(screen)"
         :key="filter.mode"
         size="small"
         :variant="filter.mode === chosen ? 'flat' : 'text'"

@@ -9,6 +9,7 @@ import { jumpTo, openList, wrapperOf } from './wheelCheck';
 const lists = [
   { name: 'all-tasks', path: '/tasks', other: /^Cases/, otherPath: /workflows/ },
   { name: 'my-tasks', path: '/my-tasks', other: /^Cases/, otherPath: /workflows/ },
+  { name: 'cases', path: '/workflows', other: /^My tasks/, otherPath: /my-tasks/ },
 ];
 
 type Value = {
