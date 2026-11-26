@@ -149,3 +149,21 @@
   --space-12: 6rem;     /* 96px  — section rhythm, mobile */
   --space-16: 9rem;     /* 144px — section rhythm, md and up */
 }
+
+/* The colours of a row by its state, named in THEME_TOKENS of the types library. */
+:root {
+  --bc-row-new:            #2E7D32;
+  --bc-row-changed:        #B26A00;
+  --bc-row-removed:        #B3261E;
+  --bc-row-ended:          #D9D9D9;
+  --bc-row-suspended-text: var(--text-subtle);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bc-row-new:     #66BB6A;
+    --bc-row-changed: #FFB74D;
+    --bc-row-removed: #EF9A9A;
+    --bc-row-ended:   #4A4A4A;
+  }
+}

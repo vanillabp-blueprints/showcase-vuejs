@@ -1,11 +1,22 @@
 {
   "name": "@acme/bc-module-kit",
   "version": "0.1.0-SNAPSHOT",
+  "description": "The module's side of the contract between the Business Cockpit and a workflow module: bc-manifest.json, bc-check-entries, the event protocol, defineBcElement and the names of the web components.",
+  "license": "Apache-2.0",
   "type": "module",
+  "sideEffects": false,
   "publishConfig": { "access": "public" },
-  "files": ["dist"],
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
-  "scripts": { "build": "tsc -p ." },
+  "engines": { "node": ">=24" },
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./check": { "types": "./src/check.d.ts", "default": "./src/check.js" },
+    "./schema/bc-manifest.schema.json": "./schema/bc-manifest.schema.json",
+    "./package.json": "./package.json"
+  },
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "bin": { "bc-check-entries": "bin/bc-check-entries.js" },
+  "files": ["src", "bin", "schema", "NOTICE"],
+  "scripts": { "test": "node --test \"test/**/*.test.mjs\"" },
   "dependencies": { "@acme/bc-types": "0.1.0-SNAPSHOT" }
 }

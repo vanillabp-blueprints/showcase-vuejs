@@ -67,3 +67,15 @@ Date: 2026-11-26
 Default taken: the story of the slice `case-list` adds the case list to `e2e/measure.spec.ts` (SRCH-031).
 Why this default: the case list was a placeholder in S30.
 Answer: open
+
+## Q-DRAFT-KIT-FROM-VANILLABP (S32)
+
+May the module kit start as an adaptation of the VanillaBP kit source?
+
+Default taken: yes, the files are taken from `@vanillabp/bc-module-kit` 0.1.0-snapshot.6 (Apache-2.0, LICENSE and NOTICE kept) and renamed to `@acme`; the skill asks for an own writing. Later stories extend them with the cockpit's own parts.
+
+## Q-DRAFT-THEME-ROW-TOKENS (S32)
+
+Which values have the row-state tokens `--bc-row-*` of the theme?
+
+Default taken: plain green, amber, red, grey and the subtle text colour, with a dark variant; the user interface still uses the Vuetify colours for its rows. A later story that restyles rows switches to these tokens.
