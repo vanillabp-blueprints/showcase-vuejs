@@ -6,7 +6,7 @@ export const counts = reactive<{ myTasks?: number; allTasks?: number; cases?: nu
 
 // The toggle always counts the default primary filter of the interview, so its numbers mean the
 // same for every user, whichever primary filter a list was left on.
-const defaultPrimaryFilter = 'OpenTasksWithoutFollowUp';
+export const defaultPrimaryFilter = 'OpenTasksWithoutFollowUp';
 const defaultCaseFilter = 'InProgress';
 
 const myTasks = new OfficialTasklistApi({ client: clientOfMyTasks });

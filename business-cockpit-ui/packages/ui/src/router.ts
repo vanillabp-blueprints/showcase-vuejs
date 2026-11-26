@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import ScreenPlaceholder from './ScreenPlaceholder.vue';
+import TaskList from './TaskList.vue';
 
 export type ScreenName = 'all-tasks' | 'my-tasks' | 'cases' | 'notifications';
 
@@ -13,7 +14,11 @@ export const screens: { name: ScreenName; path: string; isList: boolean }[] = [
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    ...screens.map(({ name, path }) => ({ name, path, component: ScreenPlaceholder })),
+    { name: 'all-tasks', path: '/tasks', component: TaskList, props: { screen: 'all-tasks' } },
+    { name: 'my-tasks', path: '/my-tasks', component: TaskList, props: { screen: 'my-tasks' } },
+    ...screens
+      .filter(({ name }) => name !== 'all-tasks' && name !== 'my-tasks')
+      .map(({ name, path }) => ({ name, path, component: ScreenPlaceholder })),
     // Every other address, for example the start page, shows the frame only.
     { path: '/:rest(.*)*', component: ScreenPlaceholder },
   ],

@@ -9,6 +9,16 @@ export type Texts = {
   logout: string;
   openMenu: string;
   lists: string;
+  columnBusinessId: string;
+  columnCaseKind: string;
+  columnTitle: string;
+  columnDue: string;
+  columnAssignee: string;
+  columnCandidateUsers: string;
+  columnNotes: string;
+  columnFollowUp: string;
+  columnEnded: string;
+  taskListLabel: string;
 };
 
 export type TextKey = keyof Texts;
