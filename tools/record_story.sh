@@ -4,8 +4,8 @@
 set -e
 cd "$(dirname "$0")/.."
 python3 tools/cost_row.py "$2" "$1" >> COSTS.md
-git add -A
-git commit -q -m "Record cost of $1
+git add COSTS.md
+git commit -q COSTS.md -m "Record cost of $1
 
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01PUQtmreHHa4dJZRR8DkqjP"

@@ -134,3 +134,129 @@ test('ACT-019 opening, claiming and marking in the task tab show in the list of 
   await actionsOf(tab).getByRole('button', { name: 'Mark as unread', exact: true }).click();
   await expect(rowOfTask(list, 't1')).toHaveClass(/unread/);
 });
+
+const reviewTask = (id: string, extra: object = {}) =>
+  loanTask(id, { taskDefinition: 'review', title: { en: `Review ${id}` }, ...extra });
+
+const area = (page: Page, name: string) => page.locator(`[data-area="${name}"]`);
+
+test('TF-008 long content scrolls in its own area, the application header stays and the frame never breaks', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1')]);
+  await page.goto('/tasks/t1');
+  await expect(area(page, 'body').getByText('Line 1', { exact: true })).toBeVisible();
+
+  const body = area(page, 'body');
+  const sizes = await body.evaluate((element) => ({ content: element.scrollHeight, shown: element.clientHeight }));
+  expect(sizes.content).toBeGreaterThan(sizes.shown);
+  await body.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  expect(await body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  // Nothing but the area scrolls: the document keeps its size and the header stays at the top.
+  const frame = await page.evaluate(() => ({ scrolled: document.documentElement.scrollHeight - window.innerHeight, wide: document.documentElement.scrollWidth - window.innerWidth }));
+  expect(frame.scrolled).toBeLessThanOrEqual(0);
+  expect(frame.wide).toBeLessThanOrEqual(0);
+  expect(await header(page).boundingBox()).toMatchObject({ y: 0 });
+  await expect(actionsOf(page)).toBeVisible();
+  // The areas next to the body keep their place while the body scrolls.
+  await expect(area(page, 'information').getByText('Area: information')).toBeVisible();
+});
+
+test('TF-016 EXT-056 a message sent with sendTo reaches receiveMessage of the named area, and every area gets the properties of a user task area', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1')]);
+  await page.goto('/tasks/t1');
+  const information = area(page, 'information');
+  await expect(information.getByText('Area: information')).toBeVisible();
+  await expect(information.getByText('Task: t1')).toBeVisible();
+  await expect(information.getByText('Language: en')).toBeVisible();
+  await expect(information.getByText('User: clara.clerk')).toBeVisible();
+  await expect(area(page, 'actions').getByText('Area: actions')).toBeVisible();
+  await expect(area(page, 'body').getByText('Area: body')).toBeVisible();
+
+  await information.getByRole('button', { name: 'Listen' }).click();
+  await expect(information.getByText('Listening', { exact: true })).toBeVisible();
+  await area(page, 'body').getByRole('button', { name: 'Send hello' }).click();
+  await expect(information.getByText('body: hello', { exact: true })).toHaveCount(1);
+  await area(page, 'actions').getByRole('button', { name: 'Send to information' }).click();
+  await expect(information.getByText('actions: from actions', { exact: true })).toHaveCount(1);
+  await expect(information.getByText('body: hello', { exact: true })).toHaveCount(1);
+});
+
+test('TF-022 a message sent before the area subscribed arrives once it subscribes, none arrives after unsubscribe, kept ones are dropped when the page is left', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1')]);
+  await page.goto('/tasks/t1');
+  const information = area(page, 'information');
+  const send = area(page, 'body').getByRole('button', { name: 'Send hello' });
+  await expect(send).toBeVisible();
+
+  await send.click();
+  await expect(information.getByText('Messages: 0')).toBeVisible();
+  await information.getByRole('button', { name: 'Listen' }).click();
+  await expect(information.getByText('body: hello', { exact: true })).toHaveCount(1);
+  await expect(information.getByText('Messages: 1')).toBeVisible();
+
+  await information.getByRole('button', { name: 'Stop listening' }).click();
+  await expect(information.getByText('Listening', { exact: true })).toHaveCount(0);
+  await send.click();
+  await send.click();
+  await page.waitForTimeout(300);
+  await expect(information.getByText('Messages: 1')).toBeVisible();
+  await information.getByRole('button', { name: 'Listen' }).click();
+  // The messages sent after unsubscribe are kept like any message before a subscription; none came while it was off.
+  await expect(information.getByText('Messages: 3')).toBeVisible();
+
+  await information.getByRole('button', { name: 'Stop listening' }).click();
+  await send.click();
+  await header(page).getByRole('link', { name: /All tasks/ }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.goBack();
+  await expect(information.getByText('Area: information')).toBeVisible();
+  await information.getByRole('button', { name: 'Listen' }).click();
+  await expect(information.getByText('Listening', { exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(information.getByText('Messages: 0')).toBeVisible();
+});
+
+const externalRows = [
+  task('https', { workflowModuleId: 'vue-module', uiUriType: 'EXTERNAL', uiUri: 'https://portal.test/orders/1', title: { en: 'Secure page' } }),
+  task('http', { workflowModuleId: 'vue-module', uiUriType: 'EXTERNAL', uiUri: 'http://portal.test/orders/2', title: { en: 'Plain page' } }),
+  task('own', { workflowModuleId: 'vue-module', uiUriType: 'EXTERNAL', uiUri: '/pages/order.html?x=1', title: { en: 'Own page' } }),
+];
+
+test('TF-019 a task of the type EXTERNAL opens its address in a tab of its own and the list stays intact', async ({ page, context }) => {
+  await context.route('https://portal.test/**', (route) => route.fulfill({ body: '<title>Portal</title>', contentType: 'text/html' }));
+  await answerTasks(page, [...externalRows, loanTask('inside')]);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(4);
+
+  const [opened] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Secure page' }).click()]);
+  await opened.waitForLoadState();
+  expect(opened.url()).toBe('https://portal.test/orders/1');
+  expect(page.url()).toMatch(/\/tasks$/);
+  await expect(rowsOf(page)).toHaveCount(4);
+  await expect(page.getByRole('link', { name: 'Secure page' })).toHaveAttribute('target', '_blank');
+});
+
+test('TF-020 the address of a task is its uiUri when it is a whole address and the path of the module otherwise, whatever its type', async ({ page }) => {
+  await answerTasks(page, [...externalRows]);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(3);
+  await expect(page.getByRole('link', { name: 'Secure page' })).toHaveAttribute('href', 'https://portal.test/orders/1');
+  await expect(page.getByRole('link', { name: 'Plain page' })).toHaveAttribute('href', 'http://portal.test/orders/2');
+  await expect(page.getByRole('link', { name: 'Own page' })).toHaveAttribute('href', '/wm/vue-module/pages/order.html?x=1');
+
+  const addresses = await page.evaluate(async () => {
+    const { addressOfTask } = await import(/* @vite-ignore */ '/src/taskAddress.ts');
+    const of = (uiUriType: string, uiUri: string) => addressOfTask({ workflowModuleId: 'vue-module', uiUriType, uiUri });
+    return [of('ES_MODULES', '/bc-manifest.json'), of('ES_MODULES', 'https://elsewhere.test/m.json'), of('OTHER', 'form'), of('EXTERNAL', '/a/b')];
+  });
+  expect(addresses).toEqual(['/wm/vue-module/bc-manifest.json', 'https://elsewhere.test/m.json', '/wm/vue-module/form', '/wm/vue-module/a/b']);
+});
+
+test('TF-023 the note of an open task is an input field in the header, visible at once and not behind a button', async ({ page }) => {
+  await answerTasks(page, [loanTask('t1', { note: 'Remember the phone call' })]);
+  await page.goto('/tasks/t1');
+  const note = actionsOf(page).getByRole('textbox', { name: 'Note' });
+  await expect(note).toBeVisible();
+  await expect(note).toHaveValue('Remember the phone call');
+  await expect(actionsOf(page).getByRole('button', { name: 'Note' })).toHaveCount(0);
+});

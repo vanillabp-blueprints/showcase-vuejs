@@ -4,5 +4,6 @@
   "UserTaskForm": "src/data/user-task-form.js",
   "WorkflowPage": "src/data/workflow-page.js",
   "ApproveLoanForm": "src/parts/approve-loan-form.js",
+  "ReviewForm": "src/parts/review-form.js",
   "LoanPage": "src/parts/loan-page.js"
 }

@@ -22,6 +22,7 @@ import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { UI_URI_TYPE_EXTERNAL } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
+import { addressOfTask } from './taskAddress';
 import { columnsOfWindow, headingOf, valueAt, type ModuleColumn } from './moduleColumns';
 import { createModuleColumns } from './moduleColumnsOfList';
 import PartNote from './PartNote.vue';
@@ -394,7 +395,8 @@ const saveNote = (task: UserTask) => {
 
 // A row of a type this user interface does not know is shown, but it cannot be opened.
 const isOpenedHere = (task: UserTask): boolean => rowLoadsEsModules(task) || task.uiUriType === UI_URI_TYPE_EXTERNAL;
-const taskPageOf = (task: UserTask): string => `/tasks/${task.id}`;
+// An EXTERNAL task opens the address the module reported; any other task opens its page of the cockpit.
+const linkOfTask = (task: UserTask): string => task.uiUriType === UI_URI_TYPE_EXTERNAL ? addressOfTask(task) : `/tasks/${task.id}`;
 const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 </script>
 
@@ -444,7 +446,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         <td data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title" :style="widthOf('title')">
           <!-- A real link, and a task opens in a tab of its own. -->
-          <a v-if="isOpenedHere(task)" :href="taskPageOf(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
+          <a v-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
           <template v-else>
             <span>{{ textOf(task.title, language) }}</span>
             <span class="not-opened-here">{{ texts().cannotBeOpenedHere }}</span>

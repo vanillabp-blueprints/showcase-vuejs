@@ -74,7 +74,7 @@ Default taken: the newest (22.3.0), because PKG-056 asks for the newest release 
 
 Story: S38
 Date: 2026-11-26
-Default taken: EXT-043 is proven for list rows only. The task-page story (slice `task-page`) and the case-page story prove that the page of a user task or case loads its entries when it is shown.
+Default taken: EXT-043 is proven for list rows and, in S44 (TF-001), for the task page: it loads its entries when shown. The case-page story proves the same for the page of a case.
 Why this default: no task page existed in S38.
 Answer: open
 
@@ -82,6 +82,6 @@ Answer: open
 
 Story: S40
 Date: 2026-11-26
-Default taken: EXT-056 is proven for the header (kind other), a dialog and, in the host unit test, for all four kinds by `propertiesOfPart`. The task-page and case-page stories must call `setUpPart` with `userTaskArea` or `workflowArea`, join each area at `pageBus` and prove the properties in the browser. The same holds for the second half of EXT-055 `page.sendTo` between real areas.
+Default taken: EXT-056 and `page.sendTo` between real areas are proven in the browser for the areas of a task page (S45, TF-016, TF-022). The case-page story must call `setUpPart` with `workflowArea`, join each area at `pageBus` and prove the same.
 Why this default: no task page and no case page existed in S40.
 Answer: open
