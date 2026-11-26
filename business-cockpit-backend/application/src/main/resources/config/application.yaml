@@ -4,6 +4,9 @@ spring:
       enabled: true
   mongodb:
     uri: ${MONGODB_URI}
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:25}
   security:
     oauth2:
       client:
@@ -26,7 +29,18 @@ bpms-api:
   username: ${BPMS_API_USERNAME}
   password: ${BPMS_API_PASSWORD}
 
+# The nginx image of the user interface; the profile ui-dev-server replaces it with the dev server.
+user-interface:
+  uri: ${USER_INTERFACE_URI}
+
 business-cockpit:
   application-uri: ${COCKPIT_URI}
+  default-locale: en
+  additional-properties:
+    languages: en,de,fr,es
+  notification:
+    smtp:
+      enabled: true
+      from: ${MAIL_FROM:cockpit@acme.example}
   jwt:
     hmacSHA256-base64: ${COCKPIT_JWT_KEY}

@@ -1,0 +1,35 @@
+# Everything the application needs on a developer's machine. For local use only.
+services:
+
+  mongodb:
+    image: mongo:8.0.4
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      # Initiates the single-node replica set and creates the database and its user, once.
+      test: >
+        mongosh --quiet --port 27017 --eval '
+        try { rs.status().ok } catch (e) {
+          rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]});
+        }
+        const database = db.getSiblingDB("business-cockpit");
+        if (!database.getUser("business-cockpit")) {
+          database.createUser({user: "business-cockpit", pwd: "business-cockpit",
+            roles: [{role: "dbOwner", db: "business-cockpit"}]});
+        }'
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 5s
+
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  mongodb-data:
