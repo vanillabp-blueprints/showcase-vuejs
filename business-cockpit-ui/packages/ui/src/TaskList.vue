@@ -283,7 +283,7 @@ const reasonOfConflict = (current: UserTask[]): string => {
 // Only the conflict and the refused unclaim are explained; every other failure says the same, so it reveals nothing.
 const explainRefusal = async (failure: unknown, affected: UserTask[], unclaiming: boolean) => {
   const status = statusOfRefusal(failure);
-  const explanation = status === conflict ? reasonOfConflict : status === badRequest && unclaiming ? () => texts().anotherUserHoldsTask : undefined;
+  const explanation = isCaseList.value ? undefined : status === conflict ? reasonOfConflict : status === badRequest && unclaiming ? () => texts().anotherUserHoldsTask : undefined;
   const current = explanation && await Promise.all(affected.map((task) => readTask(taskScreen.value, task.id))).catch(() => undefined);
   if (!explanation || !current) {
     notice.value = texts().actionFailed;
@@ -386,13 +386,13 @@ const followUpOnSelected = (day: string | undefined) => putOnFollowUp(selectedTa
 
 const noteOnSelected = (text: string) => {
   const affected = selectedTasks.value.filter(takesChange);
-  act(() => writeNote(taskScreen.value, idsOf(affected), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
+  act(() => writeNote(props.screen, idsOf(affected), text), () => affected.forEach((task) => { task.note = text || undefined; }), affected);
 };
 
 // The note of one row is written in its cell: a click opens the input, Enter or leaving it saves, Escape drops it.
 const noteBeingWritten = ref<{ id: string; text: string }>();
 const startNote = async (task: UserTask) => {
-  if (hasEnded(task) || isCaseList.value) return;
+  if (hasEnded(task)) return;
   noteBeingWritten.value = { id: task.id, text: task.note ?? '' };
   await nextTick();
   document.querySelector<HTMLInputElement>('[data-testid="note-input"] input')?.focus();
@@ -401,7 +401,7 @@ const saveNote = (task: UserTask) => {
   const writing = noteBeingWritten.value;
   noteBeingWritten.value = undefined;
   if (writing?.id !== task.id || writing.text === (task.note ?? '')) return;
-  act(() => writeNoteOfOne(taskScreen.value, task.id, writing.text), () => { task.note = writing.text || undefined; }, [task]);
+  act(() => writeNoteOfOne(props.screen, task.id, writing.text), () => { task.note = writing.text || undefined; }, [task]);
 };
 
 // A row of a type this user interface does not know is shown, but it cannot be opened.
@@ -461,7 +461,8 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         <td data-column="businessId" :style="widthOf('businessId')">{{ task.businessId }}</td>
         <td v-if="isShown('workflowTitle')" data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title" :style="widthOf('title')">
-          <span v-if="isCaseList">{{ textOf(task.title, language) }}</span>
+          <!-- A case opens in the same tab; as a real link it also opens in a new tab on request. -->
+          <router-link v-if="isCaseList" :to="`/workflows/${task.id}`">{{ textOf(task.title, language) }}</router-link>
           <!-- A real link, and a task opens in a tab of its own. -->
           <a v-else-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" :rel="relOfTask(task)" @click="openInTab($event, task)">{{ textOf(task.title, language) }}</a>
           <template v-else>
@@ -589,7 +590,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 tr.unread { font-weight: 700; }
 tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surface), 0.12); }
 td[data-column='title'] .not-opened-here { margin-inline-start: var(--space-2); color: rgba(var(--v-theme-on-surface), 0.7); font-size: 0.85em; }
-tr.state-cancelled td[data-column='title'] a { text-decoration: line-through; }
+tr.state-cancelled td[data-column='title'] a, tr.state-cancelled td[data-column='title'] span { text-decoration: line-through; }
 tr.state-suspended { opacity: 0.6; }
 .align-left { text-align: left; }
 .align-right { text-align: right; font-variant-numeric: tabular-nums; }

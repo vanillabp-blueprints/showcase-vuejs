@@ -57,21 +57,27 @@ test('SRCH-018 opening and leaving the list again brings heap and DOM nodes back
     await page.getByTestId('menu-button').click();
     await page.getByTestId('menu').locator(`[data-menu-part="${screen}"]`).click();
   };
-  const leaveAndReturn = async () => {
-    // The screen it leaves to shows no list, so what the list held is measured after it is gone.
-    await openFromMenu('notifications');
-    await expect(page).toHaveURL(/notifications/);
+  // One visit: the list is left for the case list (a list too) and opened again, scrolled through, and measured with the list mounted;
+  // then it is left for a screen without a list and measured there, so that what the list held is shown to be gone.
+  const visit = async (): Promise<{ mounted: Measured; left: Measured }> => {
+    await openFromMenu('cases');
+    await expect(page).toHaveURL(/workflows/);
     await openFromMenu('all-tasks');
     await expect(rowsOf(page).first()).toBeVisible();
     await dragThroughList(page, 960);
+    await page.waitForTimeout(300);
+    const mounted = await measure(devTools);
     await openFromMenu('notifications');
     await expect(page).toHaveURL(/notifications/);
     await page.waitForTimeout(300);
-    return measure(devTools);
+    return { mounted, left: await measure(devTools) };
   };
-  const afterFirst = await leaveAndReturn();
-  const afterSecond = await leaveAndReturn();
-  expectWithinTenPercent(afterSecond, afterFirst);
+  const first = await visit();
+  for (const _ of [2, 3]) {
+    const again = await visit();
+    expectWithinTenPercent(again.mounted, first.mounted);
+    expectWithinTenPercent(again.left, first.left);
+  }
 });
 
 test('SRCH-019 after jumps on the scroll bar every visible row shows its data within 3 seconds', async ({ page }) => {

@@ -83,7 +83,7 @@ const saveNote = () => {
 
 <template>
   <div class="task-toolbar" data-testid="task-toolbar" role="toolbar" :aria-label="texts().toolbar">
-    <!-- The tools of a case are the note and the search. -->
+    <!-- The tools of a case are the note and the search; the rest are tools of tasks. -->
     <template v-if="!isCaseScreen(screen)">
       <v-btn variant="text" size="small" :disabled="cannotAssign()" @click="emit('claim')">{{ texts().toolClaim }}</v-btn>
 
@@ -111,20 +111,20 @@ const saveNote = () => {
         </v-menu>
       </v-btn>
 
-      <v-btn variant="text" size="small" :disabled="cannotChange()">
-        {{ texts().toolNote }}
-        <v-menu v-model="noteOpen" activator="parent" :close-on-content-click="false">
-          <v-card class="details" data-testid="note-details" min-width="320">
-            <v-textarea v-model="noteText" :label="texts().noteLabel" rows="3" density="compact" hide-details autofocus />
-            <div class="buttons">
-              <v-btn variant="text" size="small" @click="noteOpen = false">{{ texts().cancel }}</v-btn>
-              <v-btn variant="tonal" size="small" @click="saveNote">{{ texts().save }}</v-btn>
-            </div>
-          </v-card>
-        </v-menu>
-      </v-btn>
-
     </template>
+
+    <v-btn variant="text" size="small" :disabled="cannotChange()">
+      {{ texts().toolNote }}
+      <v-menu v-model="noteOpen" activator="parent" :close-on-content-click="false">
+        <v-card class="details" data-testid="note-details" min-width="320">
+          <v-textarea v-model="noteText" :label="texts().noteLabel" rows="3" density="compact" hide-details autofocus />
+          <div class="buttons">
+            <v-btn variant="text" size="small" @click="noteOpen = false">{{ texts().cancel }}</v-btn>
+            <v-btn variant="tonal" size="small" @click="saveNote">{{ texts().save }}</v-btn>
+          </div>
+        </v-card>
+      </v-menu>
+    </v-btn>
 
     <v-btn variant="text" size="small" :disabled="!hasSearches" :prepend-icon="mdiFilterRemoveOutline" @click="emit('reset')">{{ texts().resetSearches }}</v-btn>
 

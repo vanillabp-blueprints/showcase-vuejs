@@ -1,5 +1,6 @@
-import { OfficialTasklistApi, type Person, type UserTask } from './generated/official-gui-api';
+import { OfficialTasklistApi, OfficialWorkflowlistApi, type Person, type UserTask } from './generated/official-gui-api';
 import { clientOfMyTasks } from './guiApiClients';
+import { isCaseScreen, type ListScreen } from './primaryFilters';
 import type { TaskScreen } from './taskListFetch';
 
 // The most persons the search for a person to propose answers.
@@ -30,12 +31,15 @@ export const markAsRead = async (screen: TaskScreen, userTaskIds: string[], unre
   await apiOf(screen).markTasksAsRead({ unread, userTaskIds: { userTaskIds } });
 };
 
-export const writeNote = async (screen: TaskScreen, userTaskIds: string[], text: string): Promise<void> => {
-  await apiOf(screen).setUserTasksNote({ userTasksNoteRequest: { userTaskIds, text } });
+// A note is the one action the case list shares with the task lists, so these two take the kind of the list.
+export const writeNote = async (screen: ListScreen, ids: string[], text: string): Promise<void> => {
+  if (isCaseScreen(screen)) await new OfficialWorkflowlistApi().setWorkflowsNote({ workflowsNoteRequest: { workflowIds: ids, text } });
+  else await apiOf(screen as TaskScreen).setUserTasksNote({ userTasksNoteRequest: { userTaskIds: ids, text } });
 };
 
-export const writeNoteOfOne = async (screen: TaskScreen, userTaskId: string, text: string): Promise<void> => {
-  await apiOf(screen).setUserTaskNote({ userTaskId, noteRequest: { text } });
+export const writeNoteOfOne = async (screen: ListScreen, id: string, text: string): Promise<void> => {
+  if (isCaseScreen(screen)) await new OfficialWorkflowlistApi().setWorkflowNote({ workflowId: id, noteRequest: { text } });
+  else await apiOf(screen as TaskScreen).setUserTaskNote({ userTaskId: id, noteRequest: { text } });
 };
 
 // The task comes back at the start of its day, in the time zone of the browser; no day clears the date.
