@@ -36,3 +36,11 @@ Default taken: `visitor` with password `visitor`, no group, in `keycloak/realm.j
 Is the primary filter last chosen kept once, or once per list?
 
 Default taken: once per list, `bc:primaryFilter:all-tasks` and `bc:primaryFilter:my-tasks`. One shared key changes only `primaryFilterSettingKeyOf` in primaryFilters.ts.
+
+## ASK-TL021 Is TL-021 proven end to end?
+
+Story: S18
+Date: 2026-11-26
+Default taken: TL-021 is proven only on the UI side (the filter sends the right mode). The story that builds the follow-up action (slice `actions`) must add a test that a task put aside leaves the default list and comes back in `All open`, and a backend check if the cockpit allows one.
+Why this default: the follow-up action did not exist yet in S18.
+Answer: open
