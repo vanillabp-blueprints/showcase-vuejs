@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiAccount, mdiAccountMultiple, mdiDelete } from '@mdi/js';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import FollowUpForm from './FollowUpForm.vue';
 import { dateCellOf } from './dateCell';
 import { signedInUser } from './currentUser';
@@ -13,6 +13,7 @@ import TaskToolbar from './TaskToolbar.vue';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
+import { whenTasksChange } from './updates';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
@@ -78,6 +79,9 @@ const badRequest = 400;
 const conflict = 409;
 
 const hasEnded = (task: UserTask): boolean => !!task.endedAt;
+// A task which ended while suspended is ended, not suspended.
+const isSuspended = (task: UserTask): boolean => !!task.suspendedAt && !task.endedAt;
+const takesNoAssigning = (task: UserTask): boolean => hasEnded(task) || isSuspended(task);
 const isHeldByOther = (task: UserTask): boolean => !!task.assignee && !isClaimedByMe(task);
 
 // The row shows the task as the server has it now.
@@ -103,6 +107,15 @@ const explainRefusal = async (failure: unknown, affected: UserTask[], unclaiming
   redraw(current);
   notice.value = explanation(current);
 };
+
+// A task another user or the workflow module changed is read again, so its row shows what the server holds.
+const readAgain = async (changedIds: string[]) => {
+  const shown = tasks.value.filter((task) => changedIds.includes(task.id));
+  const current = await Promise.all(shown.map((task) => readTask(props.screen, task.id))).catch(() => undefined);
+  if (current) redraw(current);
+};
+const stopHearing = whenTasksChange(readAgain);
+onBeforeUnmount(stopHearing);
 
 // An action shows its effect in the rows as soon as the server has accepted it.
 const act = async (call: () => Promise<void>, showEffect: () => void, affected: UserTask[], unclaiming = false) => {
@@ -206,6 +219,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
   <TaskToolbar
     :selected-count="selected.size"
     :has-ended="selectedTasks.some(hasEnded)"
+    :has-suspended="selectedTasks.some(isSuspended)"
     @claim="claimSelected"
     @propose="proposeSelected"
     @mark="markSelected"
@@ -244,7 +258,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
             </span>
             <!-- Hidden until the mouse is over the cell, whether or not the details of the name show. -->
             <v-checkbox-btn class="claim-box" :model-value="isClaimedByMe(task)" 
-              :disabled="hasEnded(task)" :aria-label="texts().claimTask" @update:model-value="claimOrGiveBack(task, $event)" />
+              :disabled="takesNoAssigning(task)" :aria-label="texts().claimTask" @update:model-value="claimOrGiveBack(task, $event)" />
           </span>
         </td>
         <td data-column="candidateUsers">
@@ -255,7 +269,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
               <v-card class="candidate-list" data-testid="candidate-list">
                 <div v-for="person in personsOf(task)" :key="person.id" class="candidate" :title="`${person.display ?? person.id}, ${person.id}${person.email ? `, ${person.email}` : ''}`">
                   <span>{{ shortFormOf(person) }}</span>
-                  <v-btn :icon="mdiDelete" variant="text" size="x-small" :disabled="hasEnded(task)" :aria-label="`${texts().removeCandidate} ${shortFormOf(person)}`" @click="remove(task, person)" />
+                  <v-btn :icon="mdiDelete" variant="text" size="x-small" :disabled="takesNoAssigning(task)" :aria-label="`${texts().removeCandidate} ${shortFormOf(person)}`" @click="remove(task, person)" />
                 </div>
               </v-card>
             </v-menu>

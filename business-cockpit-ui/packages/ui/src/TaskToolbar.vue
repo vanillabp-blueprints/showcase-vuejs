@@ -6,7 +6,7 @@ import { findPersons } from './taskActions';
 import { shortFormOf } from './userNames';
 import { texts } from './wording';
 
-const props = defineProps<{ selectedCount: number; hasEnded: boolean }>();
+const props = defineProps<{ selectedCount: number; hasEnded: boolean; hasSuspended: boolean }>();
 const emit = defineEmits<{
   claim: [];
   propose: [person: Person];
@@ -18,6 +18,8 @@ const emit = defineEmits<{
 const nothingSelected = () => props.selectedCount === 0;
 // An ended task takes no change; mark as read and unread stay.
 const cannotChange = () => nothingSelected() || props.hasEnded;
+// A suspended task takes no claim and no proposal either; follow-up, note and mark as read stay.
+const cannotAssign = () => cannotChange() || props.hasSuspended;
 
 const searchDelayInMilliseconds = 250;
 
@@ -69,9 +71,9 @@ const saveNote = () => {
 
 <template>
   <div class="task-toolbar" data-testid="task-toolbar" role="toolbar" :aria-label="texts().toolbar">
-    <v-btn variant="text" size="small" :disabled="cannotChange()" @click="emit('claim')">{{ texts().toolClaim }}</v-btn>
+    <v-btn variant="text" size="small" :disabled="cannotAssign()" @click="emit('claim')">{{ texts().toolClaim }}</v-btn>
 
-    <v-btn variant="text" size="small" :disabled="cannotChange()">
+    <v-btn variant="text" size="small" :disabled="cannotAssign()">
       {{ texts().toolPropose }}
       <!-- The details lie over the list, so the rows stay where they are. -->
       <v-menu v-model="proposeOpen" activator="parent" :close-on-content-click="false">
