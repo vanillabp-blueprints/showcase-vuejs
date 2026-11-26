@@ -13,3 +13,4 @@ Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output �
 | Interview and plan (main agent, S00) | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | S01 (total tokens 98,478) | 3 min 50 s | 20 tool calls | n/a | n/a | n/a | n/a | n/a |
 | S02 (total tokens 86,695) | 3 min 9 s | 19 tool calls | n/a | n/a | n/a | n/a | n/a |
+| S03 (total tokens 77,571) | 1 min 57 s | 16 tool calls | n/a | n/a | n/a | n/a | n/a |
