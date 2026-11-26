@@ -77,3 +77,11 @@ Default taken: plain green, amber, red, grey and the subtle text colour, with a 
 Which Angular release do the test modules use, Angular 20 of Q-MODULE-FRAMEWORKS or the newest?
 
 Default taken: the newest (22.3.0), because PKG-056 asks for the newest release of each framework whatever the interview says. The dev shells and the interview answer stay at Angular 20 (zoneless).
+
+## ASK-EXT043 EXT-043 second half: entries load when a task or case page is shown
+
+Story: S38
+Date: 2026-11-26
+Default taken: EXT-043 is proven for list rows only. The task-page story (slice `task-page`) and the case-page story prove that the page of a user task or case loads its entries when it is shown.
+Why this default: no task page existed in S38.
+Answer: open
