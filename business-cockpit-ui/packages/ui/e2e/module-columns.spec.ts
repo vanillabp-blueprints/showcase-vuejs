@@ -135,3 +135,73 @@ test('COL-007 a boolean value cell shows Yes or No in the language of the user',
   await expect(moduleCell(page, 0, 'details.amount')).toHaveText('Ja');
   await expect(moduleCell(page, 1, 'details.amount')).toHaveText('Nein');
 });
+
+const typedColumn = (type: string, path = 'details.amount') => `[{ title: { en: 'Typed' }, path: '${path}', type: '${type}' }]`;
+const openWithType = (page: Page, type: string, values: unknown[]) =>
+  openTheCockpit(page, values.map((value, index) => loan(`t${index}`, { amount: value })), () => answerUserTaskListWith(page, 'vue-module', typedColumn(type)));
+const switchToGerman = async (page: Page) => {
+  await page.getByTestId('menu-button').click();
+  await page.getByRole('button', { name: 'Deutsch' }).click();
+};
+const hoverOf = (page: Page, row: number) => moduleCell(page, row, 'details.amount').locator('[title]').first().getAttribute('title');
+
+test('COL-008 an i18n cell shows the text in the language of the user interface, or in the default language if missing', async ({ page }) => {
+  await openWithType(page, 'i18n', [{ en: 'Hello', de: 'Hallo' }, { en: 'Only English' }]);
+
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('Hello');
+  await switchToGerman(page);
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('Hallo');
+  await expect(moduleCell(page, 1, 'details.amount')).toHaveText('Only English');
+});
+
+test('COL-009 a person cell shows displayShort, else email, else id, and on mouse-over display, id and email', async ({ page }) => {
+  await openWithType(page, 'person', [
+    { id: 'u1', display: 'Ada Lovelace', displayShort: 'Ada', email: 'ada@example.org' },
+    { id: 'u2', email: 'bob@example.org' },
+    { id: 'u3' },
+  ]);
+
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('Ada');
+  await expect(moduleCell(page, 1, 'details.amount')).toHaveText('bob@example.org');
+  await expect(moduleCell(page, 2, 'details.amount')).toHaveText('u3');
+  expect(await hoverOf(page, 0)).toBe('Ada Lovelace\n\nu1\nada@example.org');
+});
+
+test('COL-010 a date cell shows the localised date', async ({ page }) => {
+  await openWithType(page, 'date', ['2026-01-02']);
+
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('1/2/2026');
+  await switchToGerman(page);
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('2.1.2026');
+});
+
+test('COL-011 a date-time cell shows the date, a space and hour and minute, never a T, and the seconds on mouse-over', async ({ page }) => {
+  await openWithType(page, 'date-time', ['2026-01-02T14:05:09Z']);
+
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText(/^1\/2\/2026 2:05\sPM$/);
+  expect(await hoverOf(page, 0)).toMatch(/^1\/2\/2026 2:05:09\sPM$/);
+  await switchToGerman(page);
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('2.1.2026 14:05');
+  expect(await hoverOf(page, 0)).toBe('2.1.2026 14:05:09');
+});
+
+test('COL-012 a time cell shows hour and minute, and the seconds on mouse-over if present', async ({ page }) => {
+  await openWithType(page, 'time', ['14:05:09', '08:30']);
+
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText(/^2:05\sPM$/);
+  expect(await hoverOf(page, 0)).toMatch(/^2:05:09\sPM$/);
+  await expect(moduleCell(page, 1, 'details.amount')).toHaveText(/^8:30\sAM$/);
+  await expect(moduleCell(page, 1, 'details.amount').locator('[title]')).toHaveCount(0);
+  await switchToGerman(page);
+  await expect(moduleCell(page, 0, 'details.amount')).toHaveText('14:05');
+});
+
+test('COL-013 a cell whose value is an object shows a short note, not [object Object]', async ({ page }) => {
+  await openWithType(page, 'value', [{ nested: 1 }]);
+
+  const cell = moduleCell(page, 0, 'details.amount');
+  await expect(cell).not.toHaveText(/object Object/);
+  await expect(cell).toHaveText('This column needs a type.');
+  await switchToGerman(page);
+  await expect(cell).toHaveText('Diese Spalte braucht einen Typ.');
+});

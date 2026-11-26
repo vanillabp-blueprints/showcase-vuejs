@@ -58,6 +58,7 @@ export const fr: Partial<Texts> = {
   askProposeWithoutUnassignable: 'La sélection contient aussi des tâches terminées ou suspendues. Proposer toutes sauf celles-ci ?',
   yes: 'Oui',
   no: 'Non',
+  columnNeedsType: 'Cette colonne a besoin d\'un type.',
   taskHasEnded: 'La tâche est terminée.',
   taskWasSuspended: 'La tâche a été suspendue.',
   anotherUserHoldsTask: 'Un autre utilisateur détient la tâche.',

@@ -58,6 +58,7 @@ export const en: Texts = {
   askProposeWithoutUnassignable: 'The selection also holds ended or suspended tasks. Propose all but these?',
   yes: 'Yes',
   no: 'No',
+  columnNeedsType: 'This column needs a type.',
   taskHasEnded: 'The task has ended.',
   taskWasSuspended: 'The task was suspended.',
   anotherUserHoldsTask: 'Another user holds the task.',

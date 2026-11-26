@@ -58,6 +58,7 @@ export type Texts = {
   askProposeWithoutUnassignable: string;
   yes: string;
   no: string;
+  columnNeedsType: string;
   taskHasEnded: string;
   taskWasSuspended: string;
   anotherUserHoldsTask: string;

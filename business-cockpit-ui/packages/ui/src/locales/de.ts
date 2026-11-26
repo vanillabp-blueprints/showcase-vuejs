@@ -58,6 +58,7 @@ export const de: Partial<Texts> = {
   askProposeWithoutUnassignable: 'Die Auswahl enthält auch beendete oder ausgesetzte Aufgaben. Alle außer diesen vorschlagen?',
   yes: 'Ja',
   no: 'Nein',
+  columnNeedsType: 'Diese Spalte braucht einen Typ.',
   taskHasEnded: 'Die Aufgabe ist beendet.',
   taskWasSuspended: 'Die Aufgabe wurde ausgesetzt.',
   anotherUserHoldsTask: 'Eine andere Person hält die Aufgabe.',

@@ -22,7 +22,7 @@ import { fetchTasksPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
 import { UI_URI_TYPE_EXTERNAL } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
-import { columnsOfWindow, headingOf, valueAt } from './moduleColumns';
+import { columnsOfWindow, headingOf, valueAt, type ModuleColumn } from './moduleColumns';
 import { createModuleColumns } from './moduleColumnsOfList';
 import PartNote from './PartNote.vue';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
@@ -208,8 +208,8 @@ watch(tasks, (rows) => rows.forEach(moduleColumns.ask), { immediate: true });
 const columnsOfModules = computed(() => columnsOfWindow(tasks.value.map((task) => moduleColumns.answers.get(task.id))));
 const failedModules = computed(() => [...moduleColumns.failures].filter(([id]) => tasks.value.some((task) => task.workflowModuleId === id)));
 const columnCount = computed(() => columns.value.length + columnsOfModules.value.length + failedModules.value.length);
-const valueCellsOf = (path: string) => tasks.value.map((task) => valueCellOf(valueAt(task, path), language.value, texts()));
-const fractionWidthsOf = computed(() => Object.fromEntries(columnsOfModules.value.map((column) => [column.path, fractionWidthOf(valueCellsOf(column.path))])));
+const valueCellsOf = (column: ModuleColumn) => tasks.value.map((task) => valueCellOf(valueAt(task, column.path), language.value, texts(), column.type));
+const fractionWidthsOf = computed(() => Object.fromEntries(columnsOfModules.value.map((column) => [column.path, fractionWidthOf(valueCellsOf(column))])));
 const retryModule = (workflowModuleId: string) => moduleColumns.retry(workflowModuleId, tasks.value);
 
 const isShown = (path: string): boolean => columns.value.some((column) => column.path === path);
@@ -482,9 +482,10 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           </v-menu>
         </td>
         <td v-if="isShown('endedAt')" data-column="endedAt"><span :title="dateOf(task.endedAt).hover">{{ dateOf(task.endedAt).text }}</span></td>
-        <td v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :class="`align-${valueCellOf(valueAt(task, column.path), language, texts()).align}`">
-          <template v-for="cell in [valueCellOf(valueAt(task, column.path), language, texts())]" :key="column.path">
+        <td v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :class="`align-${valueCellOf(valueAt(task, column.path), language, texts(), column.type).align}`">
+          <template v-for="cell in [valueCellOf(valueAt(task, column.path), language, texts(), column.type)]" :key="column.path">
             <template v-if="cell.whole !== undefined"><span class="whole">{{ cell.whole }}</span><span class="fraction" :style="{ width: `${fractionWidthsOf[column.path]}ch` }">{{ cell.fraction }}</span></template>
+            <span v-else-if="cell.hover" :title="cell.hover">{{ cell.text }}</span>
             <template v-else>{{ cell.text }}</template>
           </template>
         </td>
