@@ -2,7 +2,8 @@
 import { mdiAccount, mdiAccountMultiple } from '@mdi/js';
 import { computed, ref, watch } from 'vue';
 import { defaultPrimaryFilter } from './counts';
-import { dateFormatterOf } from './formatting';
+import { dateCellOf } from './dateCell';
+import { signedInUser } from './currentUser';
 import type { Person, UserTask } from './generated/official-gui-api';
 import { fixedColumnsOf, textOf, type TaskColumn } from './taskColumns';
 import { fetchFirstTasks, type TaskScreen } from './taskListFetch';
@@ -24,8 +25,8 @@ watch(
   { immediate: true },
 );
 
-const dateOf = (timestamp: string | undefined): string =>
-  timestamp ? dateFormatterOf(language.value).format(new Date(timestamp)) : '';
+const dateOf = (timestamp: string | undefined) => dateCellOf(timestamp, language.value);
+const isClaimedByMe = (task: UserTask): boolean => !!task.assignee && task.assignee.id === signedInUser.value?.id;
 
 const taskPageOf = (task: UserTask): string => `/tasks/${task.id}`;
 const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
@@ -50,10 +51,12 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           <!-- A real link, and a task opens in a tab of its own. -->
           <a :href="taskPageOf(task)" target="_blank" rel="noopener">{{ textOf(task.title, language) }}</a>
         </td>
-        <td data-column="dueDate">{{ dateOf(task.dueDate) }}</td>
+        <td data-column="dueDate"><span :title="dateOf(task.dueDate).hover">{{ dateOf(task.dueDate).text }}</span></td>
         <td data-column="assignee">
-          <span v-if="task.assignee">
-            {{ shortFormOf(task.assignee) }}
+          <span v-if="task.assignee" class="assignee">
+            <!-- The slot of the bar is always there, so the names stay aligned. -->
+            <span class="claimed-slot"><span v-if="isClaimedByMe(task)" class="claimed-bar" data-testid="claimed-bar" /></span>
+            <span data-testid="assignee-name">{{ shortFormOf(task.assignee) }}</span>
             <v-tooltip activator="parent" location="bottom">
               <div>{{ task.assignee.display ?? task.assignee.id }}</div>
               <div>{{ task.assignee.id }}</div>
@@ -62,10 +65,23 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
           </span>
         </td>
         <td data-column="candidateUsers">
-          <v-icon v-if="personsOf(task).length > 0" :icon="personsOf(task).length === 1 ? mdiAccount : mdiAccountMultiple" />
+          <v-icon v-if="personsOf(task).length === 1" :icon="mdiAccount" data-testid="candidates-one" />
+          <v-icon v-else-if="personsOf(task).length > 1" :icon="mdiAccountMultiple" data-testid="candidates-several" />
         </td>
         <td data-column="note">{{ task.note }}</td>
       </tr>
     </tbody>
   </v-table>
 </template>
+
+<style scoped>
+/* White, so the rows read well; frosted where the page behind is not white. */
+.task-list {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+}
+.assignee { display: inline-flex; align-items: center; }
+.claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
+.claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
+th[data-column='candidateUsers'], td[data-column='candidateUsers'] { width: 40px; padding-inline: 4px; text-align: center; }
+</style>

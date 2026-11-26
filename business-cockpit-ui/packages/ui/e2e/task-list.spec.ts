@@ -101,3 +101,75 @@ test('TL-013 the assignee cell shows the short form, the mouse-over the long for
   await expect(details).toContainText('berta.boss');
   await expect(details).toContainText('berta@acme.test');
 });
+
+test('TL-015 a task the current user has claimed shows a bar before the name and the names stay aligned', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1', { assignee: clara }), task('t2', { assignee: berta })], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(2);
+
+  const mine = rowsOf(page).nth(0).locator('[data-column="assignee"]');
+  const other = rowsOf(page).nth(1).locator('[data-column="assignee"]');
+  await expect(mine.getByTestId('claimed-bar')).toBeVisible();
+  await expect(other.getByTestId('claimed-bar')).toBeHidden();
+  const nameOf = async (cell: typeof mine) => (await cell.getByTestId('assignee-name').boundingBox())!.x;
+  expect(await nameOf(mine)).toBe(await nameOf(other));
+});
+
+test('TL-016 the candidate users column is icon-wide and shows one or several people', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1', { candidateUsers: [berta] }), task('t2', { candidateUsers: [berta, clara] })], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(2);
+
+  await expect(rowsOf(page).nth(0).getByTestId('candidates-one')).toBeVisible();
+  await expect(rowsOf(page).nth(1).getByTestId('candidates-several')).toBeVisible();
+  const header = page.locator('[data-testid="task-header"] [data-column="candidateUsers"]');
+  expect((await header.boundingBox())!.width).toBeLessThanOrEqual(56);
+});
+
+test('TL-018 a date column shows the date, or the time if the date is today, and the other on mouse-over', async ({ page }) => {
+  const now = new Date();
+  await answerTheCockpit(page, [task('t1', { dueDate: '2026-01-01T08:30:00Z' }), task('t2', { dueDate: now.toISOString() })], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(2);
+
+  const past = rowsOf(page).nth(0).locator('[data-column="dueDate"] [title]');
+  await expect(past).toHaveText(/2026/);
+  await expect(past).toHaveAttribute('title', /8:30/);
+  const today = rowsOf(page).nth(1).locator('[data-column="dueDate"] [title]');
+  await expect(today).toHaveText(/\d{1,2}:\d{2}/);
+  await expect(today).not.toHaveText(/\d{4}/);
+  await expect(today).toHaveAttribute('title', /\d{4}/);
+});
+
+test('TL-024 every count comes from the count endpoint and no page is asked only for its total', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [task('t1')], []);
+  const counted: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/count')) counted.push(request.url()); });
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  expect(counted.length).toBeGreaterThan(0);
+  expect(requests.all).toEqual([expect.objectContaining({ pageSize: 20 })]);
+});
+
+test('TL-032 the list is white, frosted where the page is not', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  const look = await page.locator('.task-list').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, blur: style.backdropFilter };
+  });
+  expect(look.background).toMatch(/^rgba?\(255, 255, 255/);
+  expect(look.blur).toContain('blur');
+});
+
+test('COL-015 a module column with the path of a fixed column does not replace it', async () => {
+  const { fixedColumnsOf, withModuleColumns } = await import('../src/taskColumns');
+  const fixed = fixedColumnsOf('OpenTasksWithoutFollowUp');
+  const merged = withModuleColumns(fixed, [{ path: 'title', heading: 'columnNotes' }, { path: 'details.region' }]);
+
+  expect(merged.map((column) => column.path)).toEqual([...fixed.map((column) => column.path), 'details.region']);
+  expect(merged.find((column) => column.path === 'title')).toBe(fixed.find((column) => column.path === 'title'));
+});

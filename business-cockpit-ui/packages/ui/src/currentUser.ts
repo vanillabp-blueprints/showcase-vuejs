@@ -1,5 +1,9 @@
+import { ref } from 'vue';
 import { OfficialCurrentUserApi, type User } from './generated/official-gui-api';
 import { goToTheLogin } from './login';
+
+// The user of this session, for the parts of the page which tell the user's own things from others'.
+export const signedInUser = ref<User>();
 
 const officialCurrentUserApi = new OfficialCurrentUserApi();
 
@@ -16,5 +20,6 @@ export const loadCurrentUser = async (): Promise<User | undefined> => {
     goToTheLogin();
     return undefined;
   }
+  signedInUser.value = answer;
   return answer;
 };

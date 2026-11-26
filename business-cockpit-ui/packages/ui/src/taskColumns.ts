@@ -35,3 +35,9 @@ export const fixedColumnsOf = (mode: UserTaskRetrieveMode): TaskColumn[] =>
 // A text per language: the language of the user, then the default language, then any.
 export const textOf = (translatable: UserTask['title'] | undefined, language: Language): string =>
   translatable?.[language] ?? translatable?.[defaultLanguage] ?? Object.values(translatable ?? {})[0] ?? '';
+
+// Fixed columns come first and stay as they are; a module column adds only a path not yet shown.
+export const withModuleColumns = (fixed: TaskColumn[], fromModules: TaskColumn[]): TaskColumn[] => {
+  const shown = new Set(fixed.map((column) => column.path));
+  return [...fixed, ...fromModules.filter((column) => !shown.has(column.path))];
+};
