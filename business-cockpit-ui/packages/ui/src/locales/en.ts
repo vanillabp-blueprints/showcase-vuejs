@@ -68,7 +68,7 @@ export const en: Texts = {
   partLoadFailed: 'The parts of the module {module} could not be loaded.',
   partNotDefined: 'The module {module} did not define the web component {element} of its entry {entry} in time.',
   partCannotBeCreated: 'The web component {element} of the module {module} could not be created.',
-  partWrongName: 'The module {module} named the web component {element}, which the cockpit does not accept.',
+  partWrongName: 'The module {module} named the web component {element}, which the cockpit does not accept. A name of this module has to start with {prefix}.',
   partRetry: 'Try again',
   partReload: 'Reload the page',
 };

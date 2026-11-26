@@ -146,3 +146,84 @@ test('EXT-011 a module whose manifest names no such entry causes no error and no
   }
   assert.deepEqual(messages, []);
 });
+
+const quiet = async (work) => {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    return await work();
+  } finally {
+    console.error = original;
+  }
+};
+
+test('EXT-044 a name starting with the longer prefix of another module is refused, the module itself may use it', async () => {
+  installBrowser(['taxi-ride-confirm', 'taxi-confirm']);
+  const host = hostOfFiles();
+  host.register('taxi', 'https://m.test/wm/taxi');
+  host.register('taxi-ride', 'https://m.test/wm/taxi-ride');
+  await quiet(() => assert.rejects(host.draw('taxi', { entry: 'Parts', element: 'taxi-ride-confirm' }), { code: 'WRONG_ELEMENT_NAME', prefix: 'taxi-' }));
+  assert.ok(host.canDrawAtOnce('taxi', { entry: 'Parts', element: 'taxi-confirm' }));
+  assert.ok(host.canDrawAtOnce('taxi-ride', { entry: 'Parts', element: 'taxi-ride-confirm' }));
+  for (const name of ['taxi-Ride-x', 'font-face', 'taxi', '1taxi-x']) {
+    await quiet(() => assert.rejects(host.draw('taxi', { entry: 'Parts', element: name }), { code: 'WRONG_ELEMENT_NAME' }), name);
+  }
+});
+
+test('EXT-041 an entry the manifest does not name draws nothing and is no error, and a cockpit without areas draws all', async () => {
+  installBrowser(['taxi-ride-x-all']);
+  const host = hostOfFiles({ definedWithin: 50, areas: [] });
+  assert.equal(await host.draw('TaxiRide', { entry: 'NoSuchEntry', element: 'taxi-ride-never' }), undefined);
+  assert.deepEqual(Object.keys(await host.draw('TaxiRide', { entry: 'Parts', element: { all: 'taxi-ride-x-all', body: 'taxi-ride-x-body' } })), ['all']);
+});
+
+test('EXT-045 ten parts asked at the same time read the manifest once and import each entry once', async () => {
+  installBrowser(['taxi-ride-x-body']);
+  const imports = [];
+  const reads = [];
+  const host = hostOfFiles({
+    readText: async (url) => (reads.push(url), files[url]),
+    importModule: async (url) => (imports.push(url), files[url]),
+  });
+  await Promise.all(Array.from({ length: 10 }, async () => host.draw('TaxiRide', await host.ask('TaxiRide', 'UserTaskForm', {}))));
+  assert.equal(reads.length, 1);
+  assert.deepEqual(imports, ['https://m.test/wm/taxi-ride/form.js']);
+});
+
+test('EXT-046 a part whose web components are defined already needs no import and no waiting', () => {
+  installBrowser(['taxi-ride-x-body']);
+  const imports = [];
+  const host = hostOfFiles({ importModule: async (url) => (imports.push(url), files[url]) });
+  const parts = { entry: 'Parts', element: 'taxi-ride-x-body' };
+  assert.equal(host.canDrawAtOnce('TaxiRide', parts), true);
+  assert.equal(host.drawAtOnce('TaxiRide', parts).all.localName, 'taxi-ride-x-body');
+  assert.deepEqual(imports, []);
+  assert.equal(host.canDrawAtOnce('TaxiRide', { entry: 'Parts', element: 'taxi-ride-x-other' }), false);
+});
+
+test('EXT-047 the manifest is read again after the recheck time and not before, and a failed read keeps the old one', async () => {
+  const reads = [];
+  let failing = false;
+  const host = hostOfFiles({
+    manifestRecheckMs: 40,
+    readText: async (url) => {
+      reads.push(url);
+      if (failing) throw new Error('down');
+      return files[url];
+    },
+  });
+  const later = (ms) => new Promise((done) => setTimeout(done, ms));
+  await host.ask('TaxiRide', 'Header');
+  await host.ask('TaxiRide', 'Header');
+  assert.equal(reads.length, 1);
+  await later(60);
+  await host.ask('TaxiRide', 'Header');
+  assert.equal(reads.length, 2);
+  await host.ask('TaxiRide', 'Header');
+  assert.equal(reads.length, 2);
+  await later(60);
+  failing = true;
+  assert.deepEqual(await host.ask('TaxiRide', 'Header'), []);
+  assert.equal(reads.length, 3);
+  assert.equal(kit.MANIFEST_FILE_NAME, 'bc-manifest.json');
+});

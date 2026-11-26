@@ -68,7 +68,7 @@ export const de: Partial<Texts> = {
   partLoadFailed: 'Die Teile des Moduls {module} konnten nicht geladen werden.',
   partNotDefined: 'Das Modul {module} hat die Web Component {element} seines Eintrags {entry} nicht rechtzeitig definiert.',
   partCannotBeCreated: 'Die Web Component {element} des Moduls {module} konnte nicht erzeugt werden.',
-  partWrongName: 'Das Modul {module} nennt die Web Component {element}, die das Cockpit nicht annimmt.',
+  partWrongName: 'Das Modul {module} nennt die Web Component {element}, die das Cockpit nicht annimmt. Ein Name dieses Moduls muss mit {prefix} beginnen.',
   partRetry: 'Erneut versuchen',
   partReload: 'Seite neu laden',
 };

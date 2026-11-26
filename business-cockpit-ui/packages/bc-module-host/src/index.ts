@@ -1,7 +1,7 @@
+import { prefixWithHyphenOf, whyNameIsRefused } from './elementNames.ts';
 import {
   AREA_ALL,
   EXPORT_NAMES,
-  elementPrefix,
   entryUrl,
   readManifest,
   MANIFEST_FILE_NAME,
@@ -10,6 +10,7 @@ import {
 } from '@acme/bc-module-kit';
 
 export * from '@acme/bc-module-kit';
+export { whyNameIsRefused } from './elementNames.ts';
 export { answerRequests, type ActionHandler, type Actions } from './answer.ts';
 
 /** The areas of the page of a user task and of a case in this cockpit, besides `all`. */
@@ -21,6 +22,8 @@ export type HostErrorCode = 'MANIFEST_FAILED' | 'ENTRY_FAILED' | 'WRONG_ELEMENT_
 export interface HostErrorPlace {
   entry?: string;
   element?: string;
+  /** The prefix a refused name has to start with. */
+  prefix?: string;
 }
 
 export class BcHostError extends Error {
@@ -28,6 +31,7 @@ export class BcHostError extends Error {
   readonly workflowModuleId: string;
   readonly entry?: string;
   readonly element?: string;
+  readonly prefix?: string;
 
   constructor(code: HostErrorCode, workflowModuleId: string, message: string, place: HostErrorPlace = {}) {
     super(`Workflow module "${workflowModuleId}": ${message}`);
@@ -35,6 +39,7 @@ export class BcHostError extends Error {
     this.workflowModuleId = workflowModuleId;
     this.entry = place.entry;
     this.element = place.element;
+    this.prefix = place.prefix;
   }
 }
 
@@ -47,9 +52,16 @@ export interface ModuleHostOptions {
   areas?: readonly string[];
   /** How long a web component may take to be defined once its visual entry is loaded, in milliseconds. Defaults to 10 seconds. */
   definedWithin?: number;
+  /** How old the manifest of a module may be before it is read again, in milliseconds. Defaults to `MANIFEST_RECHECK_MS`. */
+  manifestRecheckMs?: number;
 }
 
 const DEFINED_WITHIN_DEFAULT = 10_000;
+
+/** After this time the manifest of a module is read again before a part of the module is asked. */
+export const MANIFEST_RECHECK_MS = 60_000;
+
+type ManifestRead = { promise: Promise<BcManifest>; readAt: number };
 
 /** The web components of a part, by area. */
 export type DrawnAreas = { [area: string]: HTMLElement };
@@ -72,7 +84,8 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
   const areasOfCockpit = options.areas ?? PAGE_AREAS;
   const definedWithin = options.definedWithin ?? DEFINED_WITHIN_DEFAULT;
   const manifestUrls = new Map<string, string>();
-  const manifests = new Map<string, Promise<BcManifest>>();
+  const manifestRecheckMs = options.manifestRecheckMs ?? MANIFEST_RECHECK_MS;
+  const manifests = new Map<string, ManifestRead>();
   const loadedEntries = new Map<string, Promise<Record<string, unknown>>>();
   const failedImports = new Map<string, number>();
 
@@ -82,16 +95,32 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     return url;
   };
 
-  const manifestOf = (workflowModuleId: string) => {
-    const known = manifests.get(workflowModuleId);
-    if (known) return known;
+  const readManifestOf = (workflowModuleId: string): Promise<BcManifest> => {
     const url = manifestUrlOf(workflowModuleId);
-    const read = readText(url).then(readManifest).catch((error: Error) => {
-      manifests.delete(workflowModuleId);
+    return readText(url).then(readManifest).catch((error: Error) => {
       throw new BcHostError('MANIFEST_FAILED', workflowModuleId, `its manifest ${url} cannot be used: ${error.message}`);
     });
-    manifests.set(workflowModuleId, read);
-    return read;
+  };
+
+  // The manifest is read when it is first needed, and again once the last read is older than the recheck time.
+  // A failed first read is forgotten; a failed recheck goes on with the manifest in hand and is tried at the next ask.
+  const manifestOf = (workflowModuleId: string): Promise<BcManifest> => {
+    const known = manifests.get(workflowModuleId);
+    if (known && Date.now() - known.readAt <= manifestRecheckMs) return known.promise;
+    const read = readManifestOf(workflowModuleId);
+    if (known === undefined) {
+      manifests.set(workflowModuleId, { promise: read, readAt: Date.now() });
+      read.catch(() => {
+        if (manifests.get(workflowModuleId)?.promise === read) manifests.delete(workflowModuleId);
+      });
+      return read;
+    }
+    const recheck = read.catch(() => {
+      manifests.set(workflowModuleId, known);
+      return known.promise;
+    });
+    manifests.set(workflowModuleId, { promise: recheck, readAt: Date.now() });
+    return recheck;
   };
 
   const loadEntry = async (workflowModuleId: string, entry: string) => {
@@ -155,6 +184,28 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     }
   };
 
+  /** The web components to draw, after the check of their names; a refused name is reported and nothing is loaded. */
+  const acceptedNames = (workflowModuleId: string, parts: BcPageParts) => {
+    const names = chooseAreas(parts.element);
+    if (names === undefined) return undefined;
+    const prefix = prefixWithHyphenOf(workflowModuleId);
+    const prefixesOfOthers = [...manifestUrls.keys()].filter((id) => id !== workflowModuleId).map(prefixWithHyphenOf);
+    for (const name of Object.values(names)) {
+      const why = whyNameIsRefused(name, prefix, prefixesOfOthers);
+      if (why === undefined) continue;
+      const error = new BcHostError('WRONG_ELEMENT_NAME', workflowModuleId, `${why} A name of this module has to start with "${prefix}".`, { entry: parts.entry, element: name, prefix });
+      console.error(error.message);
+      throw error;
+    }
+    return names;
+  };
+
+  const createElements = (workflowModuleId: string, entry: string, names: { [area: string]: string }): DrawnAreas => {
+    const drawn: DrawnAreas = {};
+    for (const [area, name] of Object.entries(names)) drawn[area] = createElementOf(workflowModuleId, entry, name);
+    return drawn;
+  };
+
   return {
     /** Tells the host where a module serves its manifest: the folder of `bc-manifest.json`, absolute or relative to the page. */
     register(workflowModuleId: string, baseUrl: string) {
@@ -202,26 +253,33 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
       return answers.filter(({ answer }) => answer !== undefined);
     },
 
-    /** Steps two and three. Loads the visual entry and makes one web component per area to draw. */
+    /**
+     * Whether `drawAtOnce` can draw the part: nothing to load, because every web component it names is defined already.
+     * Throws for a name the cockpit refuses.
+     */
+    canDrawAtOnce(workflowModuleId: string, parts: BcPageParts): boolean {
+      const names = acceptedNames(workflowModuleId, parts);
+      return names === undefined || Object.values(names).every((name) => customElements.get(name));
+    },
+
+    /** Step three alone, without `import()` and without waiting. Use it when `canDrawAtOnce` says yes. */
+    drawAtOnce(workflowModuleId: string, parts: BcPageParts): DrawnAreas | undefined {
+      const names = acceptedNames(workflowModuleId, parts);
+      return names && createElements(workflowModuleId, parts.entry, names);
+    },
+
+    /**
+     * Steps two and three. Loads the visual entry and makes one web component per area to draw.
+     * Answers `undefined` when there is nothing to draw: no area of this cockpit and no `all`, or an entry the module does not have.
+     */
     async draw(workflowModuleId: string, parts: BcPageParts): Promise<DrawnAreas | undefined> {
-      const names = chooseAreas(parts.element);
+      const names = acceptedNames(workflowModuleId, parts);
       if (names === undefined) return undefined;
-      const prefix = `${elementPrefix(workflowModuleId)}-`;
-      for (const name of Object.values(names)) {
-        if (!name.startsWith(prefix)) {
-          throw new BcHostError('WRONG_ELEMENT_NAME', workflowModuleId, `the web component "${name}" does not start with "${prefix}".`, { entry: parts.entry, element: name });
-        }
-      }
-      const everyNameDefined = Object.values(names).every((name) => customElements.get(name));
-      if (!everyNameDefined) {
-        await loadEntry(workflowModuleId, parts.entry);
+      if (!Object.values(names).every((name) => customElements.get(name))) {
+        if ((await loadEntry(workflowModuleId, parts.entry)) === undefined) return undefined;
         await Promise.all(Object.values(names).map((name) => waitUntilDefined(workflowModuleId, parts.entry, name)));
       }
-      const drawn: DrawnAreas = {};
-      for (const [area, name] of Object.entries(names)) {
-        drawn[area] = createElementOf(workflowModuleId, parts.entry, name);
-      }
-      return drawn;
+      return createElements(workflowModuleId, parts.entry, names);
     },
   };
 }

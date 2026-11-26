@@ -68,7 +68,7 @@ export const es: Partial<Texts> = {
   partLoadFailed: 'No se pudieron cargar las partes del módulo {module}.',
   partNotDefined: 'El módulo {module} no definió a tiempo el web component {element} de su entrada {entry}.',
   partCannotBeCreated: 'No se pudo crear el web component {element} del módulo {module}.',
-  partWrongName: 'El módulo {module} nombra el web component {element}, que el cockpit no acepta.',
+  partWrongName: 'El módulo {module} nombra el web component {element}, que el cockpit no acepta. Un nombre de este módulo debe empezar por {prefix}.',
   partRetry: 'Intentar de nuevo',
   partReload: 'Recargar la página',
 };

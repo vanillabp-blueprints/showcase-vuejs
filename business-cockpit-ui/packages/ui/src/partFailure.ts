@@ -7,7 +7,7 @@ const loadCodes = ['MANIFEST_FAILED', 'ENTRY_FAILED'];
 export const canBeTriedAgain = (error: unknown): boolean => !(error instanceof BcHostError) || loadCodes.includes(error.code);
 
 export const noteOfFailure = (error: unknown, workflowModuleId: string, texts: Texts): string => {
-  const place = { module: workflowModuleId, entry: (error as BcHostError).entry ?? '', element: (error as BcHostError).element ?? '' };
+  const place = { module: workflowModuleId, entry: (error as BcHostError).entry ?? '', element: (error as BcHostError).element ?? '', prefix: (error as BcHostError).prefix ?? '' };
   const template = {
     ELEMENT_NOT_DEFINED: texts.partNotDefined,
     ELEMENT_FAILED: texts.partCannotBeCreated,
