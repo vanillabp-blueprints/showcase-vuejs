@@ -53,3 +53,11 @@ export const findPersons = async (query: string): Promise<Person[]> => {
   const answer = await new OfficialTasklistApi().findUsers({ query, limit: mostHits });
   return answer.users ?? [];
 };
+
+// Opening a task reads it and marks it as read in one call.
+export const openTaskOf = (screen: TaskScreen, userTaskId: string): Promise<UserTask> =>
+  apiOf(screen).getUserTask({ userTaskId, markAsRead: true });
+
+export const markOneAsRead = async (screen: TaskScreen, userTaskId: string, unread: boolean): Promise<void> => {
+  await apiOf(screen).markTaskAsRead({ userTaskId, unread: unread || undefined });
+};

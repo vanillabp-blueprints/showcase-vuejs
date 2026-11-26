@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import ScreenPlaceholder from './ScreenPlaceholder.vue';
 import TaskList from './TaskList.vue';
+import TaskPage from './TaskPage.vue';
 
 export type ScreenName = 'all-tasks' | 'my-tasks' | 'cases' | 'notifications';
 
@@ -16,6 +17,7 @@ export const router = createRouter({
   routes: [
     { name: 'all-tasks', path: '/tasks', component: TaskList, props: { screen: 'all-tasks' } },
     { name: 'my-tasks', path: '/my-tasks', component: TaskList, props: { screen: 'my-tasks' } },
+    { name: 'task', path: '/tasks/:id', component: TaskPage, props: true },
     ...screens
       .filter(({ name }) => name !== 'all-tasks' && name !== 'my-tasks')
       .map(({ name, path }) => ({ name, path, component: ScreenPlaceholder })),

@@ -23,6 +23,9 @@ export type Texts = {
   cannotBeOpenedHere: string;
   listIsCapped: string;
   loading: string;
+  taskNotLoaded: string;
+  taskHasNoForm: string;
+  giveBack: string;
   filterOpen: string;
   filterAllOpen: string;
   filterClosed: string;

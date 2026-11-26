@@ -73,4 +73,7 @@ export const de: Partial<Texts> = {
   partRetry: 'Erneut versuchen',
   partReload: 'Seite neu laden',
   partUpdated: 'Das Modul {module} wurde aktualisiert. Lade die Seite neu, um seine neue Version zu zeigen.',
+  taskNotLoaded: 'Die Aufgabe konnte nicht geladen werden.',
+  taskHasNoForm: 'Das Modul hat kein Formular für diese Aufgabe.',
+  giveBack: 'Zurückgeben',
 };

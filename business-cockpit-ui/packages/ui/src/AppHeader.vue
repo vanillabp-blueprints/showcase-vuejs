@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { counts } from './counts';
 import HeaderParts from './HeaderParts.vue';
+import TaskHeaderActions from './TaskHeaderActions.vue';
 import type { User } from './generated/official-gui-api';
 import { noticeOfCount } from './listCap';
 import { screens } from './router';
@@ -31,6 +32,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
       </v-btn>
     </div>
     <v-spacer />
+    <TaskHeaderActions />
     <HeaderParts :user="user" />
     <span data-testid="current-user" class="user">{{ userName }}</span>
     <v-app-bar-nav-icon data-testid="menu-button" :aria-label="texts().openMenu" @click="$emit('openMenu')" />

@@ -73,4 +73,7 @@ export const es: Partial<Texts> = {
   partRetry: 'Intentar de nuevo',
   partReload: 'Recargar la página',
   partUpdated: 'El módulo {module} se actualizó. Recarga la página para mostrar su nueva versión.',
+  taskNotLoaded: 'No se pudo cargar la tarea.',
+  taskHasNoForm: 'El módulo no tiene formulario para esta tarea.',
+  giveBack: 'Devolver',
 };

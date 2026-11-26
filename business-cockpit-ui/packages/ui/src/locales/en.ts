@@ -73,4 +73,7 @@ export const en: Texts = {
   partRetry: 'Try again',
   partReload: 'Reload the page',
   partUpdated: 'The module {module} was updated. Reload the page to show its new version.',
+  taskNotLoaded: 'The task could not be loaded.',
+  taskHasNoForm: 'The module has no form for this task.',
+  giveBack: 'Give back',
 };
