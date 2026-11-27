@@ -1,0 +1,4 @@
+{
+  "/official-api": { "target": "http://127.0.0.1:8084", "secure": false },
+  "/dev-shell": { "target": "http://127.0.0.1:8084", "secure": false }
+}

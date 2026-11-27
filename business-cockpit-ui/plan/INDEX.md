@@ -92,6 +92,8 @@ Started: 2026-11-26
 | S77 | Run against a running cockpit | done |  | `sh plan/checks/S77.sh` |
 | S78 | Simulator follows the public APIs exactly | done |  | `sh plan/checks/S78.sh` |
 | S79 | Repair after the port forward, one set of test users | done |  | `sh plan/checks/S79.sh` |
-| S80 | Angular dev server and Angular 22 test modules | open |  | `sh plan/checks/S80.sh` |
+| S80 | Angular dev server and Angular 22 test modules | done |  | `sh plan/checks/S80.sh` |
 | S81 | Setting keys, base paths and a kit in its own words | open |  | `sh plan/checks/S81.sh` |
 | S82 | Open questions closed, hand-over corrected | open |  | `sh plan/checks/S82.sh` |
+| S83 | Local Verdaccio for publishing the npm packages | open |  | `sh plan/checks/S83.sh` |
+| S84 | Cockpit library 1.0.0-SNAPSHOT | open |  | `sh plan/checks/S84.sh` |

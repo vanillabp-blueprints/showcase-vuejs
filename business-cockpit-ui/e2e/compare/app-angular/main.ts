@@ -1,4 +1,3 @@
-import '@acme/bc-theme/src/tokens.css';
 import { startDevShell } from '@acme/bc-dev-shell-angular';
 import { userTaskForm } from '../../modules/angular-module/src/data/user-task-form';
 import { workflowPage } from '../../modules/angular-module/src/data/workflow-page';

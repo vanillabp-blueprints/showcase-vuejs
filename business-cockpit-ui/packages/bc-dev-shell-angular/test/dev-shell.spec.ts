@@ -55,12 +55,11 @@ test('DS-004 a user task without a form of the module gets a note, not a blank p
   await expect(page.getByRole('status')).toContainText('has no form for this user task');
 });
 
-test('DS-002 the component is drawn in a web component with a shadow root, imported from its source file', async ({ page }) => {
+test('DS-002 the component is drawn in a web component with a shadow root', async ({ page }) => {
   await page.goto('/tasks/task-review');
   const host = page.locator('test-module-review--review-document--form');
   await expect(host).toHaveCount(1);
   expect(await host.evaluate((element) => element.shadowRoot?.mode)).toBe('open');
-  expect(await page.evaluate(() => import('/module/review-form.ts').then((module) => typeof module.ReviewForm))).toBe('function');
 });
 
 test.describe.serial('hot module replacement', () => {
@@ -356,13 +355,11 @@ test('DS-023 the settings service of the dev shell keeps the settings in memory 
   await page.goto('/tasks/task-review');
   await page.locator('.dev-shell-language').selectOption({ label: 'Deutsch' });
   await expect(page.getByTestId('form-language')).toHaveText('Language de');
-  const kept = await page.evaluate((file) =>
-    import('/@fs' + file).then(async (module) => {
-      const settings = module.createMemorySettings();
-      settings.set('bc:something', { a: 1 });
-      return [await settings.get('bc:something'), await settings.get('bc:unknown')];
-    }),
-  memorySettingsFile);
+  // ng serve serves the bundle of the app only, so the service is tried in Node.
+  const { createMemorySettings } = await import(memorySettingsFile);
+  const settings = createMemorySettings();
+  settings.set('bc:something', { a: 1 });
+  const kept = [await settings.get('bc:something'), await settings.get('bc:unknown')];
   expect(kept).toEqual([{ a: 1 }, undefined]);
   expect(requested.filter((path) => /^\/(official-api|dev-shell|gui)\/.*setting/i.test(path))).toEqual([]);
   // Memory only: after a reload nothing is left.
@@ -418,7 +415,7 @@ test('DS-025 the start page lists the pages of devShellPages with their title in
 });
 
 test('DS-025 an id twice or not a short name stops the dev shell with a note naming the id', async ({ page }) => {
-  await page.goto('/refused.html');
+  await page.goto('/refused');
   const note = page.getByRole('alert');
   await expect(note).toContainText('reset-data');
   await expect(note).toContainText('twice');

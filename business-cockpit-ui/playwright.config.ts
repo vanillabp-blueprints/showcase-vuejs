@@ -60,11 +60,12 @@ export default defineConfig({
     { command: 'node e2e/compare/app/simulator.ts', url: 'http://127.0.0.1:8084/official-api/gui/api/v1/usertask/onboarding-welcome', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app', url: 'http://127.0.0.1:5175', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app-react', url: 'http://127.0.0.1:5178', reuseExistingServer: true },
-    { command: 'npx vite e2e/compare/app-angular', url: 'http://127.0.0.1:5179', reuseExistingServer: true },
+    // The Angular apps are served by ng serve of the Angular CLI (component HMR), not by a Vite plugin.
+    { command: 'npx ng serve', cwd: 'e2e/compare', url: 'http://127.0.0.1:5179', reuseExistingServer: true, timeout: 180_000 },
     { command: 'node e2e/conformance/simulator.ts', url: 'http://127.0.0.1:8085/gui/api/v1/app/info', reuseExistingServer: true },
     { command: 'npx vite --config e2e/conformance/vite.config.ts', url: 'http://127.0.0.1:5180', reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-vue/test-app', url: devShellVueAddress, reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-react/test-app', url: devShellReactAddress, reuseExistingServer: true },
-    { command: 'npx vite packages/bc-dev-shell-angular/test-app', url: devShellAngularAddress, reuseExistingServer: true },
+    { command: 'npx ng serve', cwd: 'packages/bc-dev-shell-angular', url: devShellAngularAddress, reuseExistingServer: true, timeout: 180_000 },
   ],
 });

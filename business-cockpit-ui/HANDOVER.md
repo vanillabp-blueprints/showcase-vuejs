@@ -58,7 +58,7 @@ The blueprints depend on snapshots of VanillaBP (`2.0.0-SNAPSHOT`) and of the Bu
 
 ## The defaults taken without asking
 
-The questions with their defaults are in `plan/QUESTIONS.md` (all with `Answer: open`). The main ones:
+The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QUESTIONS.md` is empty. The defaults taken before the answers, which stay:
 
 - The base path of the GUI API is a build-time value (`/gui/api/v1`).
 - Keycloak `26.8.2` locally; a second test user `visitor` who sees nothing, and `officer` for the header blueprint.
@@ -66,7 +66,7 @@ The questions with their defaults are in `plan/QUESTIONS.md` (all with `Answer: 
 - The module kit is an adaptation of the VanillaBP kit `@vanillabp/bc-module-kit` 0.1.0-snapshot.6 (Apache-2.0, renamed to `@acme`), where the skill asks for an own writing.
 - Angular 22.3 is used for the test modules (the newest release of each framework, PKG-056), while the Angular dev shell stays at Angular 20 as the interview says.
 - The React and Angular dev shells draw plain toasts and a native `<dialog>`; only the Vue dev shell uses the Vuetify snackbar and dialog.
-- The Angular dev shell compiles with `@analogjs/vite-plugin-angular` 2.9.8.
+- The Angular dev shell and the Angular compare app are served by `ng serve` of the Angular CLI 20 (component HMR), not by a Vite plugin.
 - The row-state tokens (`--bc-row-*`) are own values, because the design system has none.
 
 ## Placeholders to replace
