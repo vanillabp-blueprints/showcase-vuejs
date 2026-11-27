@@ -18,13 +18,13 @@ grep -q "Trying it by hand" ../business-cockpit-backend/README.md || { echo "the
 grep -q "Trying it by hand" README.md || { echo "the README of the UI does not link the guide"; exit 1; }
 
 echo "== the overview for the user and the next steps"
-for words in "com.acme" "@acme" "0.9.0-SNAPSHOT" "Angular 22" "wish for later" "plain toasts" "adaptation" "Next steps" "CI pipeline" "coverage" "publishing" "Renovate"; do
+for words in "com.acme" "@acme" "a snapshot until the release 1.0.0 exists" "Angular 22" "What could come next" "plain toasts" "Next steps" "CI pipeline" "coverage" "publishing" "Renovate"; do
   grep -q -- "$words" HANDOVER.md || { echo "HANDOVER.md misses: $words"; exit 1; }
 done
 
-echo "== the open questions are with the user, the draft is gone"
+echo "== the questions are closed, the draft is gone"
 test ! -e plan/QUESTIONS-DRAFT.md || { echo "plan/QUESTIONS-DRAFT.md is still there"; exit 1; }
-grep -q "^Answer: open" plan/QUESTIONS.md || { echo "plan/QUESTIONS.md names no open question"; exit 1; }
+if grep -q "Q-DRAFT" plan/QUESTIONS.md; then echo "plan/QUESTIONS.md still has a draft entry"; exit 1; fi
 
 echo "== the conformance modules and the blueprint applications against the running backend (starts and stops docker compose, the backend, the nginx image, serve.mjs, the applications)"
 BC_LIVE=1 npx playwright test --project live

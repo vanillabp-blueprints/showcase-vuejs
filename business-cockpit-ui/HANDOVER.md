@@ -24,6 +24,7 @@ The full list is in `INTERVIEW.md`. These are the answers that shape the cockpit
 - Hard claiming. 20 rows per page, at most 100,000 entries in a list, live updates. Follow-up on, closed tasks shown. Notes on tasks and cases.
 - Extension points: the four minimum ones and `Header`. The `ui-uri-type` values are `ES_MODULES` and `EXTERNAL`.
 - Hosting `behind`: the backend passes every unknown path to the nginx image of the user interface.
+- Names chosen by you: group `com.acme` (UI jar `com.acme:business-cockpit-ui:0.1.0-SNAPSHOT`, backend `com.acme:business-cockpit-backend`, types jar `com.acme:business-cockpit-ui-types`, Java package `com.acme.cockpit`) and the npm scope `@acme`. They are your answers, not placeholders.
 - Login: OIDC at the Keycloak of the compose file, the login in a cookie. Maven, Java 25, no Kafka, mails through Mailpit. End-to-end tests with Playwright, heap limit 150 MB.
 
 ## The result of the checklist
@@ -70,25 +71,13 @@ The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QU
 - The Angular dev shell and the Angular compare app are served by `ng serve` of the Angular CLI 20 (component HMR), not by a Vite plugin.
 - The row-state tokens (`--bc-row-*`) are own values, because the design system has none.
 
-## Placeholders to replace
-
-These names are fictional because you gave a fictional name. Replace them before anything is published.
-
-| Placeholder | Meaning | Where |
-|---|---|---|
-| `com.acme` | group of the UI jar `com.acme:business-cockpit-ui:0.1.0-SNAPSHOT` | `business-cockpit-ui/cockpit.json`, `INTERVIEW.md` |
-| `com.acme` | group of the backend `com.acme:business-cockpit-backend`, of the types jar `business-cockpit-ui-types`, and the Java package `com.acme.cockpit` (types: `com.acme.cockpit.ui`) | `business-cockpit-backend/pom.xml`, `application/pom.xml`, `types/pom.xml`, every Java file below `application/src` and `types/src` |
-| `@acme` | npm scope: `@acme/bc-types`, `bc-module-kit`, `bc-module-host`, `bc-theme`, `bc-dev-shell-vue`, `bc-dev-shell-react`, `bc-dev-shell-angular` | the `package.json` of every package, the imports in their sources and tests, `scripts/*.test.mjs`, `business-cockpit-backend/types/pom.xml`, `business-cockpit-backend/README.md` |
-| `acme` | the name in the titles, for example `Business Cockpit of acme` | `README.md` of the UI, the test users' mail addresses `@acme.example` in `keycloak/realm.json` |
-
 ## Version of the Cockpit library
 
-The cockpit library is `io.vanillabp.businesscockpit` version `0.9.0-SNAPSHOT`, taken from the snapshot repository, because `1.0.0` is not released (the latest release is 0.4.3). When 1.0.0 is released, change the version in `business-cockpit-ui/cockpit.json` and in `business-cockpit-backend/pom.xml`, and drop the snapshot repository (BE-024).
+The cockpit library is `io.vanillabp.businesscockpit` as a snapshot, taken from the snapshot repository, because `1.0.0` is not released (the latest release is 0.4.3). It stays a snapshot until the release 1.0.0 exists; then move to the release version and drop the snapshot repository (BE-024). The version is set in `business-cockpit-ui/cockpit.json` and in `business-cockpit-backend/pom.xml`. Until releases exist, the snapshots of the blueprint applications define "done".
 
 ## What is not available yet, or could not be finished
 
-- Cell rendering by workflow modules (`Q-CELL-RENDERING`): you wished that modules draw their cells themselves. The skill does not generate this yet, so it is recorded only. It is a wish for later; modules bring columns whose values the cockpit draws.
-- The download of the types library from npm and the publishing of the jars and packages were not run (nothing is published, there is no company repository).
+- The download of the types library from npm and the publishing of the jars and packages were not run. Repositories are local only: a local file repository for Maven (`Q-MAVEN-REPOSITORY`) and a local registry for npm; no company repository is named.
 - The full end-to-end suite and the live test are slow and measure heap and frames; run them on a quiet machine.
 - Nothing else of the checklist was left out.
 
@@ -100,4 +89,8 @@ Tell me which of these you want; I did none of them.
 2. A coverage report over the unit tests and the end-to-end tests, with a limit the build checks.
 3. Publishing the UI jar, the types jar and the npm packages to the repositories of `Q-MAVEN-REPOSITORY` and `Q-NPM-SCOPE` (the scripts exist: `npm run publish:jars`, `npm publish --workspace <package>`).
 4. Updating the dependencies automatically, with Renovate or Dependabot (`renovate.json` exists and is tested; it needs to be switched on in your repository host).
-5. Replacing the placeholders `com.acme` and `@acme`, and the version `0.9.0-SNAPSHOT` once 1.0.0 is out.
+5. Moving to the release version of the cockpit library once 1.0.0 is out (see "Version of the Cockpit library").
+
+## What could come next
+
+- Cell rendering by workflow modules: you wished that modules draw their cells themselves. The skill does not generate this yet; today modules bring columns whose values the cockpit draws.

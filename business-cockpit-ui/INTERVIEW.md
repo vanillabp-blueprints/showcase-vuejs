@@ -7,6 +7,10 @@ UI repository: /workspaces/showcase-vuejs/business-cockpit-ui, inside the Git re
 Backend repository: /workspaces/showcase-vuejs/business-cockpit-backend, inside the same Git repository (user's decision)
 Source of most answers: PRESETS.md in the workspace root. The sections Q-DESIGN-SYSTEM, Q-THEME and Q-THEME-TOKENS were answered in the chat.
 
+## Rules
+
+An interview answer is final and is never asked again. Chosen values such as `com.acme` and `@acme` are not placeholders; they are the user's answers and stay.
+
 ## Q-FRAMEWORK
 
 Which UI framework does the cockpit use, and which version?
@@ -353,13 +357,13 @@ Answer: Maven Central, releases from `repo1.maven.org`, snapshots from `central.
 
 Maven coordinates of the UI jar.
 
-Answer: Placeholder: `com.acme:business-cockpit-ui:0.1.0-SNAPSHOT` (group `com.acme` given by the user, a fictional name, so kept as a placeholder; version taken as a default without asking)
+Answer: `com.acme:business-cockpit-ui:0.1.0-SNAPSHOT` (group `com.acme` chosen by the user; version taken as a default without asking)
 
 ## Q-TYPES-JAR
 
 Coordinates and Java package of the types jar.
 
-Answer: Placeholder: `com.acme:business-cockpit-ui-types`, package `com.acme.cockpit.ui`; the module `types` of the backend repository
+Answer: `com.acme:business-cockpit-ui-types`, package `com.acme.cockpit.ui`, chosen by the user; the module `types` of the backend repository
 
 ## Q-MAVEN-REPOSITORY
 
@@ -371,13 +375,13 @@ Answer: a local file repository only, for now (no company repository). No creden
 
 npm scope, names and registry.
 
-Answer: scope `@acme`: `@acme/bc-types`, `@acme/bc-module-kit`, `@acme/bc-module-host`, `@acme/bc-theme`, `@acme/bc-dev-shell-vue`, `@acme/bc-dev-shell-react`, `@acme/bc-dev-shell-angular`. Registry for local builds: a local Verdaccio at `http://localhost:4873`, started by the `docker-compose.yaml` in the UI repository (user's addition of 2026-11-27, with its config: user `admin`/`admin`, uplink to npmjs.org without cache, `@vanillabp/*` publishable anonymously, every other package publishable by an authenticated user and proxied to npmjs.org). A local `.npmrc` carries `//localhost:4873/:_authToken=fake`. Nothing is published to npmjs.org.
+Answer: scope `@acme`, chosen by the user: `@acme/bc-types`, `@acme/bc-module-kit`, `@acme/bc-module-host`, `@acme/bc-theme`, `@acme/bc-dev-shell-vue`, `@acme/bc-dev-shell-react`, `@acme/bc-dev-shell-angular`. Registry for local builds: a local Verdaccio at `http://localhost:4873`, started by the `docker-compose.yaml` in the UI repository (user's addition of 2026-11-27, with its config: user `admin`/`admin`, uplink to npmjs.org without cache, `@vanillabp/*` publishable anonymously, every other package publishable by an authenticated user and proxied to npmjs.org). A local `.npmrc` carries `//localhost:4873/:_authToken=fake`. Nothing is published to npmjs.org.
 
 ## Q-BACKEND-COORDINATES
 
 Group, artifact and Java package of the backend.
 
-Answer: Placeholder: `com.acme:business-cockpit-backend`, package `com.acme.cockpit`; modules `types` and `application`
+Answer: `com.acme:business-cockpit-backend`, package `com.acme.cockpit`, chosen by the user; modules `types` and `application`
 
 ## Q-JAVA-VERSION
 
