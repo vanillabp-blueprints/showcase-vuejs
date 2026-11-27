@@ -5,6 +5,19 @@ Model: Claude Sonnet 5.5 (`claude-sonnet-5-5`). Prices from https://platform.cla
 | 2.00  | 2.50                | 0.10       | 10.00  |
 Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output × 10.00) / 1,000,000. Cache writes are priced as 5-minute writes. Numbers come from the transcript of each sub-agent, summed by `tools/cost_row.py` (one count per API message). `# Messages` is the number of API messages of the sub-agent. Cache write is 5-minute writes at 2.50 and 1-hour writes at 4.00. `n/a` means no transcript exists for it. Duration is the wall-clock time the harness reported for the sub-agent.
 
+## Summary
+
+| | Value |
+|---|---|
+| Total estimated cost | 75.65 USD (84 story rows 63.93 + main agent 11.72) |
+| Sub-agent working time, all 84 stories added up | 976 min (16 h 16 min) |
+| Wall-clock time of the whole session | 1112 min 33 s (18 h 33 min); includes waiting for sub-agents and idle time, so it is not the sum of the rows |
+| API messages | 2,919 (sub-agents 2,647 + main 272) |
+| Input / cache write / cache read / output tokens | 5,942 / 9,057,305 / 326,937,242 / 1,947,327 |
+| Average per story | 0.76 USD, 11.6 min |
+
+The story rows run one after another, so the story times add up to the sub-agent time. The main agent row covers the whole session and overlaps the story rows in time. Its cost is separate and is added once.
+
 | Story | Duration | # Messages | Input tokens | Cache write | Cache read | Output tokens | Est. cost USD |
 |-------|----------|------------|--------------|-------------|------------|---------------|---------------|
 | Main agent: interview, plan, steering (whole session) | 1112 min 33 s | 272 | 548 | 540,285 | 78,584,033 | 170,318 | 11.72 |
