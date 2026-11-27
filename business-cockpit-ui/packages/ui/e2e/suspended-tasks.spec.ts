@@ -52,8 +52,8 @@ test('ACT-017 a suspended task activated again takes actions again, without a re
   await cell.hover();
   await expect(cell.getByRole('checkbox')).toBeDisabled();
 
-  await page.route('**/gui/api/v1/usertask/paused', (route) =>
-    route.request().method() === 'GET' ? route.fulfill({ json: task('paused') }) : route.fallback());
+  // The server holds the task activated again for the single read and for the list alike.
+  tasks[0] = task('paused');
   deliver('paused');
 
   await expect(rowOfTask(page, 'paused')).toHaveClass(/state-active/);

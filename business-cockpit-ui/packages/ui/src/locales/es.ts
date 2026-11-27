@@ -89,5 +89,6 @@ export const es: Partial<Texts> = {
   caseNotLoaded: 'No se pudo cargar el caso.',
   caseHasNoPage: 'El módulo no tiene página para este caso.',
   caseChangedBy: '{user} ha cambiado este caso.',
+  taskChangedBy: '{user} ha cambiado esta tarea.',
   giveBack: 'Devolver',
 };

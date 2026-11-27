@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { BcPageParts, BcWorkflow, DrawnAreas } from '@acme/bc-module-host';
 import { whenServerReportsCaseChange } from './openCaseChanges';
 import { signedInUser } from './currentUser';
+import { isChangeOfOther } from './liveRows';
 import { showToast } from './cockpitOverlays';
 import { moduleHost, registerLateModule } from './moduleHost';
 import { openWorkflow } from './openWorkflow';
@@ -88,7 +89,7 @@ const stopHearing = whenServerReportsCaseChange(async (events) => {
   const workflow = await readWorkflow(id).catch(() => undefined);
   if (!workflow || id !== props.id) return;
   openWorkflow.value = workflow;
-  const other = changes.find(({ initiatorKind, initiator }) => initiatorKind === 'USER' && initiator !== signedInUser.value?.id);
+  const other = changes.find((event) => isChangeOfOther(event, signedInUser.value?.id));
   if (other) showToast({ level: 'info', sticky: true, text: texts().caseChangedBy.replace('{user}', other.initiator ?? '') });
 });
 

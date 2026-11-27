@@ -20,6 +20,7 @@ import { maxListEntries } from './maxListEntries';
 import { createPageLoader } from './pageLoader';
 import { fetchRowsPage, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
+import { chunksOf, mergeLiveWindow, type RowMark } from './liveRows';
 import { UI_URI_TYPE_EXTERNAL, USER_TASK_LIST, WORKFLOW_LIST } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
 import { addressOfTask } from './taskAddress';
@@ -31,7 +32,8 @@ import { createColumnWidths, widthStyleOf } from './columnWidths';
 import { fractionWidthOf, valueCellOf } from './valueCell';
 import { openTaskInTab } from './taskTab';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
-import { whenTasksChange } from './taskChangeListeners';
+import { whenServerReportsChange, whenTasksChange } from './taskChangeListeners';
+import type { UserTaskEvent } from './generated/cockpit-gui-api';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
@@ -44,6 +46,8 @@ const taskScreen = computed(() => props.screen as TaskScreen);
 // The list holds the pages of its window only, by page number, and the total the server counts.
 const pages = ref<Record<number, UserTask[]>>({});
 const total = ref(0);
+// The marks of rows a live change touched, by task id; they stay until the user starts a new look.
+const marks = ref<Record<string, RowMark>>({});
 // The rows the list holds are never more than the limit, however many the server counts.
 const listedRows = computed(() => listedRowsOf(total.value));
 const firstLoadRunning = ref(true);
@@ -156,6 +160,7 @@ const startLook = (screen: ListScreen, filter: PrimaryFilter, queries: SearchQue
   look = { screen, filter, queries, sorted, number: ++looks };
   loader.reset();
   if (atTop) {
+    marks.value = {};
     total.value = 0;
     const wrapper = area();
     if (wrapper) wrapper.scrollTop = 0;
@@ -301,6 +306,24 @@ const readAgain = async (changedIds: string[]) => {
 };
 const stopHearing = whenTasksChange(readAgain);
 onBeforeUnmount(stopHearing);
+
+// What the server reports shows in the rows at once: the pages of the window are read again with the timestamp
+// of the look, so rows come, change and go where the list puts them, and each change leaves its mark.
+const showLiveChanges = async (events: UserTaskEvent[]) => {
+  const current = look;
+  const numbers = Object.keys(loader.held()).map(Number).sort((first, second) => first - second);
+  if (isCaseList.value || !current || numbers.length === 0) return;
+  const answers = await Promise.all(numbers.map((number) =>
+    fetchRowsPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp))).catch(() => undefined);
+  if (!answers || current !== look) return;
+  const held = numbers.flatMap((number) => loader.held()[number]);
+  const merged = mergeLiveWindow({ held, answered: answers.flatMap(({ rows }) => rows), events, marks: marks.value, userId: signedInUser.value?.id });
+  total.value = answers[0].totalElements + merged.rows.length - answers.reduce((sum, { rows }) => sum + rows.length, 0);
+  marks.value = merged.marks;
+  loader.hold({ ...loader.held(), ...chunksOf(merged.rows, pageSize, numbers[0]) });
+};
+const stopHearingServer = whenServerReportsChange((events) => void showLiveChanges(events));
+onBeforeUnmount(stopHearingServer);
 
 // An action shows its effect in the rows as soon as the server has accepted it.
 const act = async (call: () => Promise<void>, showEffect: () => void, affected: UserTask[], unclaiming = false) => {
@@ -456,7 +479,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       <tr v-if="spaceAbove > 0" class="space" :style="{ height: `${spaceAbove}px` }"><td :colspan="columnCount" /></tr>
       <template v-for="row in drawnRows" :key="taskAtRow(row)?.id ?? `empty-${row}`">
       <tr v-if="!taskAtRow(row)" class="empty-row"><td :colspan="columnCount" /></tr>
-      <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, { unread: !isCaseList && isUnread(task) }]">
+      <tr v-for="task in [taskAtRow(row)!]" v-else :key="task.id" data-testid="task-row" :class="[`state-${stateOf(task)}`, marks[task.id] && `mark-${marks[task.id]}`, { unread: !isCaseList && isUnread(task) }]">
         <td data-column="id"><v-checkbox-btn :model-value="selected.has(task.id)" :aria-label="texts().selectRow" @update:model-value="select(task, $event)" /></td>
         <td data-column="businessId" :style="widthOf('businessId')">{{ task.businessId }}</td>
         <td v-if="isShown('workflowTitle')" data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
@@ -592,6 +615,9 @@ tr.state-completed, tr.state-cancelled { background: rgba(var(--v-theme-on-surfa
 td[data-column='title'] .not-opened-here { margin-inline-start: var(--space-2); color: rgba(var(--v-theme-on-surface), 0.7); font-size: 0.85em; }
 tr.state-cancelled td[data-column='title'] a, tr.state-cancelled td[data-column='title'] span { text-decoration: line-through; }
 tr.state-suspended { opacity: 0.6; }
+tr.mark-new { background: rgba(var(--v-theme-success), 0.18); }
+tr.mark-updated { background: rgba(var(--v-theme-info), 0.18); }
+tr.mark-removed { background: rgba(var(--v-theme-error), 0.12); opacity: 0.7; }
 .align-left { text-align: left; }
 .align-right { text-align: right; font-variant-numeric: tabular-nums; }
 .fraction { display: inline-block; text-align: left; }

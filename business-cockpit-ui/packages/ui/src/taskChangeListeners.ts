@@ -1,3 +1,5 @@
+import type { UserTaskEvent } from './generated/cockpit-gui-api';
+
 const listeners = new Set<(taskIds: string[]) => void>();
 
 // A list hears which tasks changed; the returned call ends the hearing.
@@ -10,12 +12,12 @@ export const tellListeners = (taskIds: string[]): void => listeners.forEach((lis
 
 export const listenersHeard = (): number => listeners.size;
 
-const serverListeners = new Set<(taskIds: string[]) => void>();
+const serverListeners = new Set<(events: UserTaskEvent[]) => void>();
 
-// The page of a task hears only what the server reports, not what the tabs tell each other.
-export const whenServerReportsChange = (listener: (taskIds: string[]) => void): (() => void) => {
+// A page of a task and a list hear what the server reports, with who made each change, not what the tabs tell each other.
+export const whenServerReportsChange = (listener: (events: UserTaskEvent[]) => void): (() => void) => {
   serverListeners.add(listener);
   return () => serverListeners.delete(listener);
 };
 
-export const tellServerListeners = (taskIds: string[]): void => serverListeners.forEach((listener) => listener(taskIds));
+export const tellServerListeners = (events: UserTaskEvent[]): void => serverListeners.forEach((listener) => listener(events));

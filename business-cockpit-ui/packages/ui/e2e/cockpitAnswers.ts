@@ -38,7 +38,7 @@ export const answerTheCockpit = async (page: Page | BrowserContext, tasks: objec
   await page.route('**/gui/api/v1/updates', () => undefined);
   // A task put on follow-up stays out of the list of the open tasks until its date has come.
   const isPutAside = (one: { followUpDate?: string }) => !!one.followUpDate && new Date(one.followUpDate) > new Date();
-  await page.route('**/gui/api/v1/usertask', (route) => {
+  await page.route(/\/gui\/api\/v1\/usertask(\?.*)?$/, (route) => {
     const { mode } = route.request().postDataJSON() as { mode?: string };
     const shown = mode === 'OpenTasksWithoutFollowUp' ? tasks.filter((one) => !isPutAside(one)) : tasks;
     return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: { number: 0, size: 20, totalElements: shown.length, totalPages: 1 }, userTasks: shown } });

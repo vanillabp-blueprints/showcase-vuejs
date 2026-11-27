@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { BcPageParts, BcUserTask, DrawnAreas } from '@acme/bc-module-host';
 import { whyBarrierLiesOver } from './barrier';
+import { showToast } from './cockpitOverlays';
+import { isChangeOfOther } from './liveRows';
+import { shortFormOf } from './userNames';
 import { signedInUser } from './currentUser';
 import { announceChangeOf, openTask } from './openTask';
 import { moduleHost, registerLateModule } from './moduleHost';
@@ -91,10 +94,21 @@ const whyBarrier = computed(() => whyBarrierLiesOver(openTask.value, signedInUse
 const noteOfBarrier = computed(() => (whyBarrier.value === 'suspended' ? texts().barrierSuspended : texts().barrierClaim));
 watch([whyBarrier, areasDrawn], () => drawn.forEach((element) => { element.inert = !!whyBarrier.value; }));
 
-// The server reports a change of the open task: it is read again, without marking it as read once more.
-const stopHearing = whenServerReportsChange(async (taskIds) => {
+// The user who changed the task is named by the short form when the task knows that user, else by the user id.
+const nameOfUser = (userId: string): string => {
+  const task = openTask.value;
+  const known = [task?.assignee, ...(task?.candidateUsers ?? [])].find((person) => person?.id === userId);
+  return known ? shortFormOf(known) : userId;
+};
+
+// The server reports a change of the open task. The toast comes from the event alone; the task is read again,
+// without marking it as read once more.
+const stopHearing = whenServerReportsChange(async (events) => {
   const id = props.id;
-  if (!taskIds.includes(id) || state.value !== 'drawn') return;
+  const changes = events.filter((event) => event.id === id && event.type === 'UPDATE');
+  if (changes.length === 0 || state.value !== 'drawn') return;
+  const other = changes.find((event) => isChangeOfOther(event, signedInUser.value?.id));
+  if (other) showToast({ level: 'info', sticky: true, text: texts().taskChangedBy.replace('{user}', nameOfUser(other.initiator ?? '')) });
   const task = await readTask('all-tasks', id).catch(() => undefined);
   if (task && id === props.id) openTask.value = task;
 });

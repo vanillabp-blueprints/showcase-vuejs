@@ -89,5 +89,6 @@ export const de: Partial<Texts> = {
   caseNotLoaded: 'Der Vorgang konnte nicht geladen werden.',
   caseHasNoPage: 'Das Modul hat keine Seite für diesen Vorgang.',
   caseChangedBy: '{user} hat diesen Vorgang geändert.',
+  taskChangedBy: '{user} hat diese Aufgabe geändert.',
   giveBack: 'Zurückgeben',
 };
