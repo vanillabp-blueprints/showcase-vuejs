@@ -3,6 +3,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const reviewFormFile = fileURLToPath(new URL('../test-app/module/ReviewForm.vue', import.meta.url));
+// The drop-down is searchable, so it is a combobox whose entries open in a list.
+const choose = async (page: import('@playwright/test').Page, label: string, entry: string) => {
+  await page.getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: entry, exact: true }).click();
+};
 const heading = (page: import('@playwright/test').Page) => page.getByTestId('form-heading');
 
 test('DS-003 the dev shell shows the user task the simulator reports, not sample data', async ({ page }) => {
@@ -13,29 +18,28 @@ test('DS-003 the dev shell shows the user task the simulator reports, not sample
 
 test('DS-003 the drop-down lists the user tasks of the simulator, newest first, in blocks of 20', async ({ page }) => {
   await page.goto('/tasks');
-  const select = page.getByLabel('User task');
-  await expect(select.locator('option')).toHaveCount(1 + 20);
-  await expect(select.locator('option').nth(1)).toHaveText('Approve the contract');
-  await expect(select.locator('option').nth(2)).toHaveText('Review the contract');
+  await page.getByRole('combobox', { name: 'User task' }).click();
+  // The list draws only the entries in view, so the blocks are counted by what the dev shell asked for, see DS-021.
+  const options = page.getByRole('option');
+  await expect(options.nth(0)).toHaveText('Approve the contract');
+  await expect(options.nth(1)).toHaveText('Review the contract');
   await page.getByRole('button', { name: 'More' }).click();
-  await expect(select.locator('option')).toHaveCount(1 + 22);
   await expect(page.getByRole('button', { name: 'More' })).toBeHidden();
 });
 
 test('DS-004 the dev shell switches between user tasks, and between user tasks and cases', async ({ page }) => {
   await page.goto('/tasks');
-  await expect(page.getByLabel('User task').locator('option').nth(1)).toHaveText('Approve the contract');
-  await page.getByLabel('User task').selectOption({ label: 'Review the contract' });
+  await choose(page, 'User task', 'Review the contract');
   await expect(page).toHaveURL(/\/tasks\/task-review$/);
   await expect(heading(page)).toHaveText('Review: Review the contract');
 
-  await page.getByLabel('User task').selectOption({ label: 'Approve the contract' });
+  await choose(page, 'User task', 'Approve the contract');
   await expect(page).toHaveURL(/\/tasks\/task-approve$/);
   await expect(heading(page)).toHaveText('Approve: Approve the contract');
 
   await page.getByRole('link', { name: 'Cases' }).click();
   await expect(page).toHaveURL(/\/workflows$/);
-  await page.getByLabel('Case').selectOption({ label: 'Contract 4711' });
+  await choose(page, 'Case', 'Contract 4711');
   await expect(page).toHaveURL(/\/workflows\/case-1$/);
   await expect(heading(page)).toHaveText('Case: Contract 4711');
 });
@@ -244,10 +248,52 @@ test('DS-015 the drop-down asks for user tasks and cases with the primary filter
     if (request.method() === 'POST' && /\/official-api\/gui\/api\/v1\/(usertask|workflow)$/.test(request.url())) modes.push(`${new URL(request.url()).pathname.split('/').pop()}:${request.postDataJSON().mode}`);
   });
   await page.goto('/tasks');
-  await expect(page.getByLabel('User task').locator('option')).toHaveCount(1 + 20);
+  await expect(page.getByRole('combobox', { name: 'User task' })).toBeVisible();
   await page.getByRole('link', { name: 'Cases' }).click();
-  await expect(page.getByLabel('Case').locator('option')).toHaveCount(1 + 1);
+  await expect(page.getByRole('combobox', { name: 'Case' })).toBeVisible();
   expect(modes).toEqual(['usertask:All', 'workflow:All']);
   await expect(page.getByLabel(/filter/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /open|in progress|without follow/i })).toHaveCount(0);
+});
+
+test('DS-017 the dev shell calls the data entry of the module, draws the component handed over for the name it returns, and shows a note for a name without one', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(heading(page)).toHaveText('Review: Review the contract');
+  await page.goto('/tasks/task-filler-18');
+  await expect(page.getByRole('status')).toContainText('No component was handed over for the web component "test-module-review--unhanded--form"');
+  await page.goto('/workflows/case-1');
+  await expect(page.locator('test-module-review--case--page')).toHaveCount(1);
+});
+
+test('DS-020 a web component name without the prefix of the module is refused with the note of the cockpit, and nothing is drawn', async ({ page }) => {
+  await page.goto('/tasks/task-filler-19');
+  await expect(page.getByRole('status')).toHaveText(
+    'The module test-module named the web component other-module-review--foreign--form, which the cockpit does not accept. A name of this module has to start with test-module-.',
+  );
+  await expect(page.locator('other-module-review--foreign--form')).toHaveCount(0);
+});
+
+test('DS-021 the drop-down is searchable by name, also for entries of the blocks not yet loaded', async ({ page }) => {
+  await page.goto('/tasks');
+  const combobox = page.getByRole('combobox', { name: 'User task' });
+  await combobox.click();
+  await combobox.fill('Filler 20');
+  await expect(page.getByRole('option')).toHaveText(['Filler 20']);
+  await page.getByRole('option', { name: 'Filler 20', exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks\/task-filler-20$/);
+});
+
+test('DS-021 the drop-down loads its entries in blocks of 20 and sorts them by createdAt, the newest first', async ({ page }) => {
+  const asked: { pageSize: number; pageNumber: number; sort: string; sortAscending: boolean }[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/official-api\/gui\/api\/v1\/usertask$/.test(request.url())) asked.push(request.postDataJSON());
+  });
+  await page.goto('/tasks');
+  await page.getByRole('combobox', { name: 'User task' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('button', { name: 'More' })).toBeHidden();
+  expect(asked.map(({ pageSize, pageNumber, sort, sortAscending }) => ({ pageSize, pageNumber, sort, sortAscending }))).toEqual([
+    { pageSize: 20, pageNumber: 0, sort: 'createdAt', sortAscending: false },
+    { pageSize: 20, pageNumber: 1, sort: 'createdAt', sortAscending: false },
+  ]);
 });

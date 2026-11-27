@@ -9,3 +9,5 @@ export const bodyPartName = 'test-module-review--areas--body';
 export const informationPartName = 'test-module-review--areas--information';
 export const actionsPartName = 'test-module-review--areas--actions';
 export const headerButtonName = 'test-module-header--button';
+export const foreignName = 'other-module-review--foreign--form';
+export const unhandedName = 'test-module-review--unhanded--form';

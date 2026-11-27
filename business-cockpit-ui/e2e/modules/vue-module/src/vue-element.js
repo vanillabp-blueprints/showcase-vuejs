@@ -1,5 +1,6 @@
 import { createApp, h, reactive } from 'vue';
 import { defineBcElement } from '@acme/bc-module-kit';
+import { partStyle } from './part-style.js';
 
 const appsOfShadowRoots = new WeakMap();
 
@@ -7,8 +8,11 @@ const appsOfShadowRoots = new WeakMap();
 export function defineVueElement(name, Component) {
   defineBcElement(name, {
     mount(shadowRoot, props) {
+      // A <style> block of a component would land in the page, so the style of the module is written here, in front of the component.
+      const style = document.createElement('style');
+      style.textContent = partStyle;
       const container = document.createElement('div');
-      shadowRoot.append(container);
+      shadowRoot.append(style, container);
       const state = reactive({ ...props });
       const app = createApp({ render: () => h(Component, state) });
       app.mount(container);

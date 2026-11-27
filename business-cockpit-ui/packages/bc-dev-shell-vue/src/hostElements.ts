@@ -4,13 +4,17 @@ import { answerRequests } from '@acme/bc-module-host';
 import type { ShellActions } from './shellActions.js';
 
 const componentOfName = new Map<string, Component>();
+let styleOfModule = '';
 const appsOfShadowRoots = new WeakMap<ShadowRoot, { app: App; state: Record<string, unknown> }>();
 
 const defineHostElement = (name: string) =>
   defineBcElement(name, {
     mount(shadowRoot, props) {
+      // The style of the module comes first, as the module's own web component writes it.
+      const style = document.createElement('style');
+      style.textContent = styleOfModule;
       const container = document.createElement('div');
-      shadowRoot.append(container);
+      shadowRoot.append(style, container);
       const state = reactive({ ...props });
       const app = createApp({ render: () => h(componentOfName.get(name)!, state) });
       app.mount(container);
@@ -37,4 +41,9 @@ export function createPartElement(name: string, component: Component, properties
   Object.assign(element, properties);
   answerRequests(element, actions.byName, actions.whenUnknown);
   return element;
+}
+
+/** The style text of the module, which every part writes into its shadow root. */
+export function useStyleOfModule(style: string): void {
+  styleOfModule = style;
 }

@@ -1,10 +1,10 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue';
-import { VApp, VAppBar, VBtn, VMain, VSelect } from 'vuetify/components';
-import { createPageBus, propertiesOfPart } from '@acme/bc-module-host';
+import { VApp, VAppBar, VAutocomplete, VBtn, VMain, VSelect } from 'vuetify/components';
+import { createPageBus, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused } from '@acme/bc-module-host';
 import type { BcPageParts, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
 import { AREA_ALL } from '@acme/bc-module-kit';
 import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadChosenUserId, loadCurrentUser, loadUsers, loadBlockOfWorkflows, loadUserTask, loadWorkflow, type BlockOf } from './devShellClients.js';
-import { createPartElement } from './hostElements.js';
+import { createPartElement, useStyleOfModule } from './hostElements.js';
 import { languagesOfCockpit } from './languages.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { createShellActions } from './shellActions.js';
@@ -44,12 +44,15 @@ export const DevShellApp = defineComponent({
     components: { type: Object as PropType<Record<string, Component>>, required: true },
     /** The data entry of the module which names the web components for the header, asked with the user chosen. */
     header: { type: Function as PropType<HeaderFunction>, default: undefined },
+    /** The style text of the module's components, which each part writes into its shadow root. */
+    style: { type: String, default: '' },
     /** The language the dev shell starts in; the developer chooses another one in the header. */
     language: { type: String, default: 'en' },
   },
   setup(props) {
     connectToSimulator(props.simulatorAddress);
     installShellStyle();
+    useStyleOfModule(props.style);
     const language = ref(props.language);
     const address = ref(parseAddress(location.pathname));
     const entries = ref<EntryOfList[]>([]);
@@ -90,6 +93,10 @@ export const DevShellApp = defineComponent({
       hasMore.value = block.hasMore;
       nextPage.value += 1;
     };
+    // A search looks at every entry, so the blocks not yet loaded are loaded first.
+    const searchFor = async (searched: string | null) => {
+      while (searched && hasMore.value) await loadMore();
+    };
     const startList = async () => {
       entries.value = [];
       nextPage.value = 0;
@@ -113,7 +120,15 @@ export const DevShellApp = defineComponent({
         note.value = `The module ${props.workflowModuleId} has no ${isTask ? 'form' : 'page'} for this ${isTask ? 'user task' : 'case'}.`;
         return;
       }
-      for (const [area, name] of Object.entries(areasOf(parts))) {
+      const areas = areasOf(parts);
+      // The cockpit draws nothing of a page with a name of another module, and says so with this note.
+      const prefix = prefixWithHyphenOf(props.workflowModuleId);
+      const refused = Object.values(areas).find((name) => whyNameIsRefused(name, prefix, []) !== undefined);
+      if (refused !== undefined) {
+        note.value = `The module ${props.workflowModuleId} named the web component ${refused}, which the cockpit does not accept. A name of this module has to start with ${prefix}.`;
+        return;
+      }
+      for (const [area, name] of Object.entries(areas)) {
         const component = props.components[name];
         if (component === undefined) {
           note.value = `No component was handed over for the web component "${name}".`;
@@ -179,14 +194,20 @@ export const DevShellApp = defineComponent({
           ...kindsOfAddress.map(({ kind: shown, label, path }) =>
             h(VBtn, { href: path, variant: 'text', 'aria-current': kind() === shown ? 'page' : undefined, onClick: (event: Event) => { event.preventDefault(); goTo(path); } }, () => label)),
           h(
-            'select',
-            { 'aria-label': kind() === 'tasks' ? 'User task' : 'Case', value: address.value.id ?? '', onChange: (event: Event) => goTo(addressOf(kind(), (event.target as HTMLSelectElement).value)) },
-            [
-              h('option', { value: '' }, '-'),
-              ...entries.value.map((entry) => h('option', { value: entry.id }, entry.title[language.value] ?? entry.title.en ?? entry.id)),
-            ],
+            VAutocomplete,
+            {
+              class: 'dev-shell-entry',
+              label: kind() === 'tasks' ? 'User task' : 'Case',
+              items: entries.value.map((entry) => ({ value: entry.id, title: entry.title[language.value] ?? entry.title.en ?? entry.id })),
+              modelValue: address.value.id ?? null,
+              density: 'compact',
+              hideDetails: true,
+              clearable: true,
+              'onUpdate:modelValue': (chosen: string | null) => goTo(addressOf(kind(), chosen ?? '')),
+              'onUpdate:search': searchFor,
+            },
+            { 'append-item': () => (hasMore.value ? h(VBtn, { variant: 'text', block: true, onClick: loadMore }, () => 'More') : undefined) },
           ),
-          hasMore.value ? h('button', { type: 'button', onClick: loadMore }, 'More') : undefined,
         ]),
         h('div', { ref: headerPlace, class: 'dev-shell-header-parts' }),
         h('div', { style: { flex: 1 } }),
