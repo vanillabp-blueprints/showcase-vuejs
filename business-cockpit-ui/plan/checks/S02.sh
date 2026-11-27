@@ -33,9 +33,9 @@ const expected = {
   "packages/bc-module-host": ["bc-module-kit"],
   "packages/bc-theme": [],
   "packages/ui": ["bc-module-host", "bc-module-kit", "bc-theme"],
-  "packages/bc-dev-shell-vue": ["bc-module-kit", "bc-theme"],
-  "packages/bc-dev-shell-react": ["bc-module-kit", "bc-theme"],
-  "packages/bc-dev-shell-angular": ["bc-module-kit", "bc-theme"],
+  "packages/bc-dev-shell-vue": ["bc-module-host", "bc-module-kit", "bc-theme"],
+  "packages/bc-dev-shell-react": ["bc-module-host", "bc-module-kit", "bc-theme"],
+  "packages/bc-dev-shell-angular": ["bc-module-host", "bc-module-kit", "bc-theme"],
 };
 for (const [folder, names] of Object.entries(expected)) {
   const manifest = read(folder + "/package.json");

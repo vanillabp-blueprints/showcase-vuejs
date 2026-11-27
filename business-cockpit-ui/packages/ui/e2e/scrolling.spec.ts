@@ -14,7 +14,11 @@ const dragThroughList = (page: Page, step: number, andBack = true) =>
 type Measured = { heap: number; nodes: number };
 
 const measure = async (devTools: CDPSession): Promise<Measured> => {
-  await devTools.send('HeapProfiler.collectGarbage');
+  // One pass leaves garbage that only the next pass frees, and the pass is not finished when a busy machine answers early.
+  for (const _ of [1, 2, 3]) {
+    await devTools.send('HeapProfiler.collectGarbage');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   const { usedSize } = await devTools.send('Runtime.getHeapUsage');
   const { documents, nodes } = await devTools.send('Memory.getDOMCounters');
   return { heap: usedSize, nodes: documents + nodes };

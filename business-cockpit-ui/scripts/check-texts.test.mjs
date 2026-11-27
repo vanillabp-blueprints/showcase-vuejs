@@ -33,3 +33,9 @@ test('I18N-006 a missing key fails and names the file and the key', () => {
   assert.match(result.stderr, /de\.ts/);
   assert.match(result.stderr, /logout/);
 });
+
+test('I18N-006 the language files of the user interface miss no key', async () => {
+  const { missingKeys } = await import('./check-texts.mjs');
+  const folder = new URL('../packages/ui/src/locales', import.meta.url).pathname;
+  assert.deepEqual(await missingKeys(folder, 'en'), []);
+});

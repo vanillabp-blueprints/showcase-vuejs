@@ -204,6 +204,9 @@ test('NAV-035 the overview closes when the focus leaves both the name and the ov
   await expect(overview(page)).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(overview(page)).toBeHidden();
+  // The menu gives the focus back to the name as it closes, which must not open the overview again.
+  await page.waitForTimeout(500);
+  await expect(overview(page)).toBeHidden();
 });
 
 test.describe('on a touch screen', () => {

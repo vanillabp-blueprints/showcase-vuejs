@@ -38,5 +38,6 @@ if [ -d packages/ui/dist ]; then
 fi
 
 echo "== BE-006 and BE-031 backend tests"
-(cd "$backend" && mvn -o -q -B verify)
+types_library=$(cd packages/bc-types >/dev/null && pwd)
+(cd "$backend" && mvn -o -q -B verify -Dbc-types.local="$types_library")
 echo "S05 passes"

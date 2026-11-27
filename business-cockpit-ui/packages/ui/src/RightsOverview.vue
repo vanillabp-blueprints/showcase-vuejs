@@ -34,8 +34,10 @@ const closeSoon = () => {
 // Returning the focus to the name after Escape must not open the overview again either.
 let isTouching = false;
 let isReturningFocus = false;
+// Tab in the overview moves the focus on to the name; the name must not open the overview again, until the focus leaves it.
+let isClosedByLeavingFocus = false;
 const openUnlessDecidedElsewhere = () => {
-  if (!isTouching && !isReturningFocus) open();
+  if (!isTouching && !isReturningFocus && !isClosedByLeavingFocus) open();
 };
 const closeSoonUnlessTouching = () => {
   if (!isTouching) closeSoon();
@@ -49,7 +51,17 @@ const forgetTouch = () => setTimeout(() => (isTouching = false), 500);
 
 const isInsideOverview = (target: EventTarget | null) => target instanceof Node && !!card.value?.$el.contains(target);
 const closeWhenFocusLeavesBoth = ({ relatedTarget }: FocusEvent) => {
-  if (relatedTarget !== name.value && !isInsideOverview(relatedTarget)) isOpen.value = false;
+  if (relatedTarget === name.value || isInsideOverview(relatedTarget)) return;
+  isClosedByLeavingFocus = isOpen.value;
+  isOpen.value = false;
+};
+const closeWhenFocusLeavesName = (event: FocusEvent) => {
+  closeWhenFocusLeavesBoth(event);
+  isClosedByLeavingFocus = false;
+};
+const closeWhenTabLeavesOverview = () => {
+  isClosedByLeavingFocus = true;
+  isOpen.value = false;
 };
 const moveFocusIntoOverview = async (event: KeyboardEvent) => {
   if (!isOpen.value) return;
@@ -77,7 +89,7 @@ const givenByOf = (row: RightRow): string => (row.givenBy === givenByTheOrganisa
     @mouseenter="openUnlessDecidedElsewhere"
     @mouseleave="closeSoonUnlessTouching"
     @focus="openUnlessDecidedElsewhere"
-    @focusout="closeWhenFocusLeavesBoth"
+    @focusout="closeWhenFocusLeavesName"
     @pointerdown.passive="toggleOnTouch"
     @pointerup.passive="forgetTouch"
     @keydown.tab.exact="moveFocusIntoOverview"
@@ -93,6 +105,7 @@ const givenByOf = (row: RightRow): string => (row.givenBy === givenByTheOrganisa
         @mouseenter="open"
         @mouseleave="closeSoon"
         @focusout="closeWhenFocusLeavesBoth"
+        @keydown.tab="closeWhenTabLeavesOverview"
         @keydown.esc.stop="closeAndFocusName"
       >
         <div class="head">

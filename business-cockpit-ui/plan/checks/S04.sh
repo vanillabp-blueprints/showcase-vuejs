@@ -59,5 +59,6 @@ grep -q 'client-secret: ${OIDC_CLIENT_SECRET}' "$yaml"
 ! grep -q 'spa-default-file' "$yaml"
 
 echo "== the repository builds"
-(cd "$backend" && mvn -o -q -B verify -DskipTests)
+types_library=$(cd packages/bc-types >/dev/null && pwd)
+(cd "$backend" && mvn -o -q -B verify -DskipTests -Dbc-types.local="$types_library")
 echo "S04 passes"

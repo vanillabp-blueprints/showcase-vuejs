@@ -284,6 +284,18 @@ test('DS-021 the drop-down is searchable by name, also for entries of the blocks
   await expect(page).toHaveURL(/\/tasks\/task-filler-20$/);
 });
 
+test('DS-021 a search typed before the first block has come finds the entries of the later blocks too', async ({ page }) => {
+  await page.route('**/official-api/gui/api/v1/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  await page.goto('/tasks');
+  const combobox = page.getByRole('combobox', { name: 'User task' });
+  await combobox.click();
+  await combobox.fill('Filler 20');
+  await expect(page.getByRole('option', { name: 'Filler 20', exact: true })).toBeVisible();
+});
+
 test('DS-021 the drop-down loads its entries in blocks of 20 and sorts them by createdAt, the newest first', async ({ page }) => {
   const asked: { pageSize: number; pageNumber: number; sort: string; sortAscending: boolean }[] = [];
   page.on('request', (request) => {
@@ -355,11 +367,10 @@ test('DS-024 the start page lists the workflow modules the chosen user sees, and
 });
 
 test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {
-  const asked: string[] = [];
-  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  const askedForModules = page.waitForRequest((request) => new URL(request.url()).pathname === '/official-api/gui/api/v1/workflow-module');
   await page.goto('/');
   await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
-  expect(asked).toContain('/official-api/gui/api/v1/workflow-module');
+  await askedForModules;
 });
 
 test('DS-024 a user who sees no module is told so instead of an empty list', async ({ page }) => {

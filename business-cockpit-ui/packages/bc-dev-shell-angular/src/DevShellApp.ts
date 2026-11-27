@@ -313,9 +313,15 @@ export class DevShellApp {
     this.hasMore.set(block.hasMore);
   }
 
-  // A search looks at every entry, so the blocks not yet loaded are loaded first.
+  // A search looks at every entry, so the blocks not yet loaded are loaded first; one typed before the first block came is taken up when it has.
+  private searched = '';
   protected async searchFor(searched: string): Promise<void> {
-    while (searched && this.nextPage > 0 && this.hasMore()) await this.loadMore();
+    this.searched = searched;
+    await this.loadRestForSearch();
+  }
+
+  private async loadRestForSearch(): Promise<void> {
+    while (this.searched && this.nextPage > 0 && this.hasMore()) await this.loadMore();
   }
 
   private loadFirstBlock(): void {
@@ -324,7 +330,7 @@ export class DevShellApp {
     untracked(() => {
       this.entries.set([]);
       this.nextPage = 0;
-      void this.loadMore();
+      void this.loadMore().then(() => this.loadRestForSearch());
     });
   }
 

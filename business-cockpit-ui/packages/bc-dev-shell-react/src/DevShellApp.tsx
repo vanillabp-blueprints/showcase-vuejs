@@ -113,26 +113,32 @@ function DevShell({ simulatorAddress = '', workflowModuleId, userTaskForm, workf
     [workflowModuleId, components, pageBus, goTo],
   );
 
+  // The blocks are loaded in a row, so what the last one said is kept at once, not at the next render.
+  const hasMoreRef = useRef(false);
   const loadMore = useCallback(async () => {
     const block: BlockOf<EntryOfList> = await (kind === 'tasks' ? loadBlockOfUserTasks(nextPage.current) : loadBlockOfWorkflows(nextPage.current));
     nextPage.current += 1;
     setEntries((before) => [...before, ...block.entries]);
+    hasMoreRef.current = block.hasMore;
     setHasMore(block.hasMore);
   }, [kind]);
 
-  // A search looks at every entry, so the blocks not yet loaded are loaded first.
+  // A search looks at every entry, so the blocks not yet loaded are loaded first; one typed before the first block came is taken up when it has.
+  const searchedRef = useRef('');
+  const loadRestForSearch = useCallback(async () => {
+    while (searchedRef.current && nextPage.current > 0 && hasMoreRef.current) await loadMore();
+  }, [loadMore]);
   const searchFor = async (searched: string) => {
-    while (searched && nextPage.current > 0 && hasMoreRef.current) await loadMore();
+    searchedRef.current = searched;
+    await loadRestForSearch();
   };
-  const hasMoreRef = useRef(false);
-  hasMoreRef.current = hasMore;
 
   useEffect(() => {
     if (!isEntryKind(kind)) return;
     setEntries([]);
     nextPage.current = 0;
-    void loadMore();
-  }, [kind, loadMore]);
+    void loadMore().then(loadRestForSearch);
+  }, [kind, loadMore, loadRestForSearch]);
 
   const clearAreas = () => {
     pageBus.clear();

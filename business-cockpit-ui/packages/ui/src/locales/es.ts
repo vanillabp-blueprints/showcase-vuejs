@@ -103,4 +103,13 @@ export const es: Partial<Texts> = {
   notificationsWhere: 'Dónde le alcanzan los canales',
   notificationsNotLoaded: 'No se pudieron cargar los ajustes de las notificaciones.',
   notificationsNotStored: 'No se guardó el valor.',
+  rightsTitle: 'Roles y derechos',
+  rightsSentence: 'La organización le asigna roles. Los derechos deciden lo que puede hacer en una aplicación. Cada aplicación define sus propios derechos y los deriva de sus roles.',
+  rightName: 'Nombre',
+  rightKind: 'Tipo',
+  rightGivenBy: 'Otorgado por',
+  kindRole: 'Rol',
+  kindRight: 'Derecho',
+  givenByOrganisation: 'Organización',
+  noRightsKnown: 'No se conoce ningún rol ni derecho.',
 };

@@ -103,4 +103,13 @@ export const fr: Partial<Texts> = {
   notificationsWhere: 'Où les canaux vous joignent',
   notificationsNotLoaded: "Les réglages des notifications n'ont pas pu être chargés.",
   notificationsNotStored: "La valeur n'a pas été enregistrée.",
+  rightsTitle: 'Rôles et droits',
+  rightsSentence: "L'organisation vous attribue des rôles. Les droits déterminent ce que vous pouvez faire dans une application. Chaque application définit ses propres droits et les déduit de vos rôles.",
+  rightName: 'Nom',
+  rightKind: 'Type',
+  rightGivenBy: 'Attribué par',
+  kindRole: 'Rôle',
+  kindRight: 'Droit',
+  givenByOrganisation: 'Organisation',
+  noRightsKnown: 'Aucun rôle ni droit connu.',
 };

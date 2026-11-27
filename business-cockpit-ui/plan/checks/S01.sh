@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 echo "== PKG-019 the Maven repository logic (unit tests)"
 node --test scripts/*.test.mjs
 
-echo "== PKG-044 one npm repository, one lock file"
+echo "== PKG-044 one npm repository, one lock file (the three test modules of e2e/modules are no workspaces and keep their own)"
 node --input-type=module -e '
 import { readFileSync, readdirSync } from "node:fs";
 const root = JSON.parse(readFileSync("package.json", "utf8"));
@@ -16,7 +16,7 @@ const shells = readdirSync("packages").filter((name) => name.startsWith("bc-dev-
 if (shells.length !== 3) throw new Error("expected three dev shells, found " + shells);
 '
 test -f package-lock.json
-locks=$(find . -name package-lock.json -not -path '*/node_modules/*' | wc -l)
+locks=$(find . -name package-lock.json -not -path '*/node_modules/*' -not -path './e2e/modules/*' | wc -l)
 test "$locks" -eq 1 || { echo "expected one package-lock.json, found $locks"; exit 1; }
 
 echo "== PKG-062 generator pinned exactly, Node 24, generated folders ignored"
@@ -51,7 +51,8 @@ node --input-type=module -e '
 import { readFileSync } from "node:fs";
 const log = readFileSync(process.argv[1], "utf8");
 // The three dev shells are one step of the order, so their order among themselves is free.
-const steps = [["bc-types"], ["bc-module-kit"], ["bc-module-host"], ["bc-theme"], ["ui"], ["bc-dev-shell-vue", "bc-dev-shell-react", "bc-dev-shell-angular"], ["compare"]];
+// The module kit is plain JavaScript and has no build step.
+const steps = [["bc-types"], ["bc-module-host"], ["bc-theme"], ["ui"], ["bc-dev-shell-vue", "bc-dev-shell-react", "bc-dev-shell-angular"], ["compare"]];
 const positionOf = (name) => {
   const at = log.search(new RegExp("^> .*" + name + "@\\S+ build$", "m"));
   if (at < 0) throw new Error("workspace was not built: " + name);

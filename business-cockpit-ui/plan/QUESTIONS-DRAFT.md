@@ -62,13 +62,6 @@ Which key keeps the choice of the theme?
 
 Default taken: `bc:theme` with the value `system`, `light` or `dark`; no value means system. The choice sets `data-theme` on the root element (not set for system) and the Vuetify theme.
 
-## ASK-FLAKY-LOAD Full playwright suite has one or two load-timing failures per run
-
-Story: S59
-Date: 2026-11-27
-Default taken: tests that fail in the full run and pass alone (AUTH-006, SRCH-018, TF-017 back) are made stable by the final test story (S76): find the cause (parallel workers, heap measurement under load, tab closing, request count at startup), e.g. limit the workers for the memory and tab specs or make the assertions wait for a condition. Do not loosen what a test proves.
-Why this default: three full runs after S59 were never green with the same tests.
-Answer: open
 
 ## Q-DRAFT-DEV-SHELL-REPORT-IN-PROCESS (S67)
 

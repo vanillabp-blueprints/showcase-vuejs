@@ -67,11 +67,14 @@ test('TL-017 on mouse-over the candidate users column lists all persons, each wi
   await page.goto('/tasks');
   await expect(rowsOf(page)).toHaveCount(1);
 
-  await rowsOf(page).first().getByTestId('candidates-several').hover();
   const list = page.getByTestId('candidate-list');
-  await expect(list).toContainText('B. Boss');
-  await expect(list).toContainText('C. Cook');
-  await list.getByRole('button', { name: 'Remove C. Cook' }).click();
+  // A busy machine can close the hover list while the click still waits for it to hold still; then the mouse goes over the icon again.
+  await expect(async () => {
+    await rowsOf(page).first().getByTestId('candidates-several').hover();
+    await expect(list).toContainText('B. Boss');
+    await expect(list).toContainText('C. Cook');
+    await list.getByRole('button', { name: 'Remove C. Cook' }).click({ timeout: 3000 });
+  }).toPass();
 
   await expect.poll(() => changes).toEqual([
     expect.objectContaining({ method: 'PATCH', path: '/usertask/t1/assign', query: { unassign: 'true', userId: 'carl.cook' } }),

@@ -97,15 +97,21 @@ export const DevShellApp = defineComponent({
       hasMore.value = block.hasMore;
       nextPage.value += 1;
     };
-    // A search looks at every entry, so the blocks not yet loaded are loaded first.
-    const searchFor = async (searched: string | null) => {
-      while (searched && hasMore.value) await loadMore();
+    // A search looks at every entry, so the blocks not yet loaded are loaded first; one typed before the first block came is taken up when it has.
+    let searched: string | null = null;
+    const loadRestForSearch = async () => {
+      while (searched && nextPage.value > 0 && hasMore.value) await loadMore();
+    };
+    const searchFor = async (typed: string | null) => {
+      searched = typed;
+      await loadRestForSearch();
     };
     const startList = async () => {
       if (!isEntryKind(kind())) return;
       entries.value = [];
       nextPage.value = 0;
       await loadMore();
+      await loadRestForSearch();
     };
 
     const clearAreas = () => {

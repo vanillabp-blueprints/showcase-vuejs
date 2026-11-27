@@ -22,6 +22,9 @@ const openFromList = async (page: Page, title: string) => {
 };
 
 const backButton = (page: Page) => page.getByTestId('back-to-list');
+// The tab closes while the click is still being finished, which Playwright reports as an error of the click.
+const clickBackAndWaitForClose = (page: Page) =>
+  Promise.all([page.waitForEvent('close'), backButton(page).click().catch((error) => { if (!page.isClosed()) throw error; })]);
 
 test('TF-007 a click on the title opens the task in a tab of its own, the list stays and keeps its name', async ({ page, context }) => {
   await answerForAllTabs(context, [loanTask('t1', { assignee: berta })]);
@@ -63,7 +66,7 @@ test('TF-017 back to the list asks in a dialog of the cockpit only for the task 
 
   const theirs = await openFromList(page, 'Check theirs');
   await expect(backButton(theirs)).toBeVisible();
-  await Promise.all([theirs.waitForEvent('close'), backButton(theirs).click()]);
+  await clickBackAndWaitForClose(theirs);
 });
 
 test('TF-017 closing the task tab warns with beforeunload only for the task of the user', async ({ page, context }) => {
@@ -97,7 +100,7 @@ test('TF-018 back to the list focuses the list by its reference inside the click
   await expect(rowsOf(page)).toHaveCount(1);
 
   const opened = await openFromList(page, 'Check theirs');
-  await Promise.all([opened.waitForEvent('close'), backButton(opened).click()]);
+  await clickBackAndWaitForClose(opened);
   expect(await page.evaluate(() => (window as unknown as { focused: number }).focused)).toBe(1);
 });
 

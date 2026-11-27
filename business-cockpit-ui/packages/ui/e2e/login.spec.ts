@@ -114,6 +114,13 @@ test('AUTH-006 the user interface asks nothing in the background to stay logged 
 
   await page.goto('/');
   await expect(page.getByTestId('current-user')).toBeVisible();
+  // The start asks for the counts and the list after the user is known; the wait begins when the start has gone quiet.
+  const startIsQuiet = async () => {
+    const seen = requestsOfTheApp.length;
+    await page.waitForTimeout(500);
+    return seen === requestsOfTheApp.length;
+  };
+  await expect.poll(startIsQuiet).toBe(true);
   const afterTheStart = requestsOfTheApp.length;
   await page.waitForTimeout(3000);
 
