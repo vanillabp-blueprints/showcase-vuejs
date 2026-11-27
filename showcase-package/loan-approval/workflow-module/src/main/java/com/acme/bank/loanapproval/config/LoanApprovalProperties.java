@@ -1,0 +1,26 @@
+package com.acme.bank.loanapproval.config;
+
+import java.time.Duration;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * The durations of the business rules. The bank changes them from time to time, and a demo or a
+ * test runs them in seconds, so none of them is written into the code. A loan request which has
+ * started keeps the value it started with.
+ *
+ * @param promisedAnswer How long after the request the bank promises an answer. The unit is a day.
+ */
+@ConfigurationProperties("loan-approval")
+public record LoanApprovalProperties(
+    Duration promisedAnswer) {
+
+  public LoanApprovalProperties {
+
+    if (promisedAnswer == null) {
+      promisedAnswer = Duration.ofDays(5);
+    }
+
+  }
+
+}

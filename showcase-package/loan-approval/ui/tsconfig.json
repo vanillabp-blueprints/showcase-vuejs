@@ -10,9 +10,23 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
     "paths": {
+      "@loan-approval": ["./src/loan-approval.ts"],
+      "@shared": ["./src/shared/index.ts"],
+      "@shared/*": ["./src/shared/*"],
+      "@data/*": ["./src/data/*"],
+      "@start-form/*": ["./src/start-form/*"],
+      "@gui-client": ["./src/shared/api.ts"],
+      "@loan-approval-client": ["./src/generated/loan-approval/index.ts"],
       "@generated": ["./src/generated/process-driver/index.ts"]
     }
+  },
+  "vueCompilerOptions": {
+    "checkUnknownComponents": true,
+    "checkUnknownDirectives": true,
+    "checkUnknownEvents": true
   },
   "include": ["src/**/*.ts", "src/**/*.vue", "test/**/*.ts", "vite.config.ts"]
 }

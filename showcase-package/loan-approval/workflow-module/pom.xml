@@ -41,6 +41,11 @@
       The systems around the module come in as ports, one dependency each, with the business step
       which first needs it. Never an adapter: the application chooses them, like the BPMS adapter.
     -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>core-banking-port</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!--
       The interface of the API of the user interface, generated from '../gui-api/loan-approval.yaml'.
       'ApiController' implements it. The file is not in this module, because the process driver
@@ -76,6 +81,20 @@
       <groupId>com.acme.bank</groupId>
       <artifactId>loan-approval-test-driver</artifactId>
       <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The adapter of every port, over REST. It talks to the simulator, as it talks to the real system in production. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>core-banking-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The client of the simulator's own API, which tells whom the simulated cockpit shows the module. -->
+    <dependency>
+      <groupId>io.vanillabp.businesscockpit</groupId>
+      <artifactId>dev-shell-simulator-api-client</artifactId>
+      <version>${businesscockpit.version}</version>
       <scope>test</scope>
     </dependency>
     <!-- The client of the test API of the simulator. The tests ask it whether the simulator runs. -->
@@ -227,6 +246,12 @@
             <phase>pre-integration-test</phase>
             <configuration>
               <skip>${skipTests}</skip>
+              <!--
+                The jar of a snapshot carries a fixed old time, so the plugin takes the copy in
+                target/ for the newer file and keeps it. Overwriting makes the tests run the
+                simulator of this build.
+              -->
+              <overWriteSnapshots>true</overWriteSnapshots>
               <artifactItems>
                 <artifactItem>
                   <groupId>com.acme.bank</groupId>

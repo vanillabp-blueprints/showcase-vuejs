@@ -1,0 +1,53 @@
+// The names this module shares with its backend and with the cockpit. Plain constants and the
+// helper of the kit for the names of the web components: the data entries import this file, and a
+// data entry must not carry a framework.
+
+import { createElementNames } from '@acme/bc-module-kit';
+import { BUILD_ID, WORKFLOW_MODULE_ID } from './bc-build.js';
+
+/**
+ * The id of the workflow module. The cockpit serves the module below /wm/<id>/. It comes from
+ * `config.workflowModuleId` in package.json, through src/bc-build.js.
+ */
+export { WORKFLOW_MODULE_ID };
+
+/** The id of the BPMN process of a loan request, as the case list reports it. */
+export const BPMN_PROCESS_ID = 'loan_approval';
+
+/**
+ * The visual entry with the button and the start form. It is a file of its own. A cockpit loads
+ * it only when it draws its header, and only from the modules the user may see.
+ */
+export const START_FORM = 'StartForm';
+
+/**
+ * The group whose members see the button "Request a loan". A user of another group of the module
+ * sees the module, but not the button. The module checks nothing here: the cockpit only decides
+ * what the user sees.
+ */
+export const ADVISORS = 'ADVISORS';
+
+/**
+ * Builds the names of the web components: the prefix of the module id, the id of this build, and
+ * then a short name. A new build has new names, so it loads without a reload of the page.
+ */
+export const elementName = createElementNames(WORKFLOW_MODULE_ID, BUILD_ID);
+
+/**
+ * The web components of the visual entry. Neither shows a workflow or a user task, so their short
+ * names are custom ones.
+ */
+export const START_FORM_ELEMENTS = {
+  /** The button "Request a loan" in the header of the cockpit. */
+  button: elementName.custom('request-loan-button'),
+  /** The start form, which the cockpit shows in a modal dialog. */
+  form: elementName.custom('request-loan-form'),
+};
+
+/** The keys of the details a case reports. The backend writes them, and the columns of the case list read them. */
+export const DETAILS = {
+  customer: 'customer',
+  amount: 'amount',
+  status: 'status',
+  advisor: 'advisor',
+} as const;

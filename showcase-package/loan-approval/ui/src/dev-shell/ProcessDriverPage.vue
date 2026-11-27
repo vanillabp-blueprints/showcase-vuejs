@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { client, ProcessDriverApi, type Reached } from '@generated';
-import { textsOf } from '../shared/texts';
+import { textsOf } from '@shared';
 
 // The page of the dev shell "Process driver": the states come from the driver, never from a list
 // of its own, and a click brings a new case to the chosen state through the generated client.

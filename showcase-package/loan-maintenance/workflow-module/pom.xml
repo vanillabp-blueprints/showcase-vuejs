@@ -227,6 +227,12 @@
             <phase>pre-integration-test</phase>
             <configuration>
               <skip>${skipTests}</skip>
+              <!--
+                The jar of a snapshot carries a fixed old time, so the plugin takes the copy in
+                target/ for the newer file and keeps it. Overwriting makes the tests run the
+                simulator of this build.
+              -->
+              <overWriteSnapshots>true</overWriteSnapshots>
               <artifactItems>
                 <artifactItem>
                   <groupId>com.acme.bank</groupId>

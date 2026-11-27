@@ -5,7 +5,8 @@ info:
     The API of the workflow module 'loan-approval'. A person in a browser, a form of the module and the
     process driver use it. The build generates the interface 'LoanApprovalApi' for the controller of the
     workflow module (module 'server') and a client for the process driver (module 'client') from this file.
-    The paths of the tasks and the case pages come with the stories which bring them.
+    The start form behind the button 'Request a loan' in the header of the cockpit calls the two
+    operations 'customerOf' and 'requestLoan'.
   version: 1.0.0
 servers:
   - url: http://localhost:8090
@@ -26,8 +27,145 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ModuleStatus'
+  /loan-approval/api/customers/{customerNumber}:
+    get:
+      tags:
+        - loan-approval
+      operationId: customerOf
+      summary: Reads a customer from core banking, so the start form can show the name
+      parameters:
+        - name: customerNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The customer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerName'
+        '404':
+          description: There is no customer with this number
+  /loan-approval/api/loan-requests:
+    post:
+      tags:
+        - loan-approval
+      operationId: requestLoan
+      summary: Starts a loan request with what an advisor typed into the start form
+      description: >
+        The module reads the customer, creates the loan request with a new number, promises an
+        answer date and starts the process. The cockpit learns about the case from the module.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanRequest'
+      responses:
+        '201':
+          description: The loan request exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestedLoan'
+        '400':
+          description: A value is wrong. No loan request was created. The answer names each wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
 components:
   schemas:
+    CustomerName:
+      type: object
+      required:
+        - customerNumber
+        - name
+      properties:
+        customerNumber:
+          type: string
+        name:
+          type: string
+          description: First and last name
+    DocumentType:
+      type: string
+      enum:
+        - IDENTITY_DOCUMENT
+        - PROOF_OF_INCOME
+        - BANK_STATEMENTS
+        - COLLATERAL_DOCUMENT
+    DocumentHandedIn:
+      type: object
+      required:
+        - documentType
+        - archiveReference
+      properties:
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        archiveReference:
+          type: string
+          description: The reference number in the bank's document archive
+    LoanRequest:
+      type: object
+      required:
+        - requestedBy
+        - customerNumber
+        - amount
+        - termMonths
+        - purpose
+        - documents
+      properties:
+        requestedBy:
+          type: string
+          description: The user name of the advisor who presses the button
+        customerNumber:
+          type: string
+          description: 'C- and 6 digits'
+        amount:
+          type: number
+          description: EUR, 1000.00 to 250000.00
+        termMonths:
+          type: integer
+          description: 12 to 120
+        purpose:
+          type: string
+          description: Free text, at most 200 characters
+        documents:
+          type: array
+          description: At least one row
+          items:
+            $ref: '#/components/schemas/DocumentHandedIn'
+    RequestedLoan:
+      type: object
+      required:
+        - loanRequestNumber
+      properties:
+        loanRequestNumber:
+          type: string
+          description: 'LR-<year>-<6 digits>'
+    Problem:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+          description: The field of the form, for example amount
+        code:
+          type: string
+          description: What is wrong, for example OUT_OF_RANGE
+    Refusal:
+      type: object
+      required:
+        - problems
+      properties:
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/Problem'
     ModuleStatus:
       type: object
       required:

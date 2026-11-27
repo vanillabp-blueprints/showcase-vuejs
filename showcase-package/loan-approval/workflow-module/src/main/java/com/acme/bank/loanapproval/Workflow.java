@@ -1,14 +1,39 @@
 package com.acme.bank.loanapproval;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.acme.bank.loanapproval.model.Aggregate;
+
+import io.vanillabp.spi.process.ProcessService;
+
 /**
  * Outgoing half of the contact with the BPMS: the application tells the process what happened.
- * The only class which will hold the {@code ProcessService}. The business steps add their
- * methods here.
+ * The only class which holds the {@code ProcessService}. The business steps add their methods
+ * here.
+ *
+ * @see <a href="https://github.com/vanillabp/spi-for-java/wiki/Wiring-a-process">Wire up a
+ *      process</a>
  */
 @Component
 @Transactional
 public class Workflow {
+
+  @Autowired
+  private ProcessService<Aggregate> bpms;
+
+  /**
+   * A loan was requested. VanillaBP saves the aggregate and starts the process in the same
+   * transaction, so a case without its aggregate cannot happen.
+   *
+   * @param loanRequest The new loan request.
+   */
+  public void loanRequested(
+      final Aggregate loanRequest) {
+
+    bpms.startWorkflow(loanRequest);
+
+  }
+
 }

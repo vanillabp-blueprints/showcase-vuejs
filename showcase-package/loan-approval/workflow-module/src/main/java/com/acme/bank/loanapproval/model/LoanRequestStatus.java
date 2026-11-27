@@ -1,0 +1,47 @@
+package com.acme.bank.loanapproval.model;
+
+/**
+ * Where a loan request stands, in the words people see in the case list and on the case page.
+ * The statuses come with the steps of the process which set them.
+ */
+public enum LoanRequestStatus {
+
+  /** The advisor has to call the customer. */
+  REQUESTED("Requested", "Angefragt");
+
+  private final String english;
+
+  private final String german;
+
+  LoanRequestStatus(
+      final String english,
+      final String german) {
+
+    this.english = english;
+    this.german = german;
+
+  }
+
+  /**
+   * The status in English, the default language.
+   *
+   * @return The text.
+   */
+  public String english() {
+
+    return english;
+
+  }
+
+  /**
+   * The status in German.
+   *
+   * @return The text.
+   */
+  public String german() {
+
+    return german;
+
+  }
+
+}

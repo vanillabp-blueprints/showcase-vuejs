@@ -98,8 +98,19 @@ cd loan-approval/ui && npm install && npm run start          # http://127.0.0.1:
 cd loan-maintenance/ui && npm install && npm run start       # http://127.0.0.1:5176
 ```
 
-The dev shell page "Process driver" brings a new case to a state of its process. `npm test` runs
-the tests of the parts.
+The dev shell page "Process driver" brings a new case to a state of its process.
+
+In the dev shell of `loan-approval` choose the user `alice` in the header. She sees the button
+"Request a loan", and the form of requirement 5.1 opens from it. Choose `john` or `lea` and the
+button is gone. The customer numbers of the simulated core banking are `C-100001` to `C-100008`.
+The form needs the application with `npm run start` pointing at it (default `127.0.0.1:8090`, set
+`WORKFLOW_MODULE_ADDRESS` for another address) and the simulator on port 8079.
+
+`npm test` in `loan-approval/ui` builds the parts, runs the unit tests and the browser tests. One
+browser test loads the built parts like the cockpit does, with the module API answered in the
+browser. The other one starts the simulator, the application and the dev shell on free ports and
+fills the form in Chromium against them, so run `mvn verify` first, which builds the two jars.
+On a new machine run `npx playwright install chromium` once.
 
 ---
 

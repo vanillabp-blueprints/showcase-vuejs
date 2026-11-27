@@ -75,10 +75,14 @@
       <version>${businesscockpit.version}</version>
       <scope>test</scope>
     </dependency>
+    <!--
+      The adapters of the systems around the application talk REST with it. A declaration with
+      the scope 'test' here would win over the compile scope the adapters bring, and the
+      application would start without the HTTP client.
+    -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-restclient</artifactId>
-      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.awaitility</groupId>

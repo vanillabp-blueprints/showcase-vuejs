@@ -1,6 +1,11 @@
 package com.acme.bank.externalsystems.corebanking.rest;
 
+import java.util.Optional;
+
+import org.springframework.web.client.HttpClientErrorException;
+
 import com.acme.bank.externalsystems.corebanking.CoreBanking;
+import com.acme.bank.externalsystems.corebanking.Customer;
 import com.acme.bank.externalsystems.corebanking.api.client.CoreBankingClient;
 
 /**
@@ -17,14 +22,37 @@ public class CoreBankingRestAdapter implements CoreBanking {
 
   }
 
-  /**
-   * The generated client, which the operations of the port call.
-   *
-   * @return The client of the core banking.
-   */
-  protected CoreBankingClient client() {
+  @Override
+  public Optional<Customer> customer(
+      final String customerNumber) {
 
-    return client;
+    try {
+
+      final var found = client.getCustomer(customerNumber);
+      final var address = found.address();
+      return Optional.of(new Customer(
+          found.customerNumber(),
+          found.firstName(),
+          found.lastName(),
+          found.dateOfBirth(),
+          found.phone(),
+          found.email(),
+          found
+              .preferredLanguage()
+              .getValue(),
+          new Customer.Address(address.street(), address.postalCode(), address.city(), address.country()),
+          found.advisor(),
+          found
+              .currentAccounts()
+              .stream()
+              .map(account -> account.iban())
+              .toList()));
+
+    } catch (HttpClientErrorException.NotFound unknown) {
+
+      return Optional.empty();
+
+    }
 
   }
 

@@ -42,7 +42,7 @@ Answer: open
 
 Story: S01
 Date: 2026-11-27
-Default taken: every port of `external-systems` is an interface without methods, every adapter wires itself with the generated client and implements nothing yet, and the simulator plays no system. The operations come with the story which first needs them. The only part of each module for the cockpit is the dev shell page "Process driver", which brings a case to the state `MODULE_READY` ("the module answers"). The empty models have a start and an end event; the end events carry no business name.
+Default taken: every port of `external-systems` is an interface without methods (except core banking, which reads a customer), every adapter wires itself with the generated client and implements what its port offers, and the simulator plays the systems whose operations a step calls. The operations come with the story which first needs them. The only part of each module for the cockpit is the dev shell page "Process driver", which brings a case to the state `MODULE_READY` ("the module answers"). The empty models have a start and an end event; the end events carry no business name.
 Why this default: the story says "nothing in the modules which only a later story uses".
 Answer: open
 
@@ -52,4 +52,44 @@ Story: S01
 Date: 2026-11-27
 Default taken: `application-camunda8.yaml`, `application-operaton.yaml` and `application-cibseven.yaml` come from the blueprint. For camunda8 the address of the cluster (`rest-address`) stays `http://localhost:8080`, which is the address of the cockpit in development; point it at the cluster for a manual test.
 Why this default: the build and the tests use only camunda7 (PROMPT.md).
+Answer: open
+
+## ASK-008 Who may request a loan, checked by the module?
+
+Story: S02
+Date: 2026-11-27
+Default taken: only the header button is limited to `ADVISORS`. The endpoint `POST /loan-approval/api/loan-requests` does not check the group of the caller, because the cockpit forwards the request without handing the module a verified user. The form sends the user name of the advisor in the field `requestedBy`, and the module keeps it as the requester. The module does not trust it for rights.
+Why this default: requirement 11.6 limits the button, not the call. A check in the module needs the cockpit to pass the identity of the user on, which this job does not build.
+Answer: open
+
+## ASK-009 The "Call customer" task exists without form and rules
+
+Story: S02
+Date: 2026-11-27
+Default taken: the model copy has the user task `Task_CallCustomer` with the form key `callCustomer` and a task method which does nothing, followed by an end event without a name. The task has no title, no assignment, no due date and no form yet. The cockpit shows it under the name of the task in the model.
+Why this default: the story ends the process after the call and names the task without its rules. The rules of the task come with the next story.
+Answer: open
+
+## ASK-010 The module's UI is not served by the application yet
+
+Story: S02
+Date: 2026-11-27
+Default taken: the built parts (`bc-manifest.json` with `Header`, `StartForm` and `WorkflowList`) are produced by `npm run build` in `loan-approval/ui` and tested in a browser, and the dev shell shows them. The application does not serve them yet: `/loan-approval/bc-manifest.json` answers 404, so the real cockpit shows no button and no columns of this module until the UI jar is built and put into the application (blueprint `cockpit-user-task-application`).
+Why this default: the story asks for the parts in the dev shell. Packaging the UI as a jar is a delivery step of its own.
+Answer: open
+
+## ASK-011 Who is the initiator of a report
+
+Story: S02
+Date: 2026-11-27
+Default taken: `initiator-source` stays `system`, so every report of a loan request names the system as the initiator, also the first one which an advisor caused. The advisor who requested the loan is kept on the loan request (`requestedBy`, `requestedAt`).
+Why this default: the notification rule for the requester (the cockpit does not notify the person who caused a change) belongs to the tasks, and the initiator of each report needs the user of each action.
+Answer: open
+
+## ASK-012 The amount in the case list is a text per language
+
+Story: S02
+Date: 2026-11-27
+Default taken: the amount and the status of a loan request go into the details of the case as `{en, de}` texts, such as "25,000.00 EUR" and "25.000,00 EUR", and the columns have the type `i18n`. A column of this kind sorts and filters by that text, not by the number.
+Why this default: requirement 4 says the cockpit shows amounts with a thousands separator in the language of the user, and the cockpit has no money column.
 Answer: open

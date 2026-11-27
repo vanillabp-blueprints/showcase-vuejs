@@ -7,7 +7,10 @@ package com.acme.bank.testdriver.loanapproval;
 public enum ProcessState {
 
   /** The module is up and answers through its API. Nothing waits for a person. */
-  MODULE_READY(ModuleAnswersStep.class);
+  MODULE_READY(ModuleAnswersStep.class),
+
+  /** An advisor requested a loan. The case has the status Requested. */
+  LOAN_REQUESTED(LoanRequestedStep.class);
 
   private final Class<? extends Step> finishedBy;
 

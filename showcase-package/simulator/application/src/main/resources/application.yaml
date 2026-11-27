@@ -14,6 +14,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+# Every simulated system answers below a path of its own, the one the application names in the
+# base-url of the adapter of this system.
+openapi:
+  coreBanking:
+    base-path: /core-banking
 # The users the simulated cockpit knows. The dev shell simulator refuses to start without one. A
 # dev shell lets you switch between them. The first one is the default.
 dev-shell-simulator:
@@ -22,6 +27,11 @@ dev-shell-simulator:
       email: alice@example.com
       first-name: Alice
       last-name: Adler
+      groups: ADVISORS
+    - id: erin
+      email: erin@example.com
+      first-name: Erin
+      last-name: Engel
       groups: ADVISORS
     - id: lea
       email: lea@example.com
@@ -38,6 +48,11 @@ dev-shell-simulator:
       first-name: Bob
       last-name: Berger
       groups: RISK_TEAM
+    - id: carol
+      email: carol@example.com
+      first-name: Carol
+      last-name: Cerny
+      groups: RISK_TEAM,APPROVERS
     - id: dave
       email: dave@example.com
       first-name: Dave
@@ -48,6 +63,11 @@ dev-shell-simulator:
       first-name: Grace
       last-name: Gruber
       groups: RISK_MANAGERS
+    - id: john
+      email: john@example.com
+      first-name: John
+      last-name: Jaeger
+      groups: ""
 logging:
   level:
     com.acme.bank.simulator: INFO

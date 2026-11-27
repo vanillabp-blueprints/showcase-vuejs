@@ -34,3 +34,96 @@ const texts = {
  * @param language The language code the cockpit set on the part.
  */
 export const textsOf = (language: string) => texts[language as Language] ?? texts.en;
+
+const startFormTexts = {
+  en: {
+    requestLoan: 'Request a loan',
+    title: 'Request a loan',
+    customerNumber: 'Customer number',
+    customerNumberHint: 'C- and 6 digits, for example C-100001',
+    amount: 'Amount in EUR',
+    amountHint: '1,000.00 to 250,000.00',
+    termMonths: 'Term in months',
+    termMonthsHint: '12 to 120',
+    purpose: 'Purpose',
+    purposeHint: 'At most 200 characters',
+    documents: 'Documents handed in',
+    documentType: 'Document type',
+    archiveReference: 'Reference in the document archive',
+    addDocument: 'Add a document',
+    removeDocument: 'Remove',
+    request: 'Request',
+    cancel: 'Cancel',
+    sending: 'Sending…',
+    created: 'The loan request was created. Its number is',
+    refusedByModule: 'The loan request was not accepted. Please check the marked fields.',
+    failed: 'The loan service did not answer. Please try again.',
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Identity document',
+      PROOF_OF_INCOME: 'Proof of income',
+      BANK_STATEMENTS: 'Bank statements',
+      COLLATERAL_DOCUMENT: 'Collateral document',
+    },
+    problems: {
+      MISSING: 'This field is required.',
+      WRONG_FORMAT: 'The customer number is C- and 6 digits.',
+      UNKNOWN: 'There is no customer with this number.',
+      OUT_OF_RANGE: 'The value is out of range.',
+      TOO_LONG: 'The text is too long.',
+      INCOMPLETE: 'Every row needs a document type and a reference.',
+      AT_LEAST_ONE: 'Add at least one document.',
+    },
+    amountRange: 'The amount is between 1,000.00 and 250,000.00 EUR.',
+    termRange: 'The term is between 12 and 120 months.',
+  },
+  de: {
+    requestLoan: 'Kredit beantragen',
+    title: 'Kredit beantragen',
+    customerNumber: 'Kundennummer',
+    customerNumberHint: 'C- und 6 Ziffern, zum Beispiel C-100001',
+    amount: 'Betrag in EUR',
+    amountHint: '1.000,00 bis 250.000,00',
+    termMonths: 'Laufzeit in Monaten',
+    termMonthsHint: '12 bis 120',
+    purpose: 'Verwendungszweck',
+    purposeHint: 'Höchstens 200 Zeichen',
+    documents: 'Abgegebene Unterlagen',
+    documentType: 'Art der Unterlage',
+    archiveReference: 'Nummer im Dokumentenarchiv',
+    addDocument: 'Unterlage hinzufügen',
+    removeDocument: 'Entfernen',
+    request: 'Beantragen',
+    cancel: 'Abbrechen',
+    sending: 'Wird gesendet…',
+    created: 'Der Kreditantrag wurde angelegt. Seine Nummer ist',
+    refusedByModule: 'Der Kreditantrag wurde nicht angenommen. Bitte prüfen Sie die markierten Felder.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Ausweis',
+      PROOF_OF_INCOME: 'Einkommensnachweis',
+      BANK_STATEMENTS: 'Kontoauszüge',
+      COLLATERAL_DOCUMENT: 'Sicherheitenunterlage',
+    },
+    problems: {
+      MISSING: 'Dieses Feld ist erforderlich.',
+      WRONG_FORMAT: 'Die Kundennummer besteht aus C- und 6 Ziffern.',
+      UNKNOWN: 'Es gibt keinen Kunden mit dieser Nummer.',
+      OUT_OF_RANGE: 'Der Wert liegt außerhalb des erlaubten Bereichs.',
+      TOO_LONG: 'Der Text ist zu lang.',
+      INCOMPLETE: 'Jede Zeile braucht eine Art der Unterlage und eine Nummer.',
+      AT_LEAST_ONE: 'Fügen Sie mindestens eine Unterlage hinzu.',
+    },
+    amountRange: 'Der Betrag liegt zwischen 1.000,00 und 250.000,00 EUR.',
+    termRange: 'Die Laufzeit liegt zwischen 12 und 120 Monaten.',
+  },
+} as const;
+
+export type StartFormTexts = (typeof startFormTexts)['en'];
+
+/**
+ * The texts of the button and the start form for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const startFormTextsOf = (language: string | undefined): StartFormTexts =>
+  (startFormTexts[language as Language] ?? startFormTexts.en) as StartFormTexts;

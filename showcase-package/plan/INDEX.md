@@ -123,7 +123,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | Id | Title | Status | Check command |
 |----|-------|--------|---------------|
 | S01 | The service starts, connects to the cockpit and a user of the test groups logs in | done | `sh plan/checks/S01.sh` |
-| S02 | An advisor requests a loan with the header button and sees the case in the cockpit | open | `sh plan/checks/S02.sh` |
+| S02 | An advisor requests a loan with the header button and sees the case in the cockpit | done | `sh plan/checks/S02.sh` |
 | S03 | The advisor calls the customer and confirms | open | `sh plan/checks/S03.sh` |
 | S04 | The back office checks the documents of a loan request | open | `sh plan/checks/S04.sh` |
 | S05 | The credit check is a case of its own and reports a score to the loan request | open | `sh plan/checks/S05.sh` |

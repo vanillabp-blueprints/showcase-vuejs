@@ -1,25 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_loan_approval" targetNamespace="https://example.org/bpmn">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_loan_approval" targetNamespace="https://example.org/bpmn">
   <bpmn:process id="loan_approval" name="Loan approval" isExecutable="true">
-    <bpmn:startEvent id="Start_loan_approval" name="Loan requested">
-      <bpmn:outgoing>Flow_loan_approval</bpmn:outgoing>
+    <bpmn:startEvent id="Start_LoanRequested" name="Loan requested">
+      <bpmn:outgoing>F01</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:sequenceFlow id="Flow_loan_approval" sourceRef="Start_loan_approval" targetRef="End_loan_approval" />
-    <bpmn:endEvent id="End_loan_approval" name="Loan request ended">
-      <bpmn:incoming>Flow_loan_approval</bpmn:incoming>
+    <!-- The advisor of the customer calls the customer. The external form reference is the task definition. -->
+    <bpmn:userTask id="Task_CallCustomer" name="Call customer">
+      <bpmn:documentation>The advisor of the customer calls the customer to confirm the request. Due 1 day after the request.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition externalReference="callCustomer" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F01</bpmn:incoming>
+      <bpmn:outgoing>F03</bpmn:outgoing>
+    </bpmn:userTask>
+    <!-- The rest of the process comes with the steps which need it. For now the process ends after the call. -->
+    <bpmn:endEvent id="End_Temporary">
+      <bpmn:incoming>F03</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F01" sourceRef="Start_LoanRequested" targetRef="Task_CallCustomer" />
+    <bpmn:sequenceFlow id="F03" sourceRef="Task_CallCustomer" targetRef="End_Temporary" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
     <bpmndi:BPMNPlane id="Plane_loan_approval" bpmnElement="loan_approval">
-      <bpmndi:BPMNShape id="Shape_Start_loan_approval" bpmnElement="Start_loan_approval">
-        <dc:Bounds x="152" y="82" width="36" height="36" />
+      <bpmndi:BPMNShape id="Start_LoanRequested_di" bpmnElement="Start_LoanRequested">
+        <dc:Bounds x="92" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="55" y="423" width="110" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Shape_End_loan_approval" bpmnElement="End_loan_approval">
-        <dc:Bounds x="272" y="82" width="36" height="36" />
+      <bpmndi:BPMNShape id="Task_CallCustomer_di" bpmnElement="Task_CallCustomer">
+        <dc:Bounds x="160" y="360" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Edge_loan_approval" bpmnElement="Flow_loan_approval">
-        <di:waypoint x="188" y="100" />
-        <di:waypoint x="272" y="100" />
+      <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
+        <dc:Bounds x="312" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F01_di" bpmnElement="F01">
+        <di:waypoint x="128" y="400" />
+        <di:waypoint x="160" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F03_di" bpmnElement="F03">
+        <di:waypoint x="260" y="400" />
+        <di:waypoint x="312" y="400" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
