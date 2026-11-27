@@ -2,11 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { THEME_TOKENS } from '@acme/bc-types';
 import { answerTheCockpit } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
+import { names } from '../../../e2e/modules/react-module/src/names.js';
 
 const openTheCockpit = async (page: Page, modules: string[] = ['react-module']) => {
   await answerTheCockpit(page, []);
-  await serveTheModules(page, modules);
+  const { asked } = await serveTheModules(page, modules);
   await page.goto('/tasks');
+  return { asked };
 };
 
 const headerParts = (page: Page) => page.getByTestId('header-parts').locator('> *');
@@ -123,4 +125,39 @@ test('EXT-060 a toast lies above an open modal dialog, and a sticky one can be c
   await text.click();
   await expect(page.getByTestId('toast-error')).toBeHidden();
   await expect(page.locator('.dialog-place > *')).toBeVisible();
+});
+
+test('EXT-039 openDialog with element and entry loads that entry when it is not loaded yet, waits for the web component and shows it', async ({ page }) => {
+  const { asked } = await openTheCockpit(page);
+  await expect(headerParts(page)).toHaveCount(1);
+  expect(asked.some((path) => path.includes('RidePage'))).toBe(false);
+
+  const answer = askFrom(page, 'cockpit.openDialog', { entry: 'RidePage', element: names.workflow('TaxiRide', 'page'), data: {} });
+
+  const dialog = page.locator('.dialog-place > *');
+  await expect(dialog).toBeVisible();
+  expect(asked.some((path) => path.includes('RidePage'))).toBe(true);
+  await expect(dialog).toHaveJSProperty('localName', names.workflow('TaxiRide', 'page'));
+  await expect(dialog.locator('p')).toHaveText(/Ride of/);
+  await page.evaluate(() => document.querySelector('.dialog-place > *')!.dispatchEvent(
+    new CustomEvent('bc-request', { detail: { requestId: 'c', action: 'cockpit.closeDialog', args: {} } })));
+  await answer;
+});
+
+test('EXT-042 closeDialog is answered before the web component leaves the page, so the promise resolves and does not fail with DISCONNECTED', async ({ page }) => {
+  await openTheCockpit(page);
+  await openADialog(page);
+
+  const order = await page.evaluate(() => new Promise<string[]>((resolve) => {
+    const dialog = document.querySelector('.dialog-place > *')!;
+    const seen: string[] = [];
+    dialog.addEventListener('bc-response', (event) => {
+      seen.push(`answer ${JSON.stringify((event as CustomEvent).detail)} while ${dialog.isConnected ? 'connected' : 'removed'}`);
+      setTimeout(() => resolve(seen), 300);
+    });
+    dialog.dispatchEvent(new CustomEvent('bc-request', { detail: { requestId: 'close', action: 'cockpit.closeDialog', args: {} } }));
+  }));
+
+  expect(order).toEqual(['answer {"requestId":"close","ok":true} while connected']);
+  await expect(page.locator('.dialog-place > *')).toHaveCount(0);
 });

@@ -182,6 +182,37 @@ test('TF-016 EXT-056 a message sent with sendTo reaches receiveMessage of the na
   await expect(information.getByText('body: hello', { exact: true })).toHaveCount(1);
 });
 
+test('EXT-024 page.subscribe answers with a subscriptionId, and after page.unsubscribe the host delivers nothing more to it', async ({ page }) => {
+  await answerTasks(page, [reviewTask('t1')]);
+  await page.goto('/tasks/t1');
+  const send = area(page, 'body').getByRole('button', { name: 'Send hello' });
+  await expect(send).toBeVisible();
+
+  // The requests of the part, made on its element like the helper of the kit does.
+  const ask = (action: string, args: object = {}) => page.evaluate(([name, parameters]) => new Promise<{ ok: boolean; result?: { subscriptionId: string } }>((resolve) => {
+    const target = document.querySelector('[data-area="information"]')!.firstElementChild ?? document.querySelector('[data-area="information"]')!;
+    const listener = (event: Event) => { target.removeEventListener('bc-response', listener); resolve((event as CustomEvent).detail); };
+    target.addEventListener('bc-response', listener);
+    target.dispatchEvent(new CustomEvent('bc-request', { detail: { requestId: 'r', action: name, args: parameters } }));
+  }), [action, args] as [string, object]);
+  const received = () => page.evaluate(() => (window as unknown as { received: unknown[] }).received.length);
+  await page.evaluate(() => {
+    const target = document.querySelector('[data-area="information"]')!.firstElementChild ?? document.querySelector('[data-area="information"]')!;
+    (window as unknown as { received: unknown[] }).received = [];
+    target.addEventListener('bc-message', (event) => (window as unknown as { received: unknown[] }).received.push((event as CustomEvent).detail));
+  });
+
+  const subscribed = await ask('page.subscribe');
+  expect(subscribed.result?.subscriptionId).toBeTruthy();
+  await send.click();
+  await expect.poll(received).toBe(1);
+
+  expect(await ask('page.unsubscribe', { subscriptionId: subscribed.result!.subscriptionId })).toMatchObject({ ok: true });
+  await send.click();
+  await page.waitForTimeout(300);
+  expect(await received()).toBe(1);
+});
+
 test('TF-022 a message sent before the area subscribed arrives once it subscribes, none arrives after unsubscribe, kept ones are dropped when the page is left', async ({ page }) => {
   await answerTasks(page, [reviewTask('t1')]);
   await page.goto('/tasks/t1');
