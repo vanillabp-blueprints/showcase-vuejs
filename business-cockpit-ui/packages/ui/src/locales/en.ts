@@ -37,6 +37,7 @@ export const en: Texts = {
   filterDone: 'Done',
   primaryFilters: 'Primary filter',
   legend: 'Legend',
+  acknowledge: 'Acknowledge changes',
   legendNew: 'New',
   legendChanged: 'Changed',
   legendRemoved: 'Removed',

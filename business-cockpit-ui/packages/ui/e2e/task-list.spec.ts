@@ -268,13 +268,13 @@ test('TL-001 the status line offers the primary filters of the interview with sh
   await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:language': 'en' } });
   await page.goto('/tasks');
 
-  const buttons = statusLineOf(page).getByRole('button');
+  const buttons = statusLineOf(page).getByRole('group').getByRole('button');
   await expect(buttons).toHaveText([/^Open/, /^All open/, /^Closed/]);
 
   await page.unrouteAll();
   await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:language': 'de' } });
   await page.reload();
-  await expect(statusLineOf(page).getByRole('button')).toHaveText([/^Offen/, /^Alle offenen/, /^Erledigt/]);
+  await expect(statusLineOf(page).getByRole('group').getByRole('button')).toHaveText([/^Offen/, /^Alle offenen/, /^Erledigt/]);
 });
 
 test('TL-002 the list opens with the default primary filter of the interview', async ({ page }) => {

@@ -39,6 +39,26 @@ export const fetchRowsPage = async (
   return { rows: answer.userTasks, totalElements: answer.page.totalElements, serverTimestamp: answer.serverTimestamp };
 };
 
+// The rows of a page of the list when rows above it which the server no longer returns still take their place:
+// the page starts that many rows before the page of the server of the same number.
+export const fetchRowsPageShifted = async (
+  screen: ListScreen,
+  mode: PrimaryFilter,
+  searchQueries: SearchQuery[],
+  sort: Sort,
+  pageNumber: number,
+  initialTimestamp: string | undefined,
+  shift: number,
+): Promise<PageOfRows> => {
+  const start = pageNumber * pageSize - shift;
+  const firstPage = Math.floor(start / pageSize);
+  const offset = start - firstPage * pageSize;
+  const fetchPage = (number: number) => fetchRowsPage(screen, mode, searchQueries, sort, number, initialTimestamp);
+  if (offset === 0) return fetchPage(firstPage);
+  const [above, below] = await Promise.all([fetchPage(firstPage), fetchPage(firstPage + 1)]);
+  return { ...above, rows: [...above.rows, ...below.rows].slice(offset, offset + pageSize) };
+};
+
 export const maxSuggestions = 20;
 
 // Words of the reported data that contain the input; the server answers one more than shown, the most frequent first.

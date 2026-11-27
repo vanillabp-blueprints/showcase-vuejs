@@ -46,6 +46,7 @@ export type Texts = {
   filterDone: string;
   primaryFilters: string;
   legend: string;
+  acknowledge: string;
   legendNew: string;
   legendChanged: string;
   legendRemoved: string;

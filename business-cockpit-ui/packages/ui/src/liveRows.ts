@@ -45,6 +45,17 @@ export const mergeLiveWindow = ({ held, answered, events, marks, userId }: LiveW
   return { rows, marks: next };
 };
 
+// Rows the server no longer returns push the rows below them down. The window never holds more rows than its pages,
+// so the rows pushed out of its end are read again like every page the user scrolls to.
+export const fitToPages = (merged: { rows: UserTask[]; marks: Record<string, RowMark> }, pages: number, size: number) => {
+  const rows = merged.rows.slice(0, pages * size);
+  const marks = Object.fromEntries(rows.flatMap(({ id }) => (merged.marks[id] ? [[id, merged.marks[id]]] : [])));
+  return { rows, marks };
+};
+
+export const countOfMarked = (marks: Record<string, RowMark>, mark: RowMark): number =>
+  Object.values(marks).filter((one) => one === mark).length;
+
 export const chunksOf = <Row>(rows: Row[], size: number, firstPage: number): Record<number, Row[]> => {
   const pages: Record<number, Row[]> = {};
   for (let start = 0; start < rows.length; start += size) pages[firstPage + start / size] = rows.slice(start, start + size);

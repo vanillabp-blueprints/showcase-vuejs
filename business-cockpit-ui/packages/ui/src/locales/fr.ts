@@ -37,6 +37,7 @@ export const fr: Partial<Texts> = {
   filterDone: 'Terminés',
   primaryFilters: 'Filtre principal',
   legend: 'Légende',
+  acknowledge: 'Accuser réception des changements',
   legendNew: 'Nouveau',
   legendChanged: 'Modifié',
   legendRemoved: 'Retiré',

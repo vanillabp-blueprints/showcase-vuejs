@@ -18,9 +18,9 @@ import { isCapped, listedRowsOf, noticeOfCappedList } from './listCap';
 import { cutPageAtLimit } from './listLimit';
 import { maxListEntries } from './maxListEntries';
 import { createPageLoader } from './pageLoader';
-import { fetchRowsPage, pageSize, type TaskScreen } from './taskListFetch';
+import { fetchRowsPage, fetchRowsPageShifted, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
-import { chunksOf, mergeLiveWindow, type RowMark } from './liveRows';
+import { chunksOf, countOfMarked, fitToPages, mergeLiveWindow, type RowMark } from './liveRows';
 import { UI_URI_TYPE_EXTERNAL, USER_TASK_LIST, WORKFLOW_LIST } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
 import { addressOfTask } from './taskAddress';
@@ -122,14 +122,19 @@ const dropFarPages = () => {
   loader.hold(Object.fromEntries(Object.entries(loader.held()).filter(([number]) => wanted.includes(Number(number)))));
 };
 
+// Rows marked as removed above a page still take their place, so the page starts that many rows earlier on the server.
+const removedAbove = (number: number): number =>
+  Object.entries(loader.held()).filter(([held]) => Number(held) < number).flatMap(([, rows]) => rows)
+    .filter((row) => marks.value[row.id] === 'removed').length;
+
 // Asks the server for one page of the current look and holds it if it is still in the window.
 const loadPage = async (number: number) => {
   const current = look;
   if (!current) return;
-  const answer = await fetchRowsPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp);
+  const answer = await fetchRowsPageShifted(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp, removedAbove(number));
   if (current !== look) return;
   current.timestamp ??= answer.serverTimestamp;
-  total.value = answer.totalElements;
+  total.value = answer.totalElements + countOfMarked(marks.value, 'removed');
   if (windowPages().includes(number)) loader.hold({ ...loader.held(), [number]: cutPageAtLimit(answer.rows, number, pageSize, maxListEntries) });
 };
 
@@ -159,8 +164,8 @@ let looks = 0;
 const startLook = (screen: ListScreen, filter: PrimaryFilter, queries: SearchQuery[], sorted: Sort, atTop: boolean): Look => {
   look = { screen, filter, queries, sorted, number: ++looks };
   loader.reset();
+  marks.value = {};
   if (atTop) {
-    marks.value = {};
     total.value = 0;
     const wrapper = area();
     if (wrapper) wrapper.scrollTop = 0;
@@ -317,11 +322,17 @@ const showLiveChanges = async (events: UserTaskEvent[]) => {
     fetchRowsPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp))).catch(() => undefined);
   if (!answers || current !== look) return;
   const held = numbers.flatMap((number) => loader.held()[number]);
-  const merged = mergeLiveWindow({ held, answered: answers.flatMap(({ rows }) => rows), events, marks: marks.value, userId: signedInUser.value?.id });
-  total.value = answers[0].totalElements + merged.rows.length - answers.reduce((sum, { rows }) => sum + rows.length, 0);
+  const merged = fitToPages(
+    mergeLiveWindow({ held, answered: answers.flatMap(({ rows }) => rows), events, marks: marks.value, userId: signedInUser.value?.id }),
+    numbers.length,
+    pageSize,
+  );
+  total.value = answers[0].totalElements + countOfMarked(merged.marks, 'removed');
   marks.value = merged.marks;
   loader.hold({ ...loader.held(), ...chunksOf(merged.rows, pageSize, numbers[0]) });
 };
+// The user has seen the changes: the list is looked at again from a new timestamp, which drops the marks and the ended rows.
+const acknowledge = () => { reload.value++; };
 const stopHearingServer = whenServerReportsChange((events) => void showLiveChanges(events));
 onBeforeUnmount(stopHearingServer);
 
@@ -570,7 +581,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
       <tr v-if="isCapped(total)" class="list-notice" data-testid="list-notice"><td :colspan="columnCount">{{ noticeOfCappedList() }}</td></tr>
     </tbody>
   </v-table>
-  <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" />
+  <StatusLine :screen="screen" :chosen="primaryFilter" @choose="choose" @acknowledge="acknowledge" />
   </div>
   <v-snackbar v-model="loadFailed" color="error">{{ texts().listNotLoaded }}</v-snackbar>
   <v-snackbar v-model="noticeShown" color="error">{{ notice }}</v-snackbar>

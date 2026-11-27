@@ -8,7 +8,7 @@ import type { TextKey } from './translation';
 import { language, texts } from './wording';
 
 const props = defineProps<{ screen: ListScreen; chosen: PrimaryFilter }>();
-defineEmits<{ choose: [filter: PrimaryFilter] }>();
+defineEmits<{ choose: [filter: PrimaryFilter]; acknowledge: [] }>();
 
 // Shown while the mouse is over the button, and forgotten when it leaves.
 const countOfClosed = ref<number>();
@@ -54,6 +54,7 @@ const legendEntries: { look: string; label: TextKey }[] = [
         @mouseleave="filter.mode === closedPrimaryFilter && forgetTheCountOfClosed()"
       >{{ labelOf(filter.mode, filter.label) }}</v-btn>
     </div>
+    <v-btn size="small" variant="text" data-testid="acknowledge" @click="$emit('acknowledge')">{{ texts().acknowledge }}</v-btn>
     <ul class="legend" data-testid="legend" :aria-label="texts().legend">
       <li v-for="entry in legendEntries" :key="entry.look" data-testid="legend-entry" :class="`look-${entry.look}`">
         <span class="swatch" aria-hidden="true" />{{ texts()[entry.label] }}
