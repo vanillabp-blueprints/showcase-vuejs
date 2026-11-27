@@ -44,17 +44,23 @@ May the module kit start as an adaptation of the VanillaBP kit source?
 
 Default taken: yes, the files are taken from `@vanillabp/bc-module-kit` 0.1.0-snapshot.6 (Apache-2.0, LICENSE and NOTICE kept) and renamed to `@acme`; the skill asks for an own writing. Later stories extend them with the cockpit's own parts.
 
-## Q-DRAFT-THEME-ROW-TOKENS (S32)
+## Q-DRAFT-THEME-ROW-TOKENS (S32, S75)
 
 Which values have the row-state tokens `--bc-row-*` of the theme?
 
-Default taken: plain green, amber, red, grey and the subtle text colour, with a dark variant; the user interface still uses the Vuetify colours for its rows. A later story that restyles rows switches to these tokens.
+Default taken: the design system has no row tokens, so green, amber, red and grey stay own values, light and dark (dark for the system setting and for the explicit choice); the user interface still uses the Vuetify colours for its rows. A later story that restyles rows switches to these tokens.
 
 ## Q-DRAFT-ANGULAR-NEWEST (S34)
 
 Which Angular release do the test modules use, Angular 20 of Q-MODULE-FRAMEWORKS or the newest?
 
 Default taken: the newest (22.3.0), because PKG-056 asks for the newest release of each framework whatever the interview says. The dev shells and the interview answer stay at Angular 20 (zoneless).
+
+## Q-DRAFT-THEME-SETTING (S75)
+
+Which key keeps the choice of the theme?
+
+Default taken: `bc:theme` with the value `system`, `light` or `dark`; no value means system. The choice sets `data-theme` on the root element (not set for system) and the Vuetify theme.
 
 ## ASK-FLAKY-LOAD Full playwright suite has one or two load-timing failures per run
 

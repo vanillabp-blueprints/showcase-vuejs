@@ -5,10 +5,13 @@ import type { User } from './generated/official-gui-api';
 import { addressOf } from './addresses';
 import RightsOverview from './RightsOverview.vue';
 import UserBadge from './UserBadge.vue';
+import { themeChoice, themeChoices } from './theme';
 import { language, languages, texts } from './wording';
 
 const props = defineProps<{ user: User }>();
 const isOpen = defineModel<boolean>({ required: true });
+
+const themeTexts = { system: 'themeSystem', light: 'themeLight', dark: 'themeDark' } as const;
 
 const entries = computed(() => [
   { screen: 'all-tasks' as const, label: texts().allTasks, icon: mdiFormatListChecks },
@@ -45,6 +48,13 @@ const entries = computed(() => [
       </v-btn-toggle>
     </div>
     <v-divider />
+    <div class="theme" data-menu-part="theme">
+      <div>{{ texts().theme }}</div>
+      <v-btn-toggle v-model="themeChoice" mandatory density="compact" divided data-testid="theme-switch">
+        <v-btn v-for="choice in themeChoices" :key="choice" :value="choice">{{ texts()[themeTexts[choice]] }}</v-btn>
+      </v-btn-toggle>
+    </div>
+    <v-divider />
     <v-list>
       <!-- A plain link: the browser has to follow the redirects to the provider and back. -->
       <v-list-item href="/logout" :prepend-icon="mdiLogout" :title="texts().logout" data-testid="logout" data-menu-part="logout" />
@@ -59,7 +69,8 @@ const entries = computed(() => [
   gap: var(--space-3);
   padding: var(--space-4);
 }
-.language {
+.language,
+.theme {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);

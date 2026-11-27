@@ -137,14 +137,14 @@ test('NAV-013 in another view the header shows the title, the toggle, the user a
   await expect(header.getByTestId('menu-button')).toBeVisible();
 });
 
-test('NAV-029 the menu lists the screens, the notification settings, the language switch and, last, the logout', async ({ page }) => {
+test('NAV-029 the menu lists the screens, the notification settings, the language switch, the theme switch and, last, the logout', async ({ page }) => {
   await answerTheCockpit(page);
   await page.goto('/');
   await page.getByTestId('menu-button').click();
 
   const parts = await page.getByTestId('menu').locator('[data-menu-part]').evaluateAll(
     (elements) => elements.map((element) => element.getAttribute('data-menu-part')));
-  expect(parts).toEqual(['user', 'all-tasks', 'my-tasks', 'cases', 'notifications', 'language', 'logout']);
+  expect(parts).toEqual(['user', 'all-tasks', 'my-tasks', 'cases', 'notifications', 'language', 'theme', 'logout']);
 
   await page.getByTestId('menu').getByRole('link', { name: 'Notifications' }).click();
   await expect(page).toHaveURL(/\/notifications$/);

@@ -10,6 +10,7 @@ import { listenToOtherTabs } from './openTask';
 import { LoginApi } from './generated/cockpit-gui-api';
 import { router } from './router';
 import { screens } from './screens';
+import { useTheThemeOfTheUser } from './theme';
 import { keepThePathOfTheLanguage } from './translatedPaths';
 import { listenToUpdates } from './updates';
 import { offerLanguages, useTheLanguageOfTheUser } from './wording';
@@ -32,6 +33,7 @@ onMounted(async () => {
   title.value = information.titleLong;
   offerLanguages(information.additionalProperties?.languages);
   await useTheLanguageOfTheUser();
+  await useTheThemeOfTheUser();
   void keepThePathOfTheLanguage();
   // The requests go out before the header shows the user, so a page which is quiet after it
   // has nothing more to ask.

@@ -6,6 +6,10 @@ export type Texts = {
   cases: string;
   notifications: string;
   language: string;
+  theme: string;
+  themeSystem: string;
+  themeLight: string;
+  themeDark: string;
   logout: string;
   openMenu: string;
   backToList: string;

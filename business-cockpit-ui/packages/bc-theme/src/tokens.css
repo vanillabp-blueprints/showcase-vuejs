@@ -54,8 +54,10 @@
 }
 
 /* Dark mode inverts the roles, not the palette. No new brand colours. */
+/* The user can choose dark apart from the operating system: data-theme="dark" on the root element.
+   data-theme="light" pins the light palette the same way. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg:             #181106;  /* warm near-black, hue 35 — never #000 */
     --bg-subtle:      #211608;
     --bg-sunken:      #100B04;
@@ -127,6 +129,38 @@
     --shadow-2: 0 2px 4px rgb(102 51 0 / 0.07), 0 8px 24px rgb(102 51 0 / 0.07);
   }
 }
+:root[data-theme="dark"] {
+    --bg:             #181106;  /* warm near-black, hue 35 — never #000 */
+    --bg-subtle:      #211608;
+    --bg-sunken:      #100B04;
+    --surface-accent: var(--brand-brown);
+
+    --border:        #3A2A10;
+    --border-strong: var(--brand-amber);
+
+    --text-color:  #FFF8EB;              /* 17.72:1 — near-neutral in bulk */
+    --text-muted:  #C9BFB0;              /* 10.31:1 */
+    --text-subtle: #C9BFB0;
+    --accent-text: var(--brand-amber);   /* 11.40:1 */
+    --on-accent:   var(--brand-vanilla); /*  8.35:1 on --surface-accent */
+
+    --accent-graphic:        var(--brand-amber);
+    --accent-graphic-bright: var(--brand-vanilla);
+
+    --code-string: #7CC6BE;
+
+    /* Lifted, because #A3231A on #181106 is only 2.4:1 — the fill would read
+       as a dark patch rather than a mark. White text still clears 4.5:1. */
+    --fill-release:       #C42C21;
+    --fill-release-hover: #D8362A;
+
+    /* The fill separates at 11.40:1 here, so the edge would only mute it. */
+    --fill-primary-edge: transparent;
+
+    /* Shadow on near-black is invisible and muddies edges — use hairlines. */
+    --shadow-1: none;
+    --shadow-2: none;
+}
 /* Shape. Radii derive from the logo: a circle and two rounded rectangles at
    roughly a 0.28 corner ratio. DESIGN.md 4. */
 :root {
@@ -160,10 +194,17 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bc-row-new:     #66BB6A;
     --bc-row-changed: #FFB74D;
     --bc-row-removed: #EF9A9A;
     --bc-row-ended:   #4A4A4A;
   }
+}
+
+:root[data-theme="dark"] {
+  --bc-row-new:     #66BB6A;
+  --bc-row-changed: #FFB74D;
+  --bc-row-removed: #EF9A9A;
+  --bc-row-ended:   #4A4A4A;
 }
