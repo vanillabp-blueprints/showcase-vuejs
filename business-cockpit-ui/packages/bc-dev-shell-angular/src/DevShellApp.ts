@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import {
-  addressOf, areasOf, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused,
-  type UserTaskFormFunction, type WorkflowPageFunction,
+  addressOf, areasOf, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused,
+  type ShellActions, type UserTaskFormFunction, type WorkflowPageFunction,
 } from '@acme/bc-module-host';
-import { connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, type BlockOf } from './devShellClients.js';
+import type { GuiApiData, HeaderFunction } from '@acme/bc-module-kit';
+import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadChosenUserId, loadCurrentUser, loadUsers, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, type BlockOf } from './devShellClients.js';
 import { createPartElement, setStyleOfModule, type PartComponent } from './hostElements.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { EntryChooser, type ChooserEntry } from './EntryChooser.js';
@@ -18,6 +19,8 @@ export interface DevShellProps {
   userTaskForm?: UserTaskFormFunction;
   /** The data entry of the module which names the web components of a case. */
   workflowPage?: WorkflowPageFunction;
+  /** The data entry of the module which names the web components for the header, asked with the user chosen. */
+  header?: HeaderFunction;
   /** The components of the module by web component name, imported from their source files. */
   components: Record<string, PartComponent>;
   /** The style text of the module's components, which each part writes into its shadow root. */
@@ -55,7 +58,13 @@ type EntryOfList = { id: string; title: { [language: string]: string } };
           />
         }
       </nav>
+      <div #headerPlace class="dev-shell-header-parts"></div>
       <div class="dev-shell-spacer"></div>
+      <select class="dev-shell-user" aria-label="User" (change)="switchUser($any($event.target).value)">
+        @for (option of userOptions(); track option.value) {
+          <option [value]="option.value" [selected]="option.value === chosenUserId()">{{ option.title }}</option>
+        }
+      </select>
       <select class="dev-shell-language" aria-label="Language" (change)="language.set($any($event.target).value)">
         @for (option of languages; track option.value) {
           <option [value]="option.value" [selected]="option.value === language()">{{ option.title }}</option>
@@ -92,14 +101,21 @@ export class DevShellApp {
   protected readonly entries = signal<EntryOfList[]>([]);
   protected readonly hasMore = signal(false);
   protected readonly note = signal('');
+  protected readonly users = signal<string[]>([]);
+  protected readonly userOptions = computed(() => userChoices(this.users()));
+  protected readonly chosenUserId = signal(NO_USER);
+  private readonly currentUser = signal<GuiApiData | undefined>(undefined);
+  private readonly userKnown = signal(false);
   protected readonly entriesOfChooser = computed<ChooserEntry[]>(() => {
     const language = this.language();
     return this.entries().map((entry) => ({ id: entry.id, title: entry.title[language] ?? entry.title['en'] ?? entry.id }));
   });
 
   private readonly page = viewChild<ElementRef<HTMLDivElement>>('page');
+  private readonly headerPlace = viewChild.required<ElementRef<HTMLDivElement>>('headerPlace');
   private readonly pageBus = createPageBus();
   private readonly drawn: HTMLElement[] = [];
+  private readonly drawnInHeader: HTMLElement[] = [];
   private nextPage = 0;
 
   constructor() {
@@ -117,10 +133,75 @@ export class DevShellApp {
     });
     effect(() => this.loadFirstBlock());
     effect((onCleanup) => this.drawPage(onCleanup));
-    // A part which stays on the page while the developer chooses another language gets it.
+    // A part which stays on the page while the developer chooses another language or another user gets it.
     effect(() => {
       const language = this.language();
-      this.drawn.forEach((element) => Object.assign(element, { language }));
+      [...this.drawn, ...this.drawnInHeader].forEach((element) => Object.assign(element, { language }));
+    });
+    effect(() => {
+      const currentUser = this.currentUser();
+      [...this.drawn, ...this.drawnInHeader].forEach((element) => Object.assign(element, { currentUser }));
+    });
+    void this.refreshUser();
+    effect((onCleanup) => this.drawHeader(onCleanup));
+  }
+
+  private async refreshUser(): Promise<void> {
+    this.users.set((await loadUsers()).map(({ id }) => id));
+    this.chosenUserId.set((await loadChosenUserId()) ?? NO_USER);
+    this.currentUser.set(await loadCurrentUser());
+    this.userKnown.set(true);
+  }
+
+  protected async switchUser(userId: string): Promise<void> {
+    await chooseUser(userId);
+    const user = await loadCurrentUser();
+    this.currentUser.set(user);
+    this.chosenUserId.set(user?.id ?? NO_USER);
+  }
+
+  // The parts of the module's header: asked again for every user, as the cockpit asks again for every login.
+  private drawHeader(onCleanup: (cleanup: () => void) => void): void {
+    if (!this.userKnown()) return;
+    const currentUser = this.currentUser();
+    const props = this.props();
+    untracked(() => {
+      let current = true;
+      onCleanup(() => { current = false; });
+      void (async () => {
+        const asked = (await props.header?.(currentUser)) ?? [];
+        if (!current) return;
+        this.drawnInHeader.splice(0).forEach((element) => element.remove());
+        const context = { language: this.language(), currentUser, workflowModule: { id: props.workflowModuleId } };
+        const actions = this.actionsOf(props);
+        for (const parts of asked) {
+          for (const name of Object.values(areasOf(parts))) {
+            const component = props.components[name];
+            if (component === undefined) {
+              this.note.set(`No component was handed over for the web component "${name}".`);
+              continue;
+            }
+            const host = createPartElement(name, component, propertiesOfPart('other', context), actions);
+            this.headerPlace().nativeElement.append(host);
+            this.drawnInHeader.push(host);
+          }
+        }
+      })();
+    });
+  }
+
+  private actionsOf({ workflowModuleId, components }: DevShellProps): ShellActions {
+    return createShellActions({
+      workflowModuleId,
+      components,
+      language: () => this.language(),
+      currentUser: () => this.currentUser(),
+      pageActions: this.pageBus.actions,
+      goTo: this.goTo,
+      overlays: { showToast, dialog: currentDialog, setDialog },
+      createPart: createPartElement,
+      loadUserTask,
+      loadUserTasksOfWorkflow,
     });
   }
 
@@ -201,25 +282,14 @@ export class DevShellApp {
       this.note.set(`The module ${workflowModuleId} named the web component ${refused}, which the cockpit does not accept. A name of this module has to start with ${prefix}.`);
       return;
     }
-    const actions = createShellActions({
-      workflowModuleId,
-      components,
-      language: () => this.language(),
-      currentUser: () => undefined,
-      pageActions: this.pageBus.actions,
-      goTo: this.goTo,
-      overlays: { showToast, dialog: currentDialog, setDialog },
-      createPart: createPartElement,
-      loadUserTask,
-      loadUserTasksOfWorkflow,
-    });
+    const actions = this.actionsOf(props);
     for (const [area, name] of Object.entries(areas)) {
       const component = components[name];
       if (component === undefined) {
         this.note.set(`No component was handed over for the web component "${name}".`);
         continue;
       }
-      const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: this.language(), currentUser: undefined, workflowModule: { id: workflowModuleId } };
+      const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: this.language(), currentUser: this.currentUser(), workflowModule: { id: workflowModuleId } };
       const host = createPartElement(name, component, { ...propertiesOfPart(isTask ? 'userTaskArea' : 'workflowArea', context), workflowModule: context.workflowModule }, actions);
       this.pageBus.join(area, host);
       page.querySelector(`[data-area="${area}"]`)?.append(host);

@@ -1,6 +1,6 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue';
 import { VApp, VAppBar, VAutocomplete, VBtn, VMain, VSelect } from 'vuetify/components';
-import { addressOf, areasOf, createMemorySettings, createPageBus, isEntryKind, languagesOfCockpit, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused, whyPagesAreRefused, type EntryKind, type PageKind } from '@acme/bc-module-host';
+import { addressOf, areasOf, createMemorySettings, createPageBus, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused, whyPagesAreRefused, type EntryKind, type PageKind } from '@acme/bc-module-host';
 import type { ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
 import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadChosenUserId, loadCurrentUser, loadUsers, loadBlockOfWorkflows, loadUserTask, loadWorkflow, loadWorkflowModules, type BlockOf } from './devShellClients.js';
 import { createPartElement, useStyleOfModule } from './hostElements.js';
@@ -12,9 +12,6 @@ import { ColumnsPage } from './ColumnsPage.js';
 import { StartPage } from './StartPage.js';
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
-
-// The id which the simulator takes for "sign out".
-const NO_USER = '---';
 
 const settingOfLanguage = 'bc:language';
 const settingOfModule = 'bc:workflowModule';
@@ -237,7 +234,7 @@ export const DevShellApp = defineComponent({
         h(VSelect, {
           class: 'dev-shell-user',
           label: 'User',
-          items: [{ value: NO_USER, title: 'No user' }, ...users.value.map((id) => ({ value: id, title: id }))],
+          items: userChoices(users.value),
           modelValue: chosenUserId.value,
           density: 'compact',
           hideDetails: true,

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  addressOf, areasOf, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused,
+  addressOf, areasOf, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused,
   type UserTaskFormFunction, type WorkflowPageFunction,
 } from '@acme/bc-module-host';
-import { connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, type BlockOf } from './devShellClients.js';
+import type { GuiApiData, HeaderFunction } from '@acme/bc-module-kit';
+import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadChosenUserId, loadCurrentUser, loadUsers, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, type BlockOf } from './devShellClients.js';
 import { createPartElement, setStyleOfModule, type PartComponent } from './hostElements.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { EntryChooser, type ChooserEntry } from './EntryChooser.js';
@@ -18,6 +19,8 @@ export interface DevShellProps {
   userTaskForm?: UserTaskFormFunction;
   /** The data entry of the module which names the web components of a case. */
   workflowPage?: WorkflowPageFunction;
+  /** The data entry of the module which names the web components for the header, asked with the user chosen. */
+  header?: HeaderFunction;
   /** The components of the module by web component name, imported from their source files. */
   components: Record<string, PartComponent>;
   /** The style text of the module's components, which each part writes into its shadow root. */
@@ -32,16 +35,24 @@ type EntryOfList = { id: string; title: { [language: string]: string } };
  * The dev shell: the page of a user task and the page of a case with the components of one
  * workflow module in it, with the data of the GUI API of the simulator.
  */
-export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskForm, workflowPage, components, style = '', language: startLanguage = 'en' }: DevShellProps) {
+export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskForm, workflowPage, header, components, style = '', language: startLanguage = 'en' }: DevShellProps) {
   const [address, setAddress] = useState(() => parseAddress(location.pathname));
   const [language, setLanguage] = useState(startLanguage);
   const [entries, setEntries] = useState<EntryOfList[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [note, setNote] = useState('');
+  const [users, setUsers] = useState<string[]>([]);
+  const [chosenUserId, setChosenUserId] = useState(NO_USER);
+  const [currentUser, setCurrentUser] = useState<GuiApiData>();
+  const [userKnown, setUserKnown] = useState(false);
   const nextPage = useRef(0);
   const page = useRef<HTMLDivElement>(null);
   const pageBus = useMemo(() => createPageBus(), []);
   const drawn = useRef<HTMLElement[]>([]);
+  const headerPlace = useRef<HTMLDivElement>(null);
+  const drawnInHeader = useRef<HTMLElement[]>([]);
+  const currentUserRef = useRef(currentUser);
+  currentUserRef.current = currentUser;
   const languageRef = useRef(language);
   languageRef.current = language;
 
@@ -68,7 +79,7 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
       workflowModuleId,
       components,
       language: () => languageRef.current,
-      currentUser: () => undefined,
+      currentUser: () => currentUserRef.current,
       pageActions: pageBus.actions,
       goTo,
       overlays: { showToast, dialog: currentDialog, setDialog },
@@ -134,7 +145,7 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
           setNote(`No component was handed over for the web component "${name}".`);
           continue;
         }
-        const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: languageRef.current, currentUser: undefined, workflowModule: { id: workflowModuleId } };
+        const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: languageRef.current, currentUser: currentUserRef.current, workflowModule: { id: workflowModuleId } };
         const host = createPartElement(name, component, { ...propertiesOfPart(isTask ? 'userTaskArea' : 'workflowArea', context), workflowModule: context.workflowModule }, actions);
         pageBus.join(area, host);
         page.current?.querySelector(`[data-area="${area}"]`)?.append(host);
@@ -146,10 +157,53 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, id]);
 
-  // A part which stays on the page while the developer chooses another language gets it.
+  // A part which stays on the page while the developer chooses another language or another user gets it.
   useEffect(() => {
-    drawn.current.forEach((element) => Object.assign(element, { language }));
+    [...drawn.current, ...drawnInHeader.current].forEach((element) => Object.assign(element, { language }));
   }, [language]);
+  useEffect(() => {
+    [...drawn.current, ...drawnInHeader.current].forEach((element) => Object.assign(element, { currentUser }));
+  }, [currentUser]);
+
+  const refreshUser = useCallback(async () => {
+    setUsers((await loadUsers()).map(({ id }) => id));
+    setChosenUserId((await loadChosenUserId()) ?? NO_USER);
+    setCurrentUser(await loadCurrentUser());
+    setUserKnown(true);
+  }, []);
+  useEffect(() => void refreshUser(), [refreshUser]);
+
+  const switchUser = async (userId: string) => {
+    await chooseUser(userId);
+    const user = await loadCurrentUser();
+    setCurrentUser(user);
+    setChosenUserId(user?.id ?? NO_USER);
+  };
+
+  // The parts of the module's header: asked again for every user, as the cockpit asks again for every login.
+  useEffect(() => {
+    if (!userKnown) return;
+    let current = true;
+    (async () => {
+      const asked = (await header?.(currentUser)) ?? [];
+      if (!current) return;
+      drawnInHeader.current.splice(0).forEach((element) => element.remove());
+      const context = { language: languageRef.current, currentUser, workflowModule: { id: workflowModuleId } };
+      for (const parts of asked) {
+        for (const name of Object.values(areasOf(parts))) {
+          const component = components[name];
+          if (component === undefined) {
+            setNote(`No component was handed over for the web component "${name}".`);
+            continue;
+          }
+          const host = createPartElement(name, component, propertiesOfPart('other', context), actions);
+          headerPlace.current?.append(host);
+          drawnInHeader.current.push(host);
+        }
+      }
+    })();
+    return () => { current = false; };
+  }, [userKnown, currentUser, header, components, workflowModuleId, actions]);
 
   const entriesOfChooser: ChooserEntry[] = entries.map((entry) => ({ id: entry.id, title: entry.title[language] ?? entry.title.en ?? entry.id }));
   const areaBox = (area: string) => <div data-area={area} className={`area ${area}`} />;
@@ -176,7 +230,11 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
             />
           ) : null}
         </nav>
+        <div ref={headerPlace} className="dev-shell-header-parts" />
         <div className="dev-shell-spacer" />
+        <select className="dev-shell-user" aria-label="User" value={chosenUserId} onChange={(event) => void switchUser(event.target.value)}>
+          {userChoices(users).map(({ value, title }) => <option key={value} value={value}>{title}</option>)}
+        </select>
         <select className="dev-shell-language" aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value)}>
           {languagesOfCockpit.map(({ value, title }) => <option key={value} value={value}>{title}</option>)}
         </select>

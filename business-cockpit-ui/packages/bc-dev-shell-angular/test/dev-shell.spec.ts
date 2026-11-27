@@ -172,3 +172,98 @@ test('DS-016 the dev shell of Angular runs zoneless, as a module does in the coc
   await page.locator('.dev-shell-language').selectOption({ label: 'Deutsch' });
   await expect(page.getByTestId('form-language')).toHaveText('Language de');
 });
+
+test('DS-010 the dev server forwards /official-api and /dev-shell to the simulator and /wm/<id>/ to the workflow module', async ({ request }) => {
+  const modules = await request.get('/official-api/gui/api/v1/workflow-module');
+  expect(modules.ok()).toBe(true);
+  expect(await modules.json()).toHaveProperty('modules');
+  const users = await request.get('/dev-shell/user/all');
+  expect((await users.json()).map((user: { id: string }) => user.id)).toEqual(['john', 'jane', 'joe']);
+  const fromModule = await request.get('/wm/test-module/greeting');
+  expect(await fromModule.text()).toBe('hello from the workflow module');
+});
+
+test('DS-010 an unknown path is answered with the start page', async ({ page }) => {
+  const response = await page.goto('/nothing/here');
+  expect(response!.status()).toBe(200);
+  await expect(page.locator('header.dev-shell-bar').getByRole('link', { name: 'User tasks' })).toBeVisible();
+});
+
+test('DS-011 the dev shell has no lists, no live updates and no login', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+  await page.goto('/tasks/task-review');
+  await expect(heading(page)).toBeVisible();
+  expect(requested.filter((path) => /\/updates$|login|logout/.test(path))).toEqual([]);
+  await expect(page.locator('table, [role="grid"]')).toHaveCount(0);
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+});
+
+test('DS-011 the part gets the user of the simulator as currentUser, with the groups', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(page.getByTestId('form-user')).toHaveText('User nobody');
+  await chooseUser(page, 'john');
+  await expect(page.getByTestId('form-user')).toHaveText('User john groups ADMIN,RISK_ASSESSMENT');
+});
+
+const chooseUser = async (page: Page, name: string) => {
+  await page.locator('.dev-shell-user').selectOption({ label: name });
+};
+const loginCookie = async (page: Page) => (await page.context().cookies()).find((cookie) => cookie.name === 'bc');
+const subjectOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub;
+
+test('DS-012 the dev shell offers the users of the simulator', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(page.locator('.dev-shell-user option')).toHaveText(['No user', 'john', 'jane', 'joe']);
+});
+
+test('DS-012 picking a user sets a real JWT cookie, switching changes it, deselecting removes it', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  expect(await loginCookie(page)).toBeUndefined();
+  await chooseUser(page, 'john');
+  await expect(page.getByTestId('form-user')).toContainText('User john');
+  expect(subjectOf((await loginCookie(page))!.value)).toBe('john');
+  await chooseUser(page, 'jane');
+  await expect(page.getByTestId('form-user')).toContainText('User jane');
+  expect(subjectOf((await loginCookie(page))!.value)).toBe('jane');
+  await chooseUser(page, 'No user');
+  await expect(page.getByTestId('form-user')).toHaveText('User nobody');
+  expect(await loginCookie(page)).toBeUndefined();
+});
+
+test('DS-013 the header of the module is tried in the header of the dev shell', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  const button = page.locator('header.dev-shell-bar test-module-header--button');
+  await expect(button).toHaveCount(1);
+  await expect(button.getByTestId('header-button')).toHaveText('Hello nobody');
+  await chooseUser(page, 'jane');
+  await expect(button.getByTestId('header-button')).toHaveText('Hello jane');
+  await button.getByTestId('header-button').click();
+  await expect(page.locator('.dev-shell-toast', { hasText: 'Header button clicked' })).toBeVisible();
+});
+
+test('DS-014 sendTo delivers a message to the part of another area, which gets it through receiveMessage', async ({ page }) => {
+  await page.goto('/tasks/task-filler-20');
+  await page.locator('test-module-review--areas--body').getByTestId('send').click();
+  await expect(page.locator('test-module-review--areas--information').getByTestId('received')).toHaveText('ping from body');
+});
+
+test('DS-014 sendTo to an area without a part fails with the cockpit error', async ({ page }) => {
+  await page.goto('/tasks/task-filler-20');
+  await page.locator('test-module-review--areas--body').getByTestId('send-nowhere').click();
+  await expect(page.locator('test-module-review--areas--body').getByTestId('send-failure')).toContainText('no web component for the area "all"');
+});
+
+test('DS-015 the drop-down asks for user tasks and cases with the primary filter All and offers no other', async ({ page }) => {
+  const modes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/official-api\/gui\/api\/v1\/(usertask|workflow)$/.test(request.url())) modes.push(`${new URL(request.url()).pathname.split('/').pop()}:${request.postDataJSON().mode}`);
+  });
+  await page.goto('/tasks');
+  await expect(page.getByRole('combobox', { name: 'User task' })).toBeVisible();
+  await page.getByRole('link', { name: 'Cases' }).click();
+  await expect(page.getByRole('combobox', { name: 'Case' })).toBeVisible();
+  expect(modes).toEqual(['usertask:All', 'workflow:All']);
+  await expect(page.getByLabel(/filter/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /open|in progress|without follow/i })).toHaveCount(0);
+});

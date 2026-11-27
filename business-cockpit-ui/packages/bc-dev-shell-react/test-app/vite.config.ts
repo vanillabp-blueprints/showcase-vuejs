@@ -13,7 +13,7 @@ export default defineConfig({
     port: 5176,
     strictPort: true,
     hmr: { clientPort: 5176 },
-    // The simulator (the one of the Vue dev shell tests) answers below /official-api and /dev-shell.
-    proxy: { '/official-api': 'http://127.0.0.1:8082', '/dev-shell': 'http://127.0.0.1:8082' },
+    // The simulator (the one of the Vue dev shell tests) answers below /official-api and /dev-shell, the workflow module below /wm/<id>.
+    proxy: { '/official-api': 'http://127.0.0.1:8082', '/dev-shell': 'http://127.0.0.1:8082', '/wm': 'http://127.0.0.1:8083' },
   },
 });

@@ -1,13 +1,17 @@
-import { OfficialTasklistApi, OfficialWorkflowlistApi } from './generated/official-gui-api/index.js';
+import { OfficialCurrentUserApi, OfficialTasklistApi, OfficialWorkflowlistApi } from './generated/official-gui-api/index.js';
 import { client as officialClient } from './generated/official-gui-api/client.gen.js';
 import { client as simulatorClient } from './generated/dev-shell-simulator-api/client.gen.js';
-import type { UserTask, Workflow } from './generated/official-gui-api/types.gen.js';
+import { DevShellUserApi } from './generated/dev-shell-simulator-api/index.js';
+import type { DevShellUser } from './generated/dev-shell-simulator-api/types.gen.js';
+import type { User, UserTask, Workflow } from './generated/official-gui-api/types.gen.js';
 
 /** The user tasks and the cases come in blocks of this size, newest first. */
 export const BLOCK_SIZE = 20;
 
 const tasklist = new OfficialTasklistApi();
 const workflowlist = new OfficialWorkflowlistApi();
+const userApi = new DevShellUserApi({ client: simulatorClient });
+const currentUserApi = new OfficialCurrentUserApi();
 
 export interface BlockOf<T> {
   entries: T[];
@@ -41,3 +45,18 @@ export const loadUserTasksOfWorkflow = (workflowId: string, activeOnly: boolean,
     llatcup: limitToPermissions,
     userTasksRequest: { mode: activeOnly ? 'OpenTasksWithFollowUp' : 'All' },
   });
+
+/** The users the simulator offers. */
+export const loadUsers = (): Promise<DevShellUser[]> => userApi.allUsers();
+
+/** The id the simulator knows from the login cookie; `undefined` when nobody is chosen. */
+export const loadChosenUserId = (): Promise<string | undefined> => userApi.getUser().catch(() => undefined);
+
+/** Chooses a user: the simulator sets the login cookie. The id `---` signs out. */
+export const chooseUser = (userId: string): Promise<unknown> => userApi.changeUser({ userId });
+
+/** The user as the cockpit would hand it to a part, with the groups; `undefined` when nobody is chosen. */
+export const loadCurrentUser = async (): Promise<User | undefined> => {
+  const user = await currentUserApi.currentUser();
+  return typeof user?.id === 'string' ? user : undefined;
+};
