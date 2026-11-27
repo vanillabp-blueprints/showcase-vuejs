@@ -1,6 +1,7 @@
 import { ApplicationRef, createComponent, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import { defineBcElement, type BcElementProps } from '@acme/bc-module-kit';
+import { partStyle } from './part-style';
 
 interface Drawn {
   application: ApplicationRef;
@@ -12,8 +13,10 @@ const drawnInShadowRoots = new WeakMap<ShadowRoot, Drawn>();
 export function defineAngularElement(name: string, component: Type<unknown>, inputs: string[]) {
   defineBcElement(name, {
     mount(shadowRoot, props) {
+      const style = document.createElement('style');
+      style.textContent = partStyle;
       const container = document.createElement('div');
-      shadowRoot.append(container);
+      shadowRoot.append(style, container);
       createApplication().then((application) => {
         const reference = createComponent(component, { environmentInjector: application.injector, hostElement: container });
         const setInputs = (values: BcElementProps) => {

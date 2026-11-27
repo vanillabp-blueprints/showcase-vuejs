@@ -83,7 +83,7 @@ test('EXT-031 no page loads zone.js, and an Angular part works without it', asyn
   const part = page.getByTestId('header-parts').locator('> *');
   await expect(part).toHaveCount(1);
   await expect(part.locator('xpath=.')).toBeVisible();
-  expect(await part.evaluate((element) => element.shadowRoot?.textContent?.trim())).toBe('Onboarding open');
+  expect(await part.evaluate((element) => element.shadowRoot?.querySelector('div')?.textContent?.trim())).toBe('Onboarding open');
   expect(requested.filter((url) => /zone/i.test(url))).toEqual([]);
   expect(await page.evaluate(() => Object.getOwnPropertyNames(window).filter((name) => name.includes('__zone_symbol__')))).toEqual([]);
 });

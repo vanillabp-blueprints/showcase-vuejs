@@ -1,0 +1,7 @@
+{
+  "extends": "../../../packages/bc-dev-shell-angular/tsconfig.json",
+  "compilerOptions": { "outDir": "../dist-app-angular" },
+  "include": ["../../../packages/bc-dev-shell-angular/src", "../../modules/angular-module/src", "."],
+  "exclude": ["vite.config.ts"],
+  "angularCompilerOptions": { "compilationMode": "full", "strictTemplates": true }
+}

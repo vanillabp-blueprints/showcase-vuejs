@@ -1,8 +1,7 @@
-import { installStyle, pageStyle } from '@acme/bc-module-host';
+import { installStyle, pageStyle, plainPageStyle } from '@acme/bc-module-host';
 
 // The header looks like the app bar of the cockpit: the surface colour of the design system, a border below, 64px high.
 const headerStyle = `
-body { margin: 0; background: var(--bg); color: var(--text-color); font-family: system-ui, sans-serif; }
 .dev-shell-bar { display: flex; align-items: center; gap: var(--space-4); box-sizing: border-box; height: 64px; padding: 0 var(--space-4); background: var(--bg); border-bottom: 1px solid var(--border); }
 .dev-shell-title { font-weight: 600; }
 .dev-shell-header-controls { display: flex; align-items: center; gap: var(--space-3); }
@@ -29,4 +28,4 @@ body { margin: 0; background: var(--bg); color: var(--text-color); font-family: 
 `;
 
 /** Puts the layout rules into the page once. */
-export const installShellStyle = (): void => installStyle('dev-shell-style', pageStyle + headerStyle);
+export const installShellStyle = (): void => installStyle('dev-shell-style', plainPageStyle + pageStyle + headerStyle);

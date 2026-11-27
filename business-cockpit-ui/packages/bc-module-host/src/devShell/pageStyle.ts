@@ -12,6 +12,15 @@ export const pageStyle = `
 .dev-shell-note { margin: 0; }
 `;
 
+// The page the cockpit draws with its design library: the text of the theme on its background, and the boxes around the main area.
+// The Vue dev shell has them from the same design library; the other dev shells write them.
+export const plainPageStyle = `
+html { overflow-x: hidden; }
+body { margin: 0; background: var(--bg); color: color-mix(in srgb, var(--text-color) 87%, transparent); font-family: Roboto, sans-serif; font-size: 1rem; line-height: 1.5; }
+.dev-shell-app { display: flex; }
+.dev-shell-wrap { display: flex; flex-direction: column; flex: 1 1 auto; position: relative; max-width: 100%; }
+`;
+
 /** Puts a style text into the page once, under the id given. */
 export function installStyle(id: string, text: string): void {
   if (document.getElementById(id)) return;

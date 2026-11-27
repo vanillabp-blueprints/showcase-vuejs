@@ -266,7 +266,8 @@ function DevShell({ simulatorAddress = '', workflowModuleId, userTaskForm, workf
   };
 
   return (
-    <>
+    <div className="dev-shell-app">
+      <div className="dev-shell-wrap">
       <header className="dev-shell-bar">
         <span className="dev-shell-title">Dev shell of {workflowModuleId}</span>
         <nav className="dev-shell-header-controls">
@@ -309,6 +310,7 @@ function DevShell({ simulatorAddress = '', workflowModuleId, userTaskForm, workf
         )}
       </main>
       <DevShellOverlays />
-    </>
+      </div>
+    </div>
   );
 }

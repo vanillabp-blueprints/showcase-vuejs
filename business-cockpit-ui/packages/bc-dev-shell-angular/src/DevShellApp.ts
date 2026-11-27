@@ -56,6 +56,8 @@ const settingOfModule = 'bc:workflowModule';
     @if (refusal(); as why) {
       <p class="dev-shell-refusal" role="alert">{{ why }}</p>
     } @else {
+    <div class="dev-shell-app">
+    <div class="dev-shell-wrap">
     <header class="dev-shell-bar">
       <span class="dev-shell-title">Dev shell of {{ props().workflowModuleId }}</span>
       <nav class="dev-shell-header-controls">
@@ -133,6 +135,8 @@ const settingOfModule = 'bc:workflowModule';
       }
     </main>
     <dev-shell-overlays />
+    </div>
+    </div>
     }
   `,
 })

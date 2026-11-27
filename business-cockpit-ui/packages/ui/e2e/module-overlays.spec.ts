@@ -30,7 +30,7 @@ test('EXT-012 the header shows the parts of every test module which names a Head
   await openTheCockpit(page, ['react-module', 'vue-module', 'angular-module']);
 
   await expect(headerParts(page)).toHaveCount(2);
-  const seen = await headerParts(page).evaluateAll((elements) => elements.map((element) => element.shadowRoot?.textContent?.trim()));
+  const seen = await headerParts(page).evaluateAll((elements) => elements.map((element) => element.shadowRoot?.querySelector('div')?.textContent?.trim()));
   expect(seen.sort()).toEqual(['Onboarding open', 'Start ride']);
 });
 

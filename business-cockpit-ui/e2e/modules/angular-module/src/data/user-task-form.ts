@@ -1,6 +1,6 @@
 import { names, PROCESS, TASK } from '../names';
 
-export const userTaskForm = (userTask: { bpmnProcessId?: string; taskDefinition?: string }) =>
+export const userTaskForm = (userTask: Record<string, unknown>) =>
   userTask.bpmnProcessId === PROCESS && userTask.taskDefinition === TASK
     ? {
         entry: 'WelcomeForm',

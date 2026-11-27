@@ -1,11 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { THEME_TOKENS } from '@acme/bc-types';
 import { answerTheCockpit } from '../../../packages/ui/e2e/cockpitAnswers';
 import { serveTheModules } from '../../../packages/ui/e2e/modulesServed';
-import { names, PROCESS, REVIEW_TASK, TASK } from '../../modules/vue-module/src/names.js';
+import { names as vueNames, PROCESS as VUE_PROCESS, REVIEW_TASK, TASK as VUE_TASK } from '../../modules/vue-module/src/names.js';
+import { names as reactNames, PROCESS as REACT_PROCESS, TASK as REACT_TASK } from '../../modules/react-module/src/names.js';
+import { names as angularNames, PROCESS as ANGULAR_PROCESS, TASK as ANGULAR_TASK } from '../../modules/angular-module/src/names';
 
 const simulator = 'http://127.0.0.1:8084';
-const devShell = 'http://127.0.0.1:5175';
 
 // The properties which pass down from the page into the shadow root of a part.
 const INHERITED = [
@@ -55,10 +56,10 @@ const measure = (page: Page, hostName: string): Promise<Measured> =>
     [hostName, INHERITED, LAYOUT, [...THEME_TOKENS]] as const,
   );
 
-const openInCockpit = async (page: Page, path: string) => {
+const openInCockpit = async (page: Page, moduleId: string, path: string) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await answerTheCockpit(page, []);
-  await serveTheModules(page, ['vue-module']);
+  await serveTheModules(page, [moduleId]);
   // The cockpit reads the user task and the case from the simulator, as it would from its backend.
   await page.route(/\/gui\/api\/v1\/(usertask|workflow)\/[^/?]+(\?.*)?$/, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -68,45 +69,83 @@ const openInCockpit = async (page: Page, path: string) => {
   await page.goto(path);
 };
 
-const openInDevShell = async (page: Page, path: string) => {
+const openInDevShell = async (page: Page, address: string, path: string) => {
   await page.setViewportSize({ width: 1200, height: 800 });
-  await page.goto(devShell + path);
+  await page.goto(address + path);
 };
 
-const compare = async (browser: import('@playwright/test').Browser, cockpitPath: string, devShellPath: string, hostName: string) => {
+interface Shell {
+  name: string;
+  moduleId: string;
+  address: string;
+  parts: { what: string; host: string; path: string }[];
+}
+
+const shells: Shell[] = [
+  {
+    name: 'vue',
+    moduleId: 'vue-module',
+    address: 'http://127.0.0.1:5175',
+    parts: [
+      { what: 'the body of a user task', host: vueNames.userTask(VUE_PROCESS, REVIEW_TASK, 'body'), path: '/tasks/loan-review' },
+      { what: 'the actions of a user task', host: vueNames.userTask(VUE_PROCESS, REVIEW_TASK, 'actions'), path: '/tasks/loan-review' },
+      { what: 'the form of a user task', host: vueNames.userTask(VUE_PROCESS, VUE_TASK, 'page'), path: '/tasks/loan-approve' },
+      { what: 'the page of a case', host: vueNames.workflow(VUE_PROCESS, 'body'), path: '/workflows/loan-1' },
+    ],
+  },
+  {
+    name: 'react',
+    moduleId: 'react-module',
+    address: 'http://127.0.0.1:5178',
+    parts: [
+      { what: 'the body of a user task', host: reactNames.userTask(REACT_PROCESS, REACT_TASK, 'form'), path: '/tasks/ride-assess' },
+      { what: 'the actions of a user task', host: reactNames.userTask(REACT_PROCESS, REACT_TASK, 'actions'), path: '/tasks/ride-assess' },
+      { what: 'the information of a user task', host: reactNames.userTask(REACT_PROCESS, REACT_TASK, 'information'), path: '/tasks/ride-assess' },
+      { what: 'the page of a case', host: reactNames.workflow(REACT_PROCESS, 'page'), path: '/workflows/ride-1' },
+    ],
+  },
+  {
+    name: 'angular',
+    moduleId: 'angular-module',
+    address: 'http://127.0.0.1:5179',
+    parts: [
+      { what: 'the body of a user task', host: angularNames.userTask(ANGULAR_PROCESS, ANGULAR_TASK, 'form'), path: '/tasks/onboarding-welcome' },
+      { what: 'the actions of a user task', host: angularNames.userTask(ANGULAR_PROCESS, ANGULAR_TASK, 'actions'), path: '/tasks/onboarding-welcome' },
+      { what: 'the information of a user task', host: angularNames.userTask(ANGULAR_PROCESS, ANGULAR_TASK, 'information'), path: '/tasks/onboarding-welcome' },
+      { what: 'the page of a case', host: angularNames.workflow(ANGULAR_PROCESS, 'page'), path: '/workflows/onboarding-1' },
+    ],
+  },
+];
+
+const compare = async (browser: Browser, { moduleId, address }: Shell, path: string, hostName: string) => {
   const cockpitPage = await (await browser.newContext()).newPage();
-  await openInCockpit(cockpitPage, cockpitPath);
+  await openInCockpit(cockpitPage, moduleId, path);
   await cockpitPage.locator(hostName).waitFor();
   const devShellPage = await (await browser.newContext()).newPage();
-  await openInDevShell(devShellPage, devShellPath);
+  await openInDevShell(devShellPage, address, path);
   await devShellPage.locator(hostName).waitFor();
   return { inCockpit: await measure(cockpitPage, hostName), inDevShell: await measure(devShellPage, hostName) };
 };
 
-const parts = [
-  { what: 'the body of a user task', host: names.userTask(PROCESS, REVIEW_TASK, 'body'), cockpit: '/tasks/loan-review', devShell: '/tasks/loan-review' },
-  { what: 'the actions of a user task', host: names.userTask(PROCESS, REVIEW_TASK, 'actions'), cockpit: '/tasks/loan-review', devShell: '/tasks/loan-review' },
-  { what: 'the form of a user task', host: names.userTask(PROCESS, TASK, 'page'), cockpit: '/tasks/loan-approve', devShell: '/tasks/loan-approve' },
-  { what: 'the page of a case', host: names.workflow(PROCESS, 'body'), cockpit: '/workflows/loan-1', devShell: '/workflows/loan-1' },
-];
-
-for (const { what, host, cockpit, devShell: devShellPath } of parts) {
-  test(`DS-018 ${what} sits in the same chain of elements in the dev shell as in the cockpit`, async ({ browser }) => {
-    const { inCockpit, inDevShell } = await compare(browser, cockpit, devShellPath, host);
-    expect(inDevShell.shadow).toEqual({ mode: 'open', style: true });
-    expect(inCockpit.shadow).toEqual(inDevShell.shadow);
-    inCockpit.chain.forEach((element, index) => {
-      expect(inDevShell.chain[index], `the ancestor ${index} of ${host}, the cockpit has ${element.name}`).toEqual(element);
+for (const shell of shells) {
+  for (const { what, host, path } of shell.parts) {
+    test(`DS-018 (${shell.name}) ${what} sits in the same chain of elements in the dev shell as in the cockpit`, async ({ browser }) => {
+      const { inCockpit, inDevShell } = await compare(browser, shell, path, host);
+      expect(inDevShell.shadow).toEqual({ mode: 'open', style: true });
+      expect(inCockpit.shadow).toEqual(inDevShell.shadow);
+      inCockpit.chain.forEach((element, index) => {
+        expect(inDevShell.chain[index], `the ancestor ${index} of ${host}, the cockpit has ${element.name}`).toEqual(element);
+      });
+      expect(inDevShell.chain).toHaveLength(inCockpit.chain.length);
     });
-    expect(inDevShell.chain).toHaveLength(inCockpit.chain.length);
-  });
 
-  test(`DS-019 ${what} gets the same inherited styles and theme properties, and no stylesheet of the shell`, async ({ browser }) => {
-    const { inCockpit, inDevShell } = await compare(browser, cockpit, devShellPath, host);
-    expect(inDevShell.hostInherited, `inherited styles of ${host}`).toEqual(inCockpit.hostInherited);
-    expect(inDevShell.rootInherited, `inherited styles of the first element in ${host}`).toEqual(inCockpit.rootInherited);
-    expect(inDevShell.hostTokens, `theme properties of ${host}`).toEqual(inCockpit.hostTokens);
-    expect(inDevShell.rootTokens, `theme properties of the first element in ${host}`).toEqual(inCockpit.rootTokens);
-    expect(inDevShell.stylesheetsReaching).toEqual(inCockpit.stylesheetsReaching);
-  });
+    test(`DS-019 (${shell.name}) ${what} gets the same inherited styles and theme properties, and no stylesheet of the shell`, async ({ browser }) => {
+      const { inCockpit, inDevShell } = await compare(browser, shell, path, host);
+      expect(inDevShell.hostInherited, `inherited styles of ${host}`).toEqual(inCockpit.hostInherited);
+      expect(inDevShell.rootInherited, `inherited styles of the first element in ${host}`).toEqual(inCockpit.rootInherited);
+      expect(inDevShell.hostTokens, `theme properties of ${host}`).toEqual(inCockpit.hostTokens);
+      expect(inDevShell.rootTokens, `theme properties of the first element in ${host}`).toEqual(inCockpit.rootTokens);
+      expect(inDevShell.stylesheetsReaching).toEqual(inCockpit.stylesheetsReaching);
+    });
+  }
 }

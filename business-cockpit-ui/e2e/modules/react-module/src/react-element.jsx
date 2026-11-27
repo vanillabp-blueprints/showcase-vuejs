@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { defineBcElement } from '@acme/bc-module-kit';
+import { partStyle } from './part-style.js';
 
 const rootsOfShadowRoots = new WeakMap();
 
@@ -7,8 +8,10 @@ const rootsOfShadowRoots = new WeakMap();
 export function defineReactElement(name, Component) {
   defineBcElement(name, {
     mount(shadowRoot, props) {
+      const style = document.createElement('style');
+      style.textContent = partStyle;
       const container = document.createElement('div');
-      shadowRoot.append(container);
+      shadowRoot.append(style, container);
       const root = createRoot(container);
       rootsOfShadowRoots.set(shadowRoot, root);
       root.render(<Component {...props} />);

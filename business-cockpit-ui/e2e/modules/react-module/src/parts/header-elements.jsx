@@ -1,8 +1,7 @@
 import { defineReactElement } from '../react-element.jsx';
 import { names } from '../names.js';
+import { StartRideButton } from '../components.jsx';
 
-defineReactElement(names.custom('start-ride'), ({ openDialog }) => (
-  <button type="button" onClick={() => openDialog({ entry: 'HeaderElements', element: names.custom('start-ride') })}>
-    Start ride
-  </button>
-));
+const startRide = names.custom('start-ride');
+
+defineReactElement(startRide, (props) => <StartRideButton {...props} element={startRide} />);

@@ -108,7 +108,7 @@ test('EXT-029 one page shows parts of a React and an Angular module in a Vue coc
   const parts = page.getByTestId('header-parts').locator('> *');
   await expect(parts).toHaveCount(2);
 
-  const texts = await parts.evaluateAll((elements) => elements.map((element) => element.shadowRoot?.textContent?.trim()));
+  const texts = await parts.evaluateAll((elements) => elements.map((element) => element.shadowRoot?.querySelector('div')?.textContent?.trim()));
   expect(texts.sort()).toEqual(['Onboarding open', 'Start ride']);
   const cockpit = await page.evaluate(() => ({ vue: !!document.querySelector('[data-v-app]') }));
   expect(cockpit.vue).toBe(true);

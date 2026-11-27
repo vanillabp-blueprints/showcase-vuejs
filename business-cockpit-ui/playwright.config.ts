@@ -17,7 +17,7 @@ export default defineConfig({
     { name: 'dev-shell-react', testDir: 'packages/bc-dev-shell-react/test', use: { ...devices['Desktop Chrome'], baseURL: devShellReactAddress } },
     // The dev shell of Angular (zoneless), with a small module of its own, against the same simulator.
     { name: 'dev-shell-angular', testDir: 'packages/bc-dev-shell-angular/test', use: { ...devices['Desktop Chrome'], baseURL: devShellAngularAddress } },
-    // The cockpit and the dev shell show the same parts of the vue-module, and their chains of elements and styles are compared.
+    // The cockpit and the dev shell show the same parts of the vue-module, the react-module and the angular-module, and their chains of elements and styles are compared.
     { name: 'compare', testDir: 'e2e/compare/test', use: { ...devices['Desktop Chrome'] } },
     // Firefox limits the height of an element more than Chromium, so the end of a long list is proven there too.
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: /SRCH-025/ },
@@ -28,6 +28,8 @@ export default defineConfig({
     { command: 'node packages/bc-dev-shell-vue/test-app/simulator.ts', url: 'http://127.0.0.1:8082/gui/api/v1/app/info', reuseExistingServer: true },
     { command: 'node e2e/compare/app/simulator.ts', url: 'http://127.0.0.1:8084/gui/api/v1/app/info', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app', url: 'http://127.0.0.1:5175', reuseExistingServer: true },
+    { command: 'npx vite e2e/compare/app-react', url: 'http://127.0.0.1:5178', reuseExistingServer: true },
+    { command: 'npx vite e2e/compare/app-angular', url: 'http://127.0.0.1:5179', reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-vue/test-app', url: devShellVueAddress, reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-react/test-app', url: devShellReactAddress, reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-angular/test-app', url: devShellAngularAddress, reuseExistingServer: true },
