@@ -99,9 +99,40 @@
       <bpmn:incoming>F34</bpmn:incoming>
       <bpmn:outgoing>F35</bpmn:outgoing>
     </bpmn:serviceTask>
-    <!-- The rest of the process comes with the steps which need it. The low risk path ends after the offer for now. -->
-    <bpmn:endEvent id="End_Temporary">
+    <bpmn:sendTask id="Task_SendContractForSigning" name="Send contract for signing">
+      <bpmn:documentation>The service makes the contract as a PDF and sends it to the e-signature service, which sends it to the customer by e-mail.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="sendContractForSigning" />
+      </bpmn:extensionElements>
       <bpmn:incoming>F35</bpmn:incoming>
+      <bpmn:outgoing>F36</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Gw_CustomerAnswer" name="Customer's answer?">
+      <bpmn:incoming>F36</bpmn:incoming>
+      <bpmn:outgoing>F37</bpmn:outgoing>
+      <bpmn:outgoing>F40</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <!-- The e-signature service reports the signature. The signing date is kept on the aggregate. -->
+    <bpmn:intermediateCatchEvent id="Event_ContractSigned" name="Contract signed">
+      <bpmn:incoming>F37</bpmn:incoming>
+      <bpmn:outgoing>F43</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_ContractSigned_def" messageRef="Msg_ContractSigned" />
+    </bpmn:intermediateCatchEvent>
+    <!-- The rest of the process comes with the steps which need it. The signed contract ends the case for now. -->
+    <bpmn:endEvent id="End_Temporary">
+      <bpmn:incoming>F43</bpmn:incoming>
+    </bpmn:endEvent>
+    <!-- 14 days in the model of the business. The moment comes from the aggregate, which takes it from the property loan-approval.offer-valid-for. -->
+    <bpmn:intermediateCatchEvent id="Event_OfferExpired" name="14 days">
+      <bpmn:documentation>14 days after the contract was sent for signing.</bpmn:documentation>
+      <bpmn:incoming>F40</bpmn:incoming>
+      <bpmn:outgoing>F41</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Event_OfferExpired_def">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">=offerExpiry</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End_OfferExpiredTemporary">
+      <bpmn:incoming>F41</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="End_PartnerOffersTemporary">
       <bpmn:incoming>F26</bpmn:incoming>
@@ -138,10 +169,16 @@
     <bpmn:sequenceFlow id="F33" sourceRef="Gw_J2" targetRef="Task_AwaitInterestRates" />
     <bpmn:sequenceFlow id="F33A" sourceRef="Task_AwaitInterestRates" targetRef="Event_InterestRatesPublished" />
     <bpmn:sequenceFlow id="F34" sourceRef="Event_InterestRatesPublished" targetRef="Task_PrepareLoanOffer" />
-    <bpmn:sequenceFlow id="F35" sourceRef="Task_PrepareLoanOffer" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F35" sourceRef="Task_PrepareLoanOffer" targetRef="Task_SendContractForSigning" />
+    <bpmn:sequenceFlow id="F36" sourceRef="Task_SendContractForSigning" targetRef="Gw_CustomerAnswer" />
+    <bpmn:sequenceFlow id="F37" sourceRef="Gw_CustomerAnswer" targetRef="Event_ContractSigned" />
+    <bpmn:sequenceFlow id="F43" sourceRef="Event_ContractSigned" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F40" sourceRef="Gw_CustomerAnswer" targetRef="Event_OfferExpired" />
+    <bpmn:sequenceFlow id="F41" sourceRef="Event_OfferExpired" targetRef="End_OfferExpiredTemporary" />
   </bpmn:process>
   <bpmn:signal id="Sig_InterestRatesPublished" name="Interest rates published" />
   <bpmn:message id="Msg_CreditCheckFinished" name="Credit check finished" />
+  <bpmn:message id="Msg_ContractSigned" name="Contract signed" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
     <bpmndi:BPMNPlane id="Plane_loan_approval" bpmnElement="loan_approval">
@@ -202,8 +239,32 @@
       <bpmndi:BPMNShape id="Task_PrepareLoanOffer_di" bpmnElement="Task_PrepareLoanOffer">
         <dc:Bounds x="1650" y="360" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendContractForSigning_di" bpmnElement="Task_SendContractForSigning">
+        <dc:Bounds x="1790" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_CustomerAnswer_di" bpmnElement="Gw_CustomerAnswer">
+        <dc:Bounds x="1930" y="375" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1912" y="337" width="86" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ContractSigned_di" bpmnElement="Event_ContractSigned">
+        <dc:Bounds x="2032" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2010" y="425" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
-        <dc:Bounds x="1792" y="382" width="36" height="36" />
+        <dc:Bounds x="2132" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_OfferExpired_di" bpmnElement="Event_OfferExpired">
+        <dc:Bounds x="2032" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2036" y="545" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_OfferExpiredTemporary_di" bpmnElement="End_OfferExpiredTemporary">
+        <dc:Bounds x="2132" y="502" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_RiskAssessmentTemporary_di" bpmnElement="End_RiskAssessmentTemporary">
         <dc:Bounds x="1047" y="490" width="36" height="36" />
@@ -293,7 +354,28 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F35_di" bpmnElement="F35">
         <di:waypoint x="1750" y="400" />
-        <di:waypoint x="1792" y="400" />
+        <di:waypoint x="1790" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F36_di" bpmnElement="F36">
+        <di:waypoint x="1890" y="400" />
+        <di:waypoint x="1930" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F37_di" bpmnElement="F37">
+        <di:waypoint x="1980" y="400" />
+        <di:waypoint x="2032" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F43_di" bpmnElement="F43">
+        <di:waypoint x="2068" y="400" />
+        <di:waypoint x="2132" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F40_di" bpmnElement="F40">
+        <di:waypoint x="1955" y="425" />
+        <di:waypoint x="1955" y="520" />
+        <di:waypoint x="2032" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F41_di" bpmnElement="F41">
+        <di:waypoint x="2068" y="520" />
+        <di:waypoint x="2132" y="520" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

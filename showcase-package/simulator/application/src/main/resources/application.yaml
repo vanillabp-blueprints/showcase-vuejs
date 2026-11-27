@@ -21,6 +21,10 @@ openapi:
     base-path: /core-banking
   creditAgency:
     base-path: /credit-agency
+  eSignatureService:
+    base-path: /e-signature
+  correspondenceService:
+    base-path: /correspondence
 # The users the simulated cockpit knows. The dev shell simulator refuses to start without one. A
 # dev shell lets you switch between them. The first one is the default.
 dev-shell-simulator:
@@ -78,4 +82,10 @@ simulator:
     # The real agency answers within minutes. The simulated one answers a moment after it took the
     # request, and calls again after the retry delay when the bank did not take the answer.
     answer-delay: PT0.3S
+    retry-delay: PT1S
+  e-signature:
+    # The real service mails the contract and the signer takes minutes or days. The simulated signer
+    # answers a moment after the contract arrived, and the service calls again after the retry delay
+    # when the bank did not take the event.
+    answer-delay: PT0.5S
     retry-delay: PT1S

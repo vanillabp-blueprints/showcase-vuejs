@@ -17,6 +17,8 @@ e-signature:
   client:
     base-url: ${E_SIGNATURE_URL}
     read-timeout: 5s
+  # The address the e-signature service calls when the customer signs: this application, as the service reaches it.
+  callback-url: ${E_SIGNATURE_CALLBACK_URL}
 correspondence:
   client:
     base-url: ${CORRESPONDENCE_URL}

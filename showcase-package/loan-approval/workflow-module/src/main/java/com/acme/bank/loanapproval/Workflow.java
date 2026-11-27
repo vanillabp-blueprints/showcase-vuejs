@@ -25,6 +25,9 @@ public class Workflow {
   /** The message the credit check sends when it has the score. The catch event of the model has this name. */
   private static final String CREDIT_CHECK_FINISHED = "Credit check finished";
 
+  /** The message the e-signature service's report sends when the customer signed. The catch event of the model has this name. */
+  private static final String CONTRACT_SIGNED = "Contract signed";
+
   /** The signal treasury's publication sends. The catch event of the model has this name. */
   private static final String INTEREST_RATES_PUBLISHED = "Interest rates published";
 
@@ -83,6 +86,19 @@ public class Workflow {
   public void interestRatesPublished() {
 
     bpms.sendSignal(INTEREST_RATES_PUBLISHED);
+
+  }
+
+  /**
+   * The customer signed the contract, and the aggregate holds the signing date. The loan request
+   * waits at "Customer's answer?" and goes on.
+   *
+   * @param loanRequest The loan request which waits for the customer's answer.
+   */
+  public void contractSigned(
+      final Aggregate loanRequest) {
+
+    bpms.correlateMessage(loanRequest, CONTRACT_SIGNED);
 
   }
 

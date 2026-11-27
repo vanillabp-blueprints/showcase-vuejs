@@ -22,6 +22,8 @@ e-signature:
   client:
     base-url: http://localhost:8079/e-signature
     read-timeout: 5s
+  # The address the e-signature service calls when the customer signs. The simulator calls this application.
+  callback-url: http://localhost:8090/callbacks/e-signature/
 correspondence:
   client:
     base-url: http://localhost:8079/correspondence

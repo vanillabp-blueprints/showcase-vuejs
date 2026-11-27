@@ -79,6 +79,9 @@ public class WorkflowTaskHandler {
   private Service loanApproval;
 
   @Autowired
+  private ContractService contracts;
+
+  @Autowired
   private LoanApprovalProperties properties;
 
   @Autowired
@@ -165,6 +168,19 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest) {
 
     loanApproval.prepareLoanOffer(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Send contract for signing", right after the offer is prepared.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void sendContractForSigning(
+      final Aggregate loanRequest) {
+
+    contracts.sendForSigning(loanRequest);
 
   }
 

@@ -129,7 +129,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S05 | The credit check is a case of its own and reports a score to the loan request | done | `sh plan/checks/S05.sh` |
 | S06 | The risk class is decided by a decision table and a LOW loan goes on without assessment | done | `sh plan/checks/S06.sh` |
 | S07 | Treasury publishes interest rates and the loan request gets its offer | done | `sh plan/checks/S07.sh` |
-| S08 | The customer signs the contract | open | `sh plan/checks/S08.sh` |
+| S08 | The customer signs the contract | done | `sh plan/checks/S08.sh` |
 | S09 | The back office checks the contract and the copies are sent | open | `sh plan/checks/S09.sh` |
 | S10 | The loan is paid out after the withdrawal period and entered in the register of loan-maintenance | open | `sh plan/checks/S10.sh` |
 | S11 | The advisor cannot reach the customer | open | `sh plan/checks/S11.sh` |

@@ -23,3 +23,7 @@ vanillabp:
 logging:
   level:
     com.acme.bank: INFO
+# The durations of the business rules, shortened so a test sees what the timers do. The model has
+# 14 days, the bank's own default is the same.
+loan-approval:
+  offer-valid-for: PT20S

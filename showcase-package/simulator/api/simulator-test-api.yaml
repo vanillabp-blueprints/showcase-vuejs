@@ -15,6 +15,10 @@ tags:
   description: What the simulated credit agency was asked, and what it answered
 - name: Treasury
   description: Makes the simulated treasury publish interest rates
+- name: ESignature
+  description: What the simulated e-signature service was asked to have signed, and what it answered
+- name: Correspondence
+  description: Which letters and e-mails the simulated correspondence service was asked to send
 paths:
   /simulator/test-api/status:
     get:
@@ -116,8 +120,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PublishedRates'
+  /simulator/test-api/e-signature/envelopes/{documentReference}:
+    get:
+      tags:
+      - ESignature
+      operationId: envelope
+      summary: Tells what the e-signature service knows about an envelope
+      description: The envelope is found by the document reference of the bank. A test asks who signs, what
+        the contract says, whether the signer answered and how the bank took the answer. The document text is
+        the bytes of the PDF read as ISO-8859-1, which shows the text of a PDF made without compression.
+      parameters:
+      - name: documentReference
+        in: path
+        required: true
+        description: The reference of the bank, for example LR-2026-000123-CONTRACT-1
+        schema:
+          type: string
+      responses:
+        '200':
+          description: What the service knows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeRecord'
+        '404':
+          description: The service was never asked with this document reference
+  /simulator/test-api/e-signature/envelopes/{documentReference}/answer-again:
+    get:
+      tags:
+      - ESignature
+      operationId: answerEnvelopeAgain
+      summary: Makes the e-signature service send its answer to an envelope once more
+      description: A real service sends an event twice now and then, for example when it did not see the
+        bank's 204. The simulated service does the same on request. An envelope nobody answered, because
+        the signer never answers or the envelope is voided, is refused.
+      parameters:
+      - name: documentReference
+        in: path
+        required: true
+        description: The reference of the bank
+        schema:
+          type: string
+      responses:
+        '204':
+          description: The answer was sent again. Its result is in lastAnswerStatus of the envelope.
+        '404':
+          description: The service was never asked with this document reference
+        '409':
+          description: The envelope has no answer to send
+  /simulator/test-api/correspondence/letters/{reference}:
+    get:
+      tags:
+      - Correspondence
+      operationId: letter
+      summary: Tells which letter the correspondence service took with a reference
+      description: A test asks for the template, the recipient, the data and how often the same reference
+        came. The service sends a letter once per reference.
+      parameters:
+      - name: reference
+        in: path
+        required: true
+        description: The reference of the bank, for example LR-2026-000123-LOAN_REJECTED
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The letter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LetterRecord'
+        '404':
+          description: The service never took a letter with this reference
 components:
   schemas:
+    EnvelopeRecord:
+      type: object
+      required: [documentReference, envelopeId, title, signerName, signerEmail, language, expiresAt, status, documentText, requestsReceived, answersTaken]
+      properties:
+        documentReference:
+          type: string
+        envelopeId:
+          type: string
+        title:
+          type: string
+        signerName:
+          type: string
+        signerEmail:
+          type: string
+        language:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          description: SENT, SIGNED, DECLINED or VOIDED
+        documentText:
+          type: string
+          description: The bytes of the PDF read as ISO-8859-1
+        requestsReceived:
+          type: integer
+          description: How often the bank sent a contract with this reference
+        answersTaken:
+          type: integer
+          description: How often the bank took a call of the service with an event, which means it answered with 2xx
+        lastAnswerStatus:
+          type: integer
+          description: The status the bank answered the last call with. Empty before the first call.
+    LetterRecord:
+      type: object
+      required: [reference, letterId, template, recipientKind, recipientId, language, data, attachmentNames, requestsReceived, timesSent]
+      properties:
+        reference:
+          type: string
+        letterId:
+          type: string
+        template:
+          type: string
+        recipientKind:
+          type: string
+        recipientId:
+          type: string
+        language:
+          type: string
+        data:
+          type: object
+          additionalProperties: true
+        attachmentNames:
+          type: array
+          items:
+            type: string
+        requestsReceived:
+          type: integer
+          description: How often the bank asked with this reference
+        timesSent:
+          type: integer
+          description: How often the service sent the letter. A reference is sent once.
     PublishedRates:
       type: object
       required: [publicationId, answeredWith]

@@ -16,7 +16,13 @@ public enum LoanRequestStatus {
   CREDIT_CHECK("Credit check", "Bonitätsprüfung"),
 
   /** The loan request waits for the next publication of the interest rates by treasury. */
-  WAITING_FOR_INTEREST_RATES("Waiting for interest rates", "Warten auf Zinssätze");
+  WAITING_FOR_INTEREST_RATES("Waiting for interest rates", "Warten auf Zinssätze"),
+
+  /** The contract is with the customer, who has not answered yet. */
+  WAITING_FOR_SIGNATURE("Waiting for signature", "Warten auf Unterschrift"),
+
+  /** The customer signed, and the back office checks the signed contract. */
+  CHECKING_CONTRACT("Checking contract", "Vertrag wird geprüft");
 
   private final String english;
 

@@ -278,3 +278,59 @@ Date: 2026-11-27
 Default taken: `GET /simulator/test-api/treasury/publications?bankUrl=&publicationId=&rateShift=` makes the simulated treasury publish the six example rates of requirement 5.5 (plus `rateShift`) with the generated client. `bankUrl` defaults to `simulator.treasury.bank-url` (`http://localhost:8090/api`). It never publishes by itself at 10:00. A publication with a known id is ignored by the bank and answered 204.
 Why this default: a demo or test decides when the rates come, as with "answer-again" of the agency.
 Answer: open
+
+## ASK-036 The simulated signer is picked by the e-mail address of the signer
+
+Story: S08
+Date: 2026-11-28
+Default taken: the simulated e-signature service gets the name, the e-mail address and the language of the signer, and nothing else about the customer. It reads the behaviour of requirement 13.2 from the e-mail address the simulated core banking gives each test customer: `jack.nosign@...` declines, `jim.avoidance@...` never answers, every other address signs half a second after the contract arrived (`simulator.e-signature.answer-delay`). The simulated service reports in the zone Europe/Vienna.
+Why this default: the requirement says a simulated system picks its behaviour from the data it gets, and the e-mail address is the one value of the contract which differs per customer and is not a free text of the advisor.
+Answer: open
+
+## ASK-037 All durations are properties of one record, and a step adds its own when it is built
+
+Story: S08
+Date: 2026-11-28
+Default taken: `LoanApprovalProperties` (keys below `loan-approval`) is the one place of the durations of the business rules. It has the promised answer (5 days), the call (1 day), the check of a document (2 days) and now the time the offer is valid (`offer-valid-for`, 14 days; the envelope expires then and the timer "14 days" fires). The durations of the steps which do not exist yet (14 days for missing documents, 2 days for the agency, 3 days for partner banks, the withdrawal period, the payout run, the monthly start) are added to the same record by the story which builds the step, so no property exists which nothing reads. The tests shorten them in `src/test/resources/application.yaml` (`offer-valid-for: PT20S`).
+Why this default: a key nobody reads would pretend a duration is configurable. The record has one place and one default per duration.
+Answer: open
+
+## ASK-038 A customer who declines, and an offer which expires, end nothing yet
+
+Story: S08
+Date: 2026-11-28
+Default taken: the callback takes a `DECLINED` event, answers 204, writes it to the log and changes nothing. The model has the timer branch "14 days" (it reads `offerExpiry` of the aggregate) which leads to a temporary end event of its own, without voiding the envelope and without the letter. The branch "Contract declined" is not in the model yet. The status stays `Waiting for signature`.
+Why this default: the steps which follow a decline and an expiry (status `Customer declined`, voiding, the letter `OFFER_EXPIRED`) belong to their own story. The timer branch is in the model already, because an event-based gateway needs two branches and the 14 days are the one duration of this step.
+Answer: open
+
+## ASK-039 The status is "Checking contract" as soon as the customer signs
+
+Story: S08
+Date: 2026-11-28
+Default taken: the callback sets the status `Checking contract` (Vertrag wird geprüft) when it takes the signature, and the case goes to a temporary end event until the user task "Check contract" is built. The signing date is kept as `contractSignedAt`, the moment the e-signature service reports, with its offset; `signingDate()` is the date in that offset. The service reports in Vienna time, so the date is the date in Vienna.
+Why this default: requirement 5.7 says `Checking contract` while the task is open; that is the next thing which happens. The status table has no status for "signed, nobody looks yet".
+Answer: open
+
+## ASK-040 The reference of a contract is the number of the loan request plus `-CONTRACT-1`
+
+Story: S08
+Date: 2026-11-28
+Default taken: the document reference sent to the e-signature service is `<loan request number>-CONTRACT-1` (the example of the API file). A report of the service finds the loan request by that reference. It does not look for the envelope id, because the service may report before the transaction which sent the contract stored the id. The envelope id has to match when the loan request knows one. The number after `CONTRACT-` is always 1: one contract per loan request.
+Why this default: the credit check works the same way (the bank's own reference is the number of the case), and a report which arrives too early is answered 404 and never repeated by the service.
+Answer: open
+
+## ASK-041 The callback of the e-signature service is not protected
+
+Story: S08
+Date: 2026-11-28
+Default taken: `POST /callbacks/e-signature/` takes every caller, as the callback of the credit agency does (ASK-016). The contract of `e-signature.yaml` names no signature or key for the callback. An unknown envelope is answered 404, a repeated event 204. A report for a loan request which no longer waits (the timer ended it) is taken and the signing date is written, but the process does not go on.
+Why this default: nothing in the requirement says how the e-signature service proves who it is. The endpoint must not be reachable from outside the bank until a check exists.
+Answer: open
+
+## ASK-042 The correspondence port names the templates and the recipient, and hides the answers 200, 202, 400 and 404
+
+Story: S08
+Date: 2026-11-28
+Default taken: `Correspondence.send(Letter)` returns the letter id and does not tell new from repeated (the service answers both with the same body). A recipient the service does not know (404) is an `UnknownRecipientException`, a letter it refuses (400, for example data its template needs) an `IllegalArgumentException` with the detail of the problem. Everything else (503) reaches the caller as it is, so a service task fails and is tried again. The attachments are Base64 text in the API and bytes in the port. The simulated service knows the eight test customers, the three partner banks and the three mailboxes, and demands `data.reason` for `LOAN_REJECTED`, the only rule the API file shows.
+Why this default: the module should not know HTTP status codes. All letters of the bank go through this port, so the stories which send letters add no second way.
+Answer: open

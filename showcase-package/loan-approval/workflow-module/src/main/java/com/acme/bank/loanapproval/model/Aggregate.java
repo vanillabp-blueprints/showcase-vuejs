@@ -3,6 +3,8 @@ package com.acme.bank.loanapproval.model;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -170,6 +172,22 @@ public class Aggregate {
   /** The monthly instalment of the offer, an annuity rounded half up to the cent. Empty until the offer is prepared. */
   private BigDecimal monthlyInstalment;
 
+  /** The id the e-signature service gave the envelope of the contract. Empty until the contract is sent. */
+  private String contractEnvelopeId;
+
+  /**
+   * Until when the customer can sign: the moment the contract was sent plus the property
+   * {@code loan-approval.offer-valid-for}. The expiry of the envelope and the timer "14 days" both
+   * take it from here. Empty until the contract is sent.
+   */
+  private OffsetDateTime offerExpiresAt;
+
+  /**
+   * When the customer signed, as the e-signature service says. Empty until then. The loan request
+   * takes it once, and the withdrawal period counts from its date.
+   */
+  private OffsetDateTime contractSignedAt;
+
   /**
    * The user tasks of this loan request, each a row of its own. Loaded lazily, when somebody
    * reads it: a service task or the start of the process never needs the tasks, and the list
@@ -278,6 +296,35 @@ public class Aggregate {
   public double getAmountInEuro() {
 
     return (amount == null) ? 0 : amount.doubleValue();
+
+  }
+
+  /**
+   * When the offer expires, as the timer "14 days" reads it: an ISO-8601 date with offset and with
+   * seconds, which every BPMS fires at the same moment. The timer reads the value of the last sync
+   * point, so it is counted from the stored moment and never from now.
+   *
+   * @return The expiry, or nothing as long as the contract is not sent.
+   */
+  @SyncWithBPMS
+  public String getOfferExpiry() {
+
+    return (offerExpiresAt == null)
+        ? null
+        : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(offerExpiresAt.truncatedTo(ChronoUnit.SECONDS));
+
+  }
+
+  /**
+   * The day the customer signed, in the offset the e-signature service reported.
+   *
+   * @return The date, or nothing as long as the contract is not signed.
+   */
+  public LocalDate signingDate() {
+
+    return (contractSignedAt == null)
+        ? null
+        : contractSignedAt.toLocalDate();
 
   }
 

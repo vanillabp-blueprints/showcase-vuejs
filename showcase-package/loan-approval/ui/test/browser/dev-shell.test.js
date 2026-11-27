@@ -87,6 +87,10 @@ before(async () => {
     `--credit-agency.client.base-url=${simulator}/credit-agency`,
     // The simulated agency calls this application back with the score.
     `--credit-agency.callback-url=http://127.0.0.1:${applicationPort}/callbacks/credit-agency/`,
+    `--e-signature.client.base-url=${simulator}/e-signature`,
+    // The simulated e-signature service calls this application back when the customer signs.
+    `--e-signature.callback-url=http://127.0.0.1:${applicationPort}/callbacks/e-signature/`,
+    `--correspondence.client.base-url=${simulator}/correspondence`,
     `--vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-approval`,
     `--vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-maintenance`,
   ]);

@@ -58,6 +58,17 @@
     </dependency>
     <dependency>
       <groupId>com.acme.bank</groupId>
+      <artifactId>e-signature-port</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- Every letter and e-mail of the bank goes through this port. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>correspondence-port</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
       <artifactId>loan-approval-gui-api-server</artifactId>
       <version>${project.version}</version>
     </dependency>
@@ -125,6 +136,25 @@
     <dependency>
       <groupId>com.acme.bank</groupId>
       <artifactId>credit-agency-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>e-signature-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>correspondence-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The client of the callback the e-signature service calls, for the tests which play the service. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>e-signature-api-server</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

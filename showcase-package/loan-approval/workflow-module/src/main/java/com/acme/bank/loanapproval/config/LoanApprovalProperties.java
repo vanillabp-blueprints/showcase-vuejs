@@ -14,12 +14,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *                           unit is a day.
  * @param checkDocumentWithin How long after the task opened a clerk has to check a document. The
  *                           unit is a day.
+ * @param offerValidFor      How long after the contract was sent the customer can sign. The envelope
+ *                           of the e-signature service expires then, and the timer "14 days" of the
+ *                           model fires. The unit is a day.
  */
 @ConfigurationProperties("loan-approval")
 public record LoanApprovalProperties(
     Duration promisedAnswer,
     Duration callCustomerWithin,
-    Duration checkDocumentWithin) {
+    Duration checkDocumentWithin,
+    Duration offerValidFor) {
 
   public LoanApprovalProperties {
 
@@ -31,6 +35,9 @@ public record LoanApprovalProperties(
     }
     if (checkDocumentWithin == null) {
       checkDocumentWithin = Duration.ofDays(2);
+    }
+    if (offerValidFor == null) {
+      offerValidFor = Duration.ofDays(14);
     }
 
   }
