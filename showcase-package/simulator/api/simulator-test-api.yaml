@@ -13,6 +13,8 @@ tags:
   description: Whether the simulator runs
 - name: CreditAgency
   description: What the simulated credit agency was asked, and what it answered
+- name: Treasury
+  description: Makes the simulated treasury publish interest rates
 paths:
   /simulator/test-api/status:
     get:
@@ -75,8 +77,56 @@ paths:
           description: The agency was never asked with this reference
         '409':
           description: The agency has no answer to send
+  /simulator/test-api/treasury/publications:
+    get:
+      tags:
+      - Treasury
+      operationId: publishInterestRates
+      summary: Makes treasury publish the interest rates
+      description: The simulated treasury calls the interest rate API of the bank with a publication. It has
+        the six rates of the example in the requirement (LOW 4.90 and 5.20, MEDIUM 5.40 and 5.80, HIGH 6.90
+        and 7.40 percent), each plus the shift. The answer of the bank is told, not thrown, so a test can
+        send a publication twice and see both answers.
+      parameters:
+      - name: bankUrl
+        in: query
+        required: false
+        description: The address of the API of the bank, up to and including its base path, for example
+          http://localhost:8090/api. Without it the address from simulator.treasury.bank-url is used.
+        schema:
+          type: string
+      - name: publicationId
+        in: query
+        required: false
+        description: The id of the publication. Without it a new one is made from the date and a counter.
+        schema:
+          type: string
+      - name: rateShift
+        in: query
+        required: false
+        description: Added to every rate of the example, in percent points. A test uses it to tell
+          publications apart.
+        schema:
+          type: number
+          default: 0
+      responses:
+        '200':
+          description: The publication was sent. answeredWith is the status the bank answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishedRates'
 components:
   schemas:
+    PublishedRates:
+      type: object
+      required: [publicationId, answeredWith]
+      properties:
+        publicationId:
+          type: string
+        answeredWith:
+          type: integer
+          description: The HTTP status of the answer of the bank. 204 means the rates are taken.
     AgencyInquiry:
       type: object
       required: [requestReference, agencyReference, purpose, customerNumber, requestsReceived, answersTaken]

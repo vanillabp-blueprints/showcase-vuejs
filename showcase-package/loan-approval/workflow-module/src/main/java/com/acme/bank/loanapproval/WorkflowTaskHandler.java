@@ -142,6 +142,33 @@ public class WorkflowTaskHandler {
   }
 
   /**
+   * The process reached "Await interest rates", the step in front of the catch event: the loan
+   * request is about to wait, and the status says so.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void awaitInterestRates(
+      final Aggregate loanRequest) {
+
+    loanApproval.awaitInterestRates(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Prepare loan offer", right after treasury's publication.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void prepareLoanOffer(
+      final Aggregate loanRequest) {
+
+    loanApproval.prepareLoanOffer(loanRequest);
+
+  }
+
+  /**
    * What the cockpit shows about the user task "Call customer". The task belongs to the advisor
    * of the case, so it is assigned to the advisor. Any member of {@code ADVISORS} may take it
    * over, so that is its candidate group. It is due one day after the request.

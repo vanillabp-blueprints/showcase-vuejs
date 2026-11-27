@@ -153,23 +153,20 @@ class RiskClassIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("AC-18 a LOW loan has no assessment and no approval: the case ends after the decision")
+  @DisplayName("AC-18 a LOW loan has no assessment and no approval: the case goes on to wait for the interest rates")
   void aLowLoanGoesOnWithoutAssessmentAndApproval() {
 
     final var number = new LoanRequestsWithCompleteDocuments(stored, PORT).of("C-100001");
 
-    final var loanRequest = awaitAggregate(loanRequests, number, found -> found.getRiskClass() != null);
-    final var shown = CockpitCases.awaitCase(cockpit, number, workflow -> workflow.getEndedAt() != null);
+    final var loanRequest = awaitAggregate(loanRequests, number,
+        found -> found.getStatus() == LoanRequestStatus.WAITING_FOR_INTEREST_RATES);
 
     assertThat(loanRequest.getRiskClass()).isEqualTo(RiskClass.LOW);
     assertThat(loanRequest.getCreditScore()).isEqualTo(820);
-    assertThat(loanRequest.getStatus()).as("the status stays until a later step sets another")
-        .isEqualTo(LoanRequestStatus.CREDIT_CHECK);
     assertThat(stored.tasksOf(number))
         .as("only the call and the two document checks: no Assess risk, no Approve loan")
         .hasSize(3)
         .noneMatch(StoredTask::open);
-    assertThat(shown.getEndedAt()).isNotNull();
 
   }
 

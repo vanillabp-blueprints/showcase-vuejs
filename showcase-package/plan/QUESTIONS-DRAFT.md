@@ -238,3 +238,43 @@ Date: 2026-11-27
 Default taken: the column "Risk class" (Risikoklasse, empty until known) is a column of the task list of a loan request. The case list gets no such column, although the case reports the class in its details as well.
 Why this default: the order was "task list columns"; the case list columns named in the requirement are fixed in 11.1 of the story for case pages.
 Answer: open
+
+## ASK-031 The call of treasury is not checked for its token
+
+Story: S07
+Date: 2026-11-27
+Default taken: `POST /api/interest-rates/publications` takes every caller. The scope `rates.publish` and the answer 401 of `treasury.yaml` are not implemented, because this service has no login of its own for systems (the cockpit logs in people only).
+Why this default: a token check needs an identity provider for systems, which no requirement names. Anybody who can reach the endpoint can publish rates, so the endpoint must not be reachable from outside the bank until a check exists.
+Answer: open
+
+## ASK-032 A technical task "Await interest rates" sets the status before the wait
+
+Story: S07
+Date: 2026-11-27
+Default taken: the project copy of the model has a service task "Await interest rates" between "Gw_J2" and the catch event "Interest rates published". It sets the status `Waiting for interest rates` and reports the case to the cockpit. The model in `bpmn/` has no such task. A signal catch event cannot run code of the application.
+Why this default: requirement 5.7 asks for the status while the case waits for the publication, as in ASK-026.
+Answer: open
+
+## ASK-033 A loan without a rate stops the process, and a publication is priced inside its own transaction
+
+Story: S07
+Date: 2026-11-27
+Default taken: "Prepare loan offer" reads the latest publication. A publication is valid only if every risk class LOW, MEDIUM and HIGH has bands for 12 to 120 months without gaps and overlaps (400 otherwise), so a rate is always found. A loan request which still finds none (no publication, a term outside 12 to 120) throws an `IllegalStateException`, so the task fails and somebody looks, instead of an offer without a rate. The signal runs the waiting loan requests inside the transaction of the publication on Camunda 7 (embedded engine). A publication with 200 waiting loans is one transaction, and one failing loan makes treasury see a 500 and send again.
+Why this default: requirement 4 says a missing value takes the path which spends nothing, and an offer without a rate would commit the bank. Volumes (200 loans a day) stay far below the point where one transaction is a problem.
+Answer: open
+
+## ASK-034 "Partner share needed? yes" ends the case for now, and no process driver state was added
+
+Story: S07
+Date: 2026-11-27
+Default taken: the gateway says yes from 100,000.00 EUR on and leads to the temporary end `End_PartnerOffersTemporary`. A loan of that amount is never LOW, so no test reaches it yet: it is covered by a unit test of the aggregate only. The process driver got no state for "waiting for interest rates" (it cannot play the clerk, ASK-014), and the story has no Vue part: the status shows in the cockpit's case list through the details that already exist.
+Why this default: the story for very large loans brings the partner offers; the one with the risk assessment brings the way there.
+Answer: open
+
+## ASK-035 The simulated treasury publishes on request, from the test API
+
+Story: S07
+Date: 2026-11-27
+Default taken: `GET /simulator/test-api/treasury/publications?bankUrl=&publicationId=&rateShift=` makes the simulated treasury publish the six example rates of requirement 5.5 (plus `rateShift`) with the generated client. `bankUrl` defaults to `simulator.treasury.bank-url` (`http://localhost:8090/api`). It never publishes by itself at 10:00. A publication with a known id is ignored by the bank and answered 204.
+Why this default: a demo or test decides when the rates come, as with "answer-again" of the agency.
+Answer: open

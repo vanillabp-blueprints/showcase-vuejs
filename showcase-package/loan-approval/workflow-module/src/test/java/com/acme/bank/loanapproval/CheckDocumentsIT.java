@@ -381,7 +381,12 @@ class CheckDocumentsIT extends ScenarioTest {
         .filter(task -> task.data() instanceof CheckDocumentTaskData)
         .map(StoredTask::completedBy))
             .containsExactly("frank", "frank", "frank");
-    CockpitCases.awaitCase(cockpit, number, workflow -> workflow.getEndedAt() != null);
+    // A LOW loan goes on after the check: it asks the credit check, decides and waits for the rates.
+    CockpitCases.awaitCase(cockpit, number, workflow -> workflow
+        .getDetails()
+        .get("status")
+        .toString()
+        .contains("Waiting for interest rates"));
 
   }
 

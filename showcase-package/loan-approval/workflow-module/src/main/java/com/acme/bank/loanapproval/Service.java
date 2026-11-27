@@ -27,6 +27,7 @@ import com.acme.bank.loanapproval.model.LoanRequestCounter;
 import com.acme.bank.loanapproval.model.LoanRequestCounters;
 import com.acme.bank.loanapproval.model.LoanRequestStatus;
 import com.acme.bank.loanapproval.model.RiskClass;
+import com.acme.bank.loanapproval.rates.Annuity;
 import com.acme.bank.loanapproval.model.usertask.CallCustomerTaskData;
 import com.acme.bank.loanapproval.model.usertask.CheckDocumentTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
@@ -65,6 +66,9 @@ public class Service {
 
   @Autowired
   private CreditCheckService creditChecks;
+
+  @Autowired
+  private InterestRateService interestRates;
 
   /**
    * The id of this workflow module, as the cockpit knows it.
@@ -609,6 +613,61 @@ public class Service {
     // The advisor of the customer is the advisor of the case. This may be another person than
     // the one who requested the loan.
     loanRequest.setAdvisor(customer.advisor());
+
+  }
+
+  /**
+   * The loan request is on its way to "Interest rates published", where it waits for the next
+   * publication of treasury. Only the status is set here: the wait itself belongs to the process.
+   *
+   * @param loanRequest The loan request.
+   */
+  public void awaitInterestRates(
+      final Aggregate loanRequest) {
+
+    loanRequest.setStatus(LoanRequestStatus.WAITING_FOR_INTEREST_RATES);
+    workflow.caseChanged(loanRequest);
+
+    log.info("Loan request '{}' waits for the next publication of the interest rates",
+        loanRequest.getLoanRequestNumber());
+
+  }
+
+  /**
+   * A publication arrived: the offer takes the rate for the risk class and the term from the
+   * latest publication and computes the monthly instalment.
+   *
+   * @param loanRequest The loan request, which has its risk class.
+   * @throws IllegalStateException If there is no publication or it has no rate for the loan. A
+   *                               loan request does not go on without a rate, so the process
+   *                               stops here and somebody looks.
+   */
+  public void prepareLoanOffer(
+      final Aggregate loanRequest) {
+
+    final var publication = interestRates
+        .latest()
+        .orElseThrow(() -> new IllegalStateException("Loan request '"
+            + loanRequest.getLoanRequestNumber()
+            + "' goes on after a publication of the interest rates, but the bank has none"));
+    final var ratePercent = publication
+        .rateFor(loanRequest.getRiskClass(), loanRequest.getTermMonths())
+        .orElseThrow(() -> new IllegalStateException("The publication '"
+            + publication.getPublicationId()
+            + "' has no rate for the risk class "
+            + loanRequest.getRiskClass()
+            + " and "
+            + loanRequest.getTermMonths()
+            + " months"));
+
+    loanRequest.takeOffer(
+        publication.getPublicationId(),
+        ratePercent,
+        Annuity.monthlyInstalment(loanRequest.getAmount(), ratePercent, loanRequest.getTermMonths()));
+
+    log.info("Loan request '{}' is offered {} per month at {} % from the publication '{}'",
+        loanRequest.getLoanRequestNumber(), loanRequest.getMonthlyInstalment(), ratePercent,
+        publication.getPublicationId());
 
   }
 

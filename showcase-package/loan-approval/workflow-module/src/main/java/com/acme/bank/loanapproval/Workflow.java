@@ -25,6 +25,9 @@ public class Workflow {
   /** The message the credit check sends when it has the score. The catch event of the model has this name. */
   private static final String CREDIT_CHECK_FINISHED = "Credit check finished";
 
+  /** The signal treasury's publication sends. The catch event of the model has this name. */
+  private static final String INTEREST_RATES_PUBLISHED = "Interest rates published";
+
   @Autowired
   private ProcessService<Aggregate> bpms;
 
@@ -69,6 +72,17 @@ public class Workflow {
       final Aggregate loanRequest) {
 
     bpms.correlateMessage(loanRequest, CREDIT_CHECK_FINISHED);
+
+  }
+
+  /**
+   * Treasury published the interest rates. The signal goes to every loan request of this module
+   * which waits at "Interest rates published", and to nobody else. It carries nothing, so the
+   * publication has to be stored before this is called, and a loan request reads it from there.
+   */
+  public void interestRatesPublished() {
+
+    bpms.sendSignal(INTEREST_RATES_PUBLISHED);
 
   }
 

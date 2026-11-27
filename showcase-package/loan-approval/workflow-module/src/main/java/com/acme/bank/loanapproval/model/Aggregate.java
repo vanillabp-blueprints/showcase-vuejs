@@ -66,6 +66,9 @@ import lombok.ToString;
 @NoSyncWithBPMS
 public class Aggregate {
 
+  /** From this amount on the bank keeps only half of the loan and needs a partner bank for the other half. */
+  private static final BigDecimal PARTNER_SHARE_FROM = new BigDecimal("100000.00");
+
   /** The number of the loan request, the natural id of the case. */
   @Id
   private String loanRequestNumber;
@@ -157,6 +160,15 @@ public class Aggregate {
    */
   @Enumerated(EnumType.STRING)
   private RiskClass riskClass;
+
+  /** The publication of treasury whose rate priced the offer. Empty until the offer is prepared. */
+  private String ratesPublicationId;
+
+  /** The yearly rate in percent of the offer, taken from the publication. Empty until the offer is prepared. */
+  private BigDecimal interestRatePercent;
+
+  /** The monthly instalment of the offer, an annuity rounded half up to the cent. Empty until the offer is prepared. */
+  private BigDecimal monthlyInstalment;
 
   /**
    * The user tasks of this loan request, each a row of its own. Loaded lazily, when somebody
@@ -266,6 +278,38 @@ public class Aggregate {
   public double getAmountInEuro() {
 
     return (amount == null) ? 0 : amount.doubleValue();
+
+  }
+
+  /**
+   * What the gateway "Partner share needed?" asks: a very large loan needs a partner bank. A loan
+   * request without an amount counts as small, because a value which is missing leads to the path
+   * which spends nothing and commits to nothing.
+   *
+   * @return True from 100,000.00 EUR on.
+   */
+  @SyncWithBPMS
+  public boolean isPartnerShareNeeded() {
+
+    return (amount != null) && (amount.compareTo(PARTNER_SHARE_FROM) >= 0);
+
+  }
+
+  /**
+   * Keeps the offer: the rate of the publication and the instalment which follows from it.
+   *
+   * @param publicationId The id of the publication the rate is from.
+   * @param ratePercent   The yearly rate in percent.
+   * @param instalment    The monthly instalment.
+   */
+  public void takeOffer(
+      final String publicationId,
+      final BigDecimal ratePercent,
+      final BigDecimal instalment) {
+
+    ratesPublicationId = publicationId;
+    interestRatePercent = ratePercent;
+    monthlyInstalment = instalment;
 
   }
 

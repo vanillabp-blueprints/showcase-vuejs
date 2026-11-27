@@ -61,6 +61,15 @@
       <artifactId>loan-approval-gui-api-server</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!--
+      The interface of the API treasury calls, generated from 'treasury.yaml'. 'TreasuryApiController'
+      implements it. Treasury is no system the module calls, so there is no port and no adapter.
+    -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>treasury-api-server</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -116,6 +125,13 @@
     <dependency>
       <groupId>com.acme.bank</groupId>
       <artifactId>credit-agency-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The client of the API treasury calls, for the tests which send a publication the simulator would not. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>treasury-api-client</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

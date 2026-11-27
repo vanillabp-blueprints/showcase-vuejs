@@ -68,9 +68,43 @@
       <bpmn:incoming>F15</bpmn:incoming>
       <bpmn:outgoing>F25</bpmn:outgoing>
     </bpmn:exclusiveGateway>
-    <!-- The rest of the process comes with the steps which need it. The low risk path ends here for now. -->
-    <bpmn:endEvent id="End_Temporary">
+    <!-- Very large loans (100,000.00 EUR or more) need a partner bank. A value which is missing takes the flow "no". -->
+    <bpmn:exclusiveGateway id="Gw_PartnerShareNeeded" name="Partner share needed?" default="F27">
       <bpmn:incoming>F25</bpmn:incoming>
+      <bpmn:outgoing>F26</bpmn:outgoing>
+      <bpmn:outgoing>F27</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_J2">
+      <bpmn:incoming>F27</bpmn:incoming>
+      <bpmn:outgoing>F33</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_AwaitInterestRates" name="Await interest rates">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="awaitInterestRates" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F33</bpmn:incoming>
+      <bpmn:outgoing>F33A</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <!-- Treasury broadcasts the publication. A signal is not kept: a case which arrives later waits for the next one. -->
+    <bpmn:intermediateCatchEvent id="Event_InterestRatesPublished" name="Interest rates published">
+      <bpmn:documentation>Treasury publishes the interest rates every working day at about 10:00. A case that arrives here waits for the next publication.</bpmn:documentation>
+      <bpmn:incoming>F33A</bpmn:incoming>
+      <bpmn:outgoing>F34</bpmn:outgoing>
+      <bpmn:signalEventDefinition id="Event_InterestRatesPublished_def" signalRef="Sig_InterestRatesPublished" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Task_PrepareLoanOffer" name="Prepare loan offer">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="prepareLoanOffer" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F34</bpmn:incoming>
+      <bpmn:outgoing>F35</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <!-- The rest of the process comes with the steps which need it. The low risk path ends after the offer for now. -->
+    <bpmn:endEvent id="End_Temporary">
+      <bpmn:incoming>F35</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_PartnerOffersTemporary">
+      <bpmn:incoming>F26</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="End_RiskAssessmentTemporary">
       <bpmn:incoming>F16</bpmn:incoming>
@@ -96,8 +130,17 @@
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=riskClass = "MEDIUM" or riskClass = "HIGH"</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="End_RejectionTemporary" />
-    <bpmn:sequenceFlow id="F25" sourceRef="Gw_J1" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F25" sourceRef="Gw_J1" targetRef="Gw_PartnerShareNeeded" />
+    <bpmn:sequenceFlow id="F26" name="yes" sourceRef="Gw_PartnerShareNeeded" targetRef="End_PartnerOffersTemporary">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=partnerShareNeeded</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F27" name="no" sourceRef="Gw_PartnerShareNeeded" targetRef="Gw_J2" />
+    <bpmn:sequenceFlow id="F33" sourceRef="Gw_J2" targetRef="Task_AwaitInterestRates" />
+    <bpmn:sequenceFlow id="F33A" sourceRef="Task_AwaitInterestRates" targetRef="Event_InterestRatesPublished" />
+    <bpmn:sequenceFlow id="F34" sourceRef="Event_InterestRatesPublished" targetRef="Task_PrepareLoanOffer" />
+    <bpmn:sequenceFlow id="F35" sourceRef="Task_PrepareLoanOffer" targetRef="End_Temporary" />
   </bpmn:process>
+  <bpmn:signal id="Sig_InterestRatesPublished" name="Interest rates published" />
   <bpmn:message id="Msg_CreditCheckFinished" name="Credit check finished" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
@@ -135,8 +178,32 @@
       <bpmndi:BPMNShape id="Gw_J1_di" bpmnElement="Gw_J1" isMarkerVisible="true">
         <dc:Bounds x="1150" y="375" width="50" height="50" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_PartnerShareNeeded_di" bpmnElement="Gw_PartnerShareNeeded" isMarkerVisible="true">
+        <dc:Bounds x="1240" y="375" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1222" y="337" width="86" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_PartnerOffersTemporary_di" bpmnElement="End_PartnerOffersTemporary">
+        <dc:Bounds x="1247" y="490" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_J2_di" bpmnElement="Gw_J2" isMarkerVisible="true">
+        <dc:Bounds x="1340" y="375" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AwaitInterestRates_di" bpmnElement="Task_AwaitInterestRates">
+        <dc:Bounds x="1430" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_InterestRatesPublished_di" bpmnElement="Event_InterestRatesPublished">
+        <dc:Bounds x="1572" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1550" y="425" width="80" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PrepareLoanOffer_di" bpmnElement="Task_PrepareLoanOffer">
+        <dc:Bounds x="1650" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
-        <dc:Bounds x="1252" y="382" width="36" height="36" />
+        <dc:Bounds x="1792" y="382" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_RiskAssessmentTemporary_di" bpmnElement="End_RiskAssessmentTemporary">
         <dc:Bounds x="1047" y="490" width="36" height="36" />
@@ -202,7 +269,31 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F25_di" bpmnElement="F25">
         <di:waypoint x="1200" y="400" />
-        <di:waypoint x="1252" y="400" />
+        <di:waypoint x="1240" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F26_di" bpmnElement="F26">
+        <di:waypoint x="1265" y="425" />
+        <di:waypoint x="1265" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F27_di" bpmnElement="F27">
+        <di:waypoint x="1290" y="400" />
+        <di:waypoint x="1340" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F33_di" bpmnElement="F33">
+        <di:waypoint x="1390" y="400" />
+        <di:waypoint x="1430" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F33A_di" bpmnElement="F33A">
+        <di:waypoint x="1530" y="400" />
+        <di:waypoint x="1572" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F34_di" bpmnElement="F34">
+        <di:waypoint x="1608" y="400" />
+        <di:waypoint x="1650" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F35_di" bpmnElement="F35">
+        <di:waypoint x="1750" y="400" />
+        <di:waypoint x="1792" y="400" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

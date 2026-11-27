@@ -167,7 +167,7 @@ class CreditCheckIT extends ScenarioTest {
         found -> found.getStatus() == CreditCheckStatus.FINISHED);
 
     assertThat(loanRequest.getCreditScore()).isEqualTo(820);
-    assertThat(loanRequest.getStatus()).as("the next step sets the next status").isEqualTo(LoanRequestStatus.CREDIT_CHECK);
+    awaitAggregate(loanRequests, number, found -> found.getStatus() == LoanRequestStatus.WAITING_FOR_INTEREST_RATES);
     assertThat(creditCheck.getScore()).isEqualTo(820);
     assertThat(creditCheck.getAgencyReference()).startsWith("AG-");
     assertThat(creditCheck.getFinishedAt()).isNotNull();

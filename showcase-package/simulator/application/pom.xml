@@ -60,6 +60,12 @@
       <artifactId>treasury-api-server</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- The client of the treasury API: the simulated treasury publishes with it. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>treasury-api-client</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- The interfaces of the test API, which the test controllers implement. -->
     <dependency>
       <groupId>com.acme.bank</groupId>

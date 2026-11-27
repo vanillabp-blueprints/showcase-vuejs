@@ -13,7 +13,10 @@ public enum LoanRequestStatus {
   CHECKING_DOCUMENTS("Checking documents", "Dokumente werden geprüft"),
 
   /** The loan request waits for the score of its credit check. */
-  CREDIT_CHECK("Credit check", "Bonitätsprüfung");
+  CREDIT_CHECK("Credit check", "Bonitätsprüfung"),
+
+  /** The loan request waits for the next publication of the interest rates by treasury. */
+  WAITING_FOR_INTEREST_RATES("Waiting for interest rates", "Warten auf Zinssätze");
 
   private final String english;
 

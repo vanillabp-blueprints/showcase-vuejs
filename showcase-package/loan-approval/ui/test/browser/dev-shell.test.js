@@ -414,7 +414,7 @@ describe('the form of the task "Check document" in the dev shell', () => {
     await frank.close();
   });
 
-  it('AC-08 a rejection needs a reason, the three documents are checked one by one, and a LOW risk class ends the case (AC-16, AC-18)', async () => {
+  it('AC-08 a rejection needs a reason, the three documents are checked one by one, and a LOW risk class goes on to wait for the interest rates (AC-16, AC-18, AC-30)', async () => {
     const { number, income } = await loanWithDocumentsToCheck();
     const frank = await openAs('frank');
     await frank.goto(`${devShell}/tasks/${income.taskId}`);
@@ -434,12 +434,14 @@ describe('the form of the task "Check document" in the dev shell', () => {
       const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
       assert.equal(answer.status(), 204);
     }
-    let ended;
-    for (let attempt = 0; attempt < 120 && !ended; attempt += 1) {
-      ended = (await caseOf(number))?.endedAt;
-      if (!ended) await frank.waitForTimeout(500);
+    let waiting;
+    for (let attempt = 0; attempt < 120 && !waiting; attempt += 1) {
+      waiting = (await caseOf(number))?.details?.status?.en === 'Waiting for interest rates';
+      if (!waiting) await frank.waitForTimeout(500);
     }
-    assert.ok(ended, `the cockpit reports the end of the case ${number}`);
+    assert.ok(waiting, `the cockpit shows that the case ${number} waits for the interest rates`);
+    assert.equal((await caseOf(number)).details.status.de, 'Warten auf Zinssätze');
+    assert.ok(!(await caseOf(number)).endedAt, 'the case is still open');
     // Jane Roe has the score 820 and asks for 25,000.00 EUR: the decision table says LOW, which goes on without assessment (AC-16, AC-18).
     assert.deepEqual((await caseOf(number)).details.riskClass, { en: 'Low', de: 'Niedrig' });
     await frank.close();
