@@ -3,6 +3,7 @@ import { client as officialClient } from './generated/official-gui-api';
 import { createClient, createConfig } from './generated/official-gui-api/client';
 import { guiApiBasePathOf, updateStreamUrlOf } from './guiApiBasePath';
 import { loadTheCurrentAddressAgain } from './login';
+import { connectNowWhenWaiting } from './updates';
 
 export const guiApiBasePath = guiApiBasePathOf(import.meta.env);
 
@@ -28,6 +29,7 @@ export const configureGuiApiClients = (): void => {
   clientOfMyTasks.setConfig({ baseUrl: `${guiApiBasePath}/current-user` });
   for (const client of [officialClient, cockpitClient, clientOfMyTasks]) {
     if (client !== clientOfMyTasks) client.setConfig({ baseUrl: guiApiBasePath });
+    client.interceptors.request.use((request) => { connectNowWhenWaiting(); return request; });
     client.interceptors.response.use(loadTheCurrentAddressOnUnauthorized);
     client.interceptors.error.use(markWithStatus);
   }

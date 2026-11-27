@@ -70,10 +70,3 @@ Default taken: the newest (22.3.0), because PKG-056 asks for the newest release 
 How does a list read its rows again after an update of the stream?
 
 Default taken: it reads the pages it holds again with `POST` and the timestamp of its look (`showLiveChanges` in TaskList.vue), never with the `PUT` form, and lays the answer over the window in the order of the server (`mergeLiveWindow` in liveRows.ts). The rows of the other pages shift by the rows that came or stayed, until the user scrolls to them. Later live stories may take the `PUT` form, the `RELOAD` event and the skip of other workflow modules; only the case list does not listen yet.
-
-
-## Q-DRAFT-LIVE-RELOAD-FIRST (S56)
-
-Does a list skip the first `RELOAD` of a stream when its first request went out after the stream was open?
-
-Default taken: no, every `RELOAD` reads the held pages again with the timestamp of the look (one extra read per connection). Skipping needs the list to note whether the stream was open at its first request; only `updates.ts` and `showLiveChanges` change then.

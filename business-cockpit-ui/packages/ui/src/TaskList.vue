@@ -32,7 +32,9 @@ import { createColumnWidths, widthStyleOf } from './columnWidths';
 import { fractionWidthOf, valueCellOf } from './valueCell';
 import { openTaskInTab } from './taskTab';
 import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './taskWindow';
+import { withoutFirstReload } from './reloadOfStream';
 import { whenServerReportsChange, whenTasksChange } from './taskChangeListeners';
+import { openStreamNumber } from './updates';
 import type { UserTaskEvent } from './generated/cockpit-gui-api';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
@@ -161,7 +163,9 @@ onBeforeUnmount(() => {
 
 // A new look starts at the top with no rows and no timestamp; a reload of the same look stays where the user is.
 let looks = 0;
+let readsReload = withoutFirstReload(undefined);
 const startLook = (screen: ListScreen, filter: PrimaryFilter, queries: SearchQuery[], sorted: Sort, atTop: boolean): Look => {
+  if (looks === 0) readsReload = withoutFirstReload(openStreamNumber());
   look = { screen, filter, queries, sorted, number: ++looks };
   loader.reset();
   marks.value = {};
@@ -314,7 +318,9 @@ onBeforeUnmount(stopHearing);
 
 // What the server reports shows in the rows at once: the pages of the window are read again with the timestamp
 // of the look, so rows come, change and go where the list puts them, and each change leaves its mark.
-const showLiveChanges = async (events: UserTaskEvent[]) => {
+const showLiveChanges = async (reported: UserTaskEvent[], stream: number) => {
+  const events = readsReload(reported, stream);
+  if (events.length === 0) return;
   const current = look;
   const numbers = Object.keys(loader.held()).map(Number).sort((first, second) => first - second);
   if (isCaseList.value || !current || numbers.length === 0) return;
@@ -333,7 +339,7 @@ const showLiveChanges = async (events: UserTaskEvent[]) => {
 };
 // The user has seen the changes: the list is looked at again from a new timestamp, which drops the marks and the ended rows.
 const acknowledge = () => { reload.value++; };
-const stopHearingServer = whenServerReportsChange((events) => void showLiveChanges(events));
+const stopHearingServer = whenServerReportsChange((events, stream) => void showLiveChanges(events, stream));
 onBeforeUnmount(stopHearingServer);
 
 // An action shows its effect in the rows as soon as the server has accepted it.

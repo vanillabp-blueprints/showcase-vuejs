@@ -33,11 +33,16 @@ test('LIVE-013 after a lost connection the pause before connecting again grows u
   await page.clock.install();
   await answerTasks(page, manyTasks(1));
   const updates = await answerTheUpdates(page);
-  updates.refuseNext('lost', 'lost', 'lost', 'lost', 'lost', 'lost', 'lost');
   await page.goto('/tasks');
   await expect.poll(() => updates.connectedAt.length).toBe(1);
+  // The requests of the page end a pause at once; the losses start when the page is quiet.
+  await page.waitForTimeout(500);
+  updates.refuseNext('lost', 'lost', 'lost', 'lost', 'lost', 'lost', 'lost');
+  updates.deliverPing();
+  await page.clock.fastForward(150);
+  await expect.poll(() => updates.connectedAt.length).toBe(2);
   for (const [index, pause] of [1000, 2000, 4000, 8000, 15000, 15000].entries()) {
-    const connections = index + 1;
+    const connections = index + 2;
     await page.clock.fastForward(pause - 500);
     await page.waitForTimeout(100);
     expect(updates.connectedAt.length).toBe(connections);
