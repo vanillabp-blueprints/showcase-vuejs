@@ -38,5 +38,5 @@ export const closedPrimaryFilter: TaskPrimaryFilter = 'ClosedTasksOnly';
 export const isPrimaryFilterOf = (screen: ListScreen, value: unknown): value is PrimaryFilter =>
   offeredPrimaryFiltersOf(screen).some(({ mode }) => mode === value);
 
-// Each list keeps the primary filter chosen last on its own.
-export const primaryFilterSettingKeyOf = (screen: string): string => settingKeyOf('primaryFilter', screen);
+// Each list keeps the primary filter chosen last on its own, as bc:<list>:primaryFilter.
+export const primaryFilterSettingKeyOf = (screen: string): string => settingKeyOf(screen, 'primaryFilter');

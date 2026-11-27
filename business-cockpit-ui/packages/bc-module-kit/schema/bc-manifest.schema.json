@@ -2,25 +2,25 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://acme.example/bc-module-kit/schema/bc-manifest.schema.json",
   "title": "bc-manifest.json",
-  "description": "The entries a workflow module offers to a VanillaBP Business Cockpit, and the files they are in.",
+  "description": "Lists the entries which a workflow module offers to the cockpit and the file of each.",
   "type": "object",
   "required": ["manifestVersion", "entries"],
   "properties": {
     "manifestVersion": {
-      "description": "The version of this format. A cockpit refuses a higher one it does not know.",
+      "description": "Format version of this document; a cockpit rejects a version newer than it knows.",
       "const": 1
     },
     "buildVersion": {
-      "description": "The version of the module's build, shown in a details view, if at all.",
+      "description": "Version of this build of the module; optional, for display.",
       "type": "string"
     },
     "buildTimestamp": {
-      "description": "When the module was built, also only for a details view.",
+      "description": "Moment of the build; optional, for display.",
       "type": "string",
       "format": "date-time"
     },
     "entries": {
-      "description": "Entry name to file. The file is relative to the manifest.",
+      "description": "Maps an entry name to the file that implements it, relative to this manifest.",
       "type": "object",
       "propertyNames": {
         "minLength": 1,

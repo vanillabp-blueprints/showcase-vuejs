@@ -16,7 +16,7 @@
   "main": "src/index.js",
   "types": "src/index.d.ts",
   "bin": { "bc-check-entries": "bin/bc-check-entries.js" },
-  "files": ["src", "bin", "schema", "NOTICE"],
+  "files": ["src", "bin", "schema", "LICENSE"],
   "scripts": { "test": "node --test \"test/**/*.test.mjs\"" },
   "dependencies": { "@acme/bc-types": "0.1.0-SNAPSHOT" }
 }

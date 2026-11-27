@@ -62,8 +62,9 @@ The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QU
 
 - The base path of the GUI API is a build-time value (`/gui/api/v1`).
 - Keycloak `26.8.2` locally; a second test user `visitor` who sees nothing, and `officer` for the header blueprint.
-- The choice of the primary filter is kept once per list; the theme is kept under `bc:theme`.
-- The module kit is an adaptation of the VanillaBP kit `@vanillabp/bc-module-kit` 0.1.0-snapshot.6 (Apache-2.0, renamed to `@acme`), where the skill asks for an own writing.
+- The choice of the primary filter is kept once per list under `bc:<list>:primaryFilter` (`bc:all-tasks:primaryFilter`, `bc:my-tasks:primaryFilter`, `bc:cases:primaryFilter`); the theme is kept under `bc:theme` with `system`, `light` or `dark`. The cockpit is a snapshot and was never released, so no value under an older key needs to be moved.
+- The GUI API base path is a build-time setting, `VITE_GUI_API_BASE_PATH` (default `/gui/api/v1`); it is never read at run time. My tasks uses `/gui/api/v1/current-user` for its rows and its count.
+- The module kit and the types library are written in their own words from the description in the skill (types and contract). No file of `@vanillabp/bc-module-kit` is copied, so the package has a LICENSE (Apache-2.0) and no NOTICE. The kit meets the conformance test of the VanillaBP kit (EXT-040, EXT-058) and `sh plan/checks/S81.sh` compares it with the published package and the repository to prove that no long line is the same.
 - Angular 22.3 is used for the test modules (the newest release of each framework, PKG-056), while the Angular dev shell stays at Angular 20 as the interview says.
 - The React and Angular dev shells draw plain toasts and a native `<dialog>`; only the Vue dev shell uses the Vuetify snackbar and dialog.
 - The Angular dev shell and the Angular compare app are served by `ng serve` of the Angular CLI 20 (component HMR), not by a Vite plugin.

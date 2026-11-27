@@ -1,19 +1,19 @@
 export * from '@acme/bc-types';
-// Types of @acme/bc-module-kit. The data of the GUI API (UserTask, Workflow, CurrentUser)
-// comes from the types library of a generated cockpit. The kit only knows the fields it reads,
-// so it takes them as generic records.
+// Type declarations of @acme/bc-module-kit. The shapes of the GUI API (user task, case, current
+// user) belong to the types library of the cockpit; the kit reads only a few fields of them and so
+// accepts them as loose records.
 
-/** Data of the GUI API: a user task, a case or the current user, as plain JSON. */
+/** Plain JSON from the GUI API: a user task, a case or the current user. */
 export type GuiApiData = { id?: string; [field: string]: any };
 
-/** A text per language. The keys are language codes like 'en' or 'de'. */
+/** One text per language, keyed by language code such as 'en' or 'de'. */
 export interface Translatable {
   [languageKey: string]: string;
 }
 
 export interface Column {
   title: Translatable;
-  /** Path of the value within the user task or the case. */
+  /** Where the cell's value lives inside the user task or case. */
   path: string;
   type?: 'value' | 'i18n' | 'person' | 'date' | 'date-time' | 'time';
   priority: number;
@@ -24,41 +24,50 @@ export interface Column {
   resizeable: boolean;
 }
 
-/** A web component that a data entry names, and the visual entry that defines it. */
+/** Points from a data entry to a web component and to the visual entry which defines it. */
 export interface BcElementRef {
   element: string;
   entry: string;
 }
 
 /**
- * Area -> name of a web component. 'all' is the one every cockpit knows. A cockpit may know more
- * areas, for example 'body' and 'actions'. It shows the areas it knows and ignores the others.
- * Without areas of its own it shows the web component of 'all'.
+ * Maps an area to the name of its web component. Every cockpit knows the area 'all'; a cockpit may
+ * add areas such as 'body' and 'actions'. It renders the areas it knows, skips the rest, and falls
+ * back to the component of 'all' if it has no areas.
  */
 export type PageAreas = { [area: string]: string };
 
-/** One web component (the area 'all'), or one per area. */
+/** Either one web component (the area 'all') or one per area. */
 export interface BcPageParts {
   element: string | PageAreas;
   entry: string;
 }
 
-export type ColumnsOfUserTaskFunction<U = GuiApiData> = (userTask: U) => Column[] | undefined;
-export type ColumnsOfWorkflowFunction<W = GuiApiData> = (workflow: W) => Column[] | undefined;
-/** undefined: this user task is not the module's. */
-export type UserTaskFormFunction<U = GuiApiData> = (userTask: U) => BcPageParts | undefined;
-/** undefined: this case is not the module's. */
-export type WorkflowPageFunction<W = GuiApiData> = (workflow: W) => BcPageParts | undefined;
-/** The parts for the header of the cockpit, for the user who is signed in (`undefined`: nobody); `undefined`: none for this user. */
-export type HeaderFunction<U = GuiApiData> = (user: U | undefined) => BcPageParts[] | undefined | Promise<BcPageParts[] | undefined>;
+export type ColumnsOfUserTaskFunction<U = GuiApiData> =
+  (userTask: U) => Column[] | undefined;
+export type ColumnsOfWorkflowFunction<W = GuiApiData> =
+  (workflow: W) => Column[] | undefined;
+/** Returns undefined for a user task that is not this module's. */
+export type UserTaskFormFunction<U = GuiApiData> =
+  (userTask: U) => BcPageParts | undefined;
+/** Returns undefined for a case that is not this module's. */
+export type WorkflowPageFunction<W = GuiApiData> =
+  (workflow: W) => BcPageParts | undefined;
+/**
+ * Parts to show in the cockpit header. It receives the signed-in user, or undefined when nobody
+ * is signed in, and returns undefined when this user gets no parts.
+ */
+export type HeaderFunction<U = GuiApiData> = (
+  user: U | undefined,
+) => BcPageParts[] | undefined | Promise<BcPageParts[] | undefined>;
 
-// --- manifest --------------------------------------------------------------------------------
+// --- manifest ----------------------------------------------------------------------------------
 
 export interface BcManifest {
   manifestVersion: 1;
   buildVersion?: string;
   buildTimestamp?: string;
-  /** Entry name -> file, relative to the manifest. */
+  /** Entry name to file; the file is relative to the manifest. */
   entries: { readonly [entry: string]: string };
 }
 
@@ -75,9 +84,13 @@ export declare function createManifest(options: {
   buildVersion?: string;
   buildTimestamp?: string | Date;
 }): BcManifest;
-export declare function entryUrl(manifest: BcManifest, entry: string, manifestUrl: string | URL): string | undefined;
+export declare function entryUrl(
+  manifest: BcManifest,
+  entry: string,
+  manifestUrl: string | URL,
+): string | undefined;
 
-// --- event protocol --------------------------------------------------------------------------
+// --- event protocol ----------------------------------------------------------------------------
 
 export declare const REQUEST_EVENT: 'bc-request';
 export declare const RESPONSE_EVENT: 'bc-response';
@@ -98,24 +111,29 @@ export declare const ACTIONS: Readonly<{
   COCKPIT_OPEN_DIALOG: 'cockpit.openDialog';
   COCKPIT_CLOSE_DIALOG: 'cockpit.closeDialog';
 }>;
-export type BcErrorCode = 'UNKNOWN_ACTION' | 'REFUSED' | 'FAILED' | 'NO_TARGET' | 'TIMEOUT' | 'DISCONNECTED';
+export type BcErrorCode =
+  | 'UNKNOWN_ACTION' | 'REFUSED' | 'FAILED' | 'NO_TARGET' | 'TIMEOUT' | 'DISCONNECTED';
 export declare const ERROR_CODES: Readonly<{ [Code in BcErrorCode]: Code }>;
 export declare const DEFAULT_TIMEOUT_MS: 30000;
 export declare const ACTIONS_WITHOUT_TIMEOUT: readonly string[];
 
-/** The detail of a `bc-request` event. */
+/** Payload (`detail`) of a `bc-request` event. */
 export interface BcRequest {
   requestId: string;
   action: string;
   args: Record<string, unknown>;
 }
 
-/** The detail of a `bc-response` event. */
+/** Payload (`detail`) of a `bc-response` event. */
 export type BcResponse =
   | { requestId: string; ok: true; result?: unknown }
-  | { requestId: string; ok: false; error: { code: BcErrorCode | string; status?: number; message?: string } };
+  | {
+      requestId: string;
+      ok: false;
+      error: { code: BcErrorCode | string; status?: number; message?: string };
+    };
 
-/** The detail of a `bc-message` event. */
+/** Payload (`detail`) of a `bc-message` event. */
 export interface BcMessage {
   subscriptionId: string;
   from: string;
@@ -126,19 +144,26 @@ export declare class BcRequestError extends Error {
   readonly code: BcErrorCode | string;
   readonly status?: number;
   readonly action: string;
-  constructor(details: { code: string; message?: string; status?: number; action: string });
+  constructor(details: {
+    code: string;
+    message?: string;
+    status?: number;
+    action: string;
+  });
 }
 
 export interface BcSubscription {
-  /** Resolves once the cockpit delivers messages to this area. */
+  /** Settles when the cockpit has confirmed the subscription. */
   ready: Promise<void>;
-  /** Stops the delivery. */
+  /** Ends the subscription. */
   unsubscribe: () => Promise<void>;
 }
 
+export type MessageHandler = (message: unknown, from: string) => void;
+
 export interface BcPageMessaging {
   sendTo: (target: string, message: unknown) => Promise<void>;
-  receiveMessage: (handler: (message: unknown, from: string) => void) => BcSubscription;
+  receiveMessage: (handler: MessageHandler) => BcSubscription;
 }
 
 export type BcUserTask<U = GuiApiData> = U & BcPageMessaging & {
@@ -150,44 +175,73 @@ export type BcUserTask<U = GuiApiData> = U & BcPageMessaging & {
   unclaim: () => Promise<void>;
 };
 
-export type BcWorkflow<W = GuiApiData, U = GuiApiData> = W & BcPageMessaging & {
+export type BcWorkflow<W = GuiApiData, U = GuiApiData> =
+  W & BcPageMessaging & {
   navigateToWorkflow: () => Promise<void>;
-  getUserTasks: (activeOnly: boolean, limitListAccordingToCurrentUsersPermissions: boolean) => Promise<Array<BcUserTask<U>>>;
+  getUserTasks: (
+    activeOnly: boolean,
+    limitListAccordingToCurrentUsersPermissions: boolean,
+  ) => Promise<Array<BcUserTask<U>>>;
 };
 
 export interface BcNotification {
   level: 'info' | 'success' | 'warning' | 'error';
-  /** In the language the part got as 'language'. */
+  /** Written in the language the part received as its `language` property. */
   text: string;
-  /** true: stays until the user clicks it away. */
+  /** If true the toast stays until the user dismisses it. */
   sticky?: boolean;
 }
 
-export declare function requestFromCockpit(element: EventTarget, action: string, args?: Record<string, unknown>, timeoutMs?: number): Promise<unknown>;
+export declare function requestFromCockpit(
+  element: EventTarget,
+  action: string,
+  args?: Record<string, unknown>,
+  timeoutMs?: number,
+): Promise<unknown>;
 export declare function rejectOpenRequests(element: EventTarget): void;
-export declare function sendTo(element: EventTarget, target: string, message: unknown): Promise<void>;
-export declare function receiveMessage(element: EventTarget, handler: (message: unknown, from: string) => void): BcSubscription;
-export declare function showNotification(element: EventTarget, notification: BcNotification): Promise<void>;
-export declare function openDialog(element: EventTarget, dialog: BcElementRef, data?: unknown): Promise<unknown>;
-export declare function closeDialog(element: EventTarget, result?: unknown): Promise<void>;
-export declare function toBcUserTask<U extends GuiApiData>(element: EventTarget, data: U): BcUserTask<U>;
-export declare function toBcWorkflow<W extends GuiApiData>(element: EventTarget, data: W): BcWorkflow<W>;
+export declare function sendTo(
+  element: EventTarget,
+  target: string,
+  message: unknown,
+): Promise<void>;
+export declare function receiveMessage(element: EventTarget, handler: MessageHandler): BcSubscription;
+export declare function showNotification(
+  element: EventTarget,
+  notification: BcNotification,
+): Promise<void>;
+export declare function openDialog(
+  element: EventTarget,
+  dialog: BcElementRef,
+  data?: unknown,
+): Promise<unknown>;
+export declare function closeDialog(
+  element: EventTarget,
+  result?: unknown,
+): Promise<void>;
+export declare function toBcUserTask<U extends GuiApiData>(
+  element: EventTarget,
+  data: U,
+): BcUserTask<U>;
+export declare function toBcWorkflow<W extends GuiApiData>(
+  element: EventTarget,
+  data: W,
+): BcWorkflow<W>;
 
-// --- web components --------------------------------------------------------------------------
+// --- web components ----------------------------------------------------------------------------
 
-/** What `mount` and `update` get: the properties the cockpit set, and the functions of the cockpit. */
+/** Argument of `mount` and `update`: the properties the cockpit set plus the cockpit's functions. */
 export interface BcElementProps {
-  /** On the page of a user task. */
+  /** Set on the page of a user task. */
   userTask?: BcUserTask;
-  /** On the page of a case. */
+  /** Set on the page of a case. */
   workflow?: BcWorkflow;
-  /** The area of a page, or 'all' for an all-in-one form. */
+  /** Area of the page the part sits in; 'all' for a part that shows the whole page. */
   area?: string;
   language?: string;
   currentUser?: GuiApiData;
-  /** For parts outside the pages of a user task and a case: id, version, uri. */
+  /** Set on parts outside user task and case pages: id, version and uri of the module. */
   workflowModule?: { id: string; version?: string; uri?: string };
-  /** For a dialog: what `openDialog` handed over. */
+  /** Set on a dialog: the value given to `openDialog`. */
   data?: unknown;
   /** The web component itself. */
   element: HTMLElement;
@@ -195,9 +249,13 @@ export interface BcElementProps {
   openDialog: (dialog: BcElementRef, data?: unknown) => Promise<unknown>;
   closeDialog: (result?: unknown) => Promise<void>;
   sendTo: (target: string, message: unknown) => Promise<void>;
-  receiveMessage: (handler: (message: unknown, from: string) => void) => BcSubscription;
-  /** Any further action, for example one of an extension point of this cockpit. */
-  request: (action: string, args?: Record<string, unknown>, timeoutMs?: number) => Promise<unknown>;
+  receiveMessage: (handler: MessageHandler) => BcSubscription;
+  /** Escape hatch for any other action, such as one added by an extension point of this cockpit. */
+  request: (
+    action: string,
+    args?: Record<string, unknown>,
+    timeoutMs?: number,
+  ) => Promise<unknown>;
   [property: string]: unknown;
 }
 
@@ -208,35 +266,44 @@ export interface BcElementFunctions {
 }
 
 export declare const HOST_PROPERTIES: readonly string[];
-export declare function defineBcElement(name: string, functions: BcElementFunctions, options?: { properties?: string[] }): CustomElementConstructor;
+export declare function defineBcElement(
+  name: string,
+  functions: BcElementFunctions,
+  options?: { properties?: string[] },
+): CustomElementConstructor;
 
-// --- names of the web components -------------------------------------------------------------
+// --- names of web components -------------------------------------------------------------------
 
-/** Turns a module id into the prefix of its web components: `TaxiRide` gives `taxi-ride`, `4711` gives `wm-4711`. */
+/** Derives the prefix of a module's web components: `TaxiRide` gives `taxi-ride`, `4711` gives `wm-4711`. */
 export declare function elementPrefix(workflowModuleId: string): string;
+
 /**
- * The functions which build the names of a module's web components. Every name is
- * `<prefix>-<build id>-<short name>`, and `--` goes between two segments of the short name.
- * A segment is lower case letters and digits with one hyphen between two words.
+ * Builders for the names of a module's web components. A name reads `<prefix>-<build id>-<short
+ * name>`; the short name consists of segments separated by `--`, and a segment is lowercase
+ * letters and digits with single hyphens between words.
  */
 export interface ElementNames {
   /**
-   * The name of a part which shows a workflow: `<prefix>-<build id>-<process>--<part>`.
+   * Part of a case: `<prefix>-<build id>-<process>--<part>`, e.g.
    * `workflow('TaxiRide', 'page')` gives `taxi-ride-mvaro4w0-taxi-ride--page`.
    */
   workflow(bpmnProcessId: string, part: string): string;
   /**
-   * The name of a part which shows a user task: `<prefix>-<build id>-<process>--<task>--<part>`.
-   * `userTask('TaxiRide', 'assessRisk', 'form')` gives `taxi-ride-mvaro4w0-taxi-ride--assess-risk--form`.
+   * Part of a user task: `<prefix>-<build id>-<process>--<task>--<part>`, e.g.
+   * `userTask('TaxiRide', 'assessRisk', 'form')` gives
+   * `taxi-ride-mvaro4w0-taxi-ride--assess-risk--form`.
    */
   userTask(bpmnProcessId: string, taskDefinition: string, part: string): string;
-  /** The name of anything else: `<prefix>-<build id>-<short name>`. The short name has no `--`. */
+  /** Any other part: `<prefix>-<build id>-<short name>`; the short name must not contain `--`. */
   custom(shortName: string): string;
 }
+
 /**
- * Returns the functions which build the names of a module's web components. The build id has only
- * lower case letters and digits. BPMN ids become segments by the rules of `elementPrefix`; a run of
- * hyphens becomes one hyphen. Two ids which differ only in those characters, like `assess_risk` and
- * `assessRisk`, give the same name.
+ * Creates the name builders of one module and build. The build id is lowercase letters and
+ * digits. BPMN ids are normalised like the module id in `elementPrefix` and runs of hyphens
+ * collapse, so ids which differ only in those characters (`assess_risk`, `assessRisk`) collide.
  */
-export declare function createElementNames(workflowModuleId: string, buildId: string): Readonly<ElementNames>;
+export declare function createElementNames(
+  workflowModuleId: string,
+  buildId: string,
+): Readonly<ElementNames>;

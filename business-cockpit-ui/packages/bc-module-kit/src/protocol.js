@@ -1,21 +1,20 @@
 /**
- * The module's side of the event protocol between a part of a workflow module and the cockpit.
- * A part calls a function, the helper dispatches a `bc-request` on the part's web component, and
- * the cockpit answers with a `bc-response` on the same element.
+ * How a part of a workflow module talks to the cockpit around it.
+ *
+ * The part never calls the cockpit directly. It fires a `bc-request` event on its own web
+ * component, and the cockpit replies by firing `bc-response` on that same element. Every request
+ * carries an id, so replies of different requests cannot be mixed up. The functions in this file
+ * wrap that exchange into promises.
  *
  * @module @acme/bc-module-kit/protocol
  */
 
-/** The event a part dispatches on its own web component to ask the cockpit for something. */
 export const REQUEST_EVENT = 'bc-request';
-
-/** The event the cockpit dispatches on the same web component to answer a request. */
 export const RESPONSE_EVENT = 'bc-response';
-
-/** The event the cockpit dispatches on the web component of an area to deliver a message. */
+/** Fired by the cockpit on the element of an area when another area sent a message to it. */
 export const MESSAGE_EVENT = 'bc-message';
 
-/** The actions every cockpit knows. */
+/** Names of the actions each cockpit understands. */
 export const ACTIONS = Object.freeze({
   USER_TASK_OPEN: 'userTask.open',
   USER_TASK_NAVIGATE_TO_WORKFLOW: 'userTask.navigateToWorkflow',
@@ -33,7 +32,10 @@ export const ACTIONS = Object.freeze({
   COCKPIT_CLOSE_DIALOG: 'cockpit.closeDialog',
 });
 
-/** The codes of a failed request. The cockpit sets the first four, the helper sets the last two. */
+/**
+ * Why a request failed. The cockpit reports UNKNOWN_ACTION, REFUSED, FAILED and NO_TARGET;
+ * TIMEOUT and DISCONNECTED arise on the side of the part.
+ */
 export const ERROR_CODES = Object.freeze({
   UNKNOWN_ACTION: 'UNKNOWN_ACTION',
   REFUSED: 'REFUSED',
@@ -43,19 +45,19 @@ export const ERROR_CODES = Object.freeze({
   DISCONNECTED: 'DISCONNECTED',
 });
 
-/** How long the helper waits for an answer, in milliseconds. */
+/** Milliseconds a request may wait for its reply unless the caller says otherwise. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
-/** Actions which wait for the user and so have no timeout. */
-export const ACTIONS_WITHOUT_TIMEOUT = Object.freeze([ACTIONS.COCKPIT_OPEN_DIALOG]);
+/** A dialog stays open as long as the user likes, so asking for one never times out. */
+export const ACTIONS_WITHOUT_TIMEOUT = Object.freeze([
+  ACTIONS.COCKPIT_OPEN_DIALOG,
+]);
 
-/** A request the cockpit did not carry out, or one which got no answer. */
+/** The failure of one request: the cockpit said no, or nothing came back. */
 export class BcRequestError extends Error {
-  /**
-   * @param {{ code: string, message?: string, status?: number, action: string }} details
-   */
+  /** @param {{ code: string, message?: string, status?: number, action: string }} details */
   constructor({ code, message, status, action }) {
-    super(message || `The cockpit answered "${action}" with ${code}`);
+    super(message || `Request "${action}" failed with ${code}`);
     this.name = 'BcRequestError';
     this.code = code;
     this.status = status;
@@ -63,105 +65,103 @@ export class BcRequestError extends Error {
   }
 }
 
-/** @type {WeakMap<EventTarget, Map<string, (error: BcRequestError) => void>>} */
-const openRequests = new WeakMap();
-
-let counter = 0;
-
 /**
- * A correlation id. `crypto.randomUUID()` exists only in a secure context, so a page served over
- * plain http on another host than localhost gets a counter with a random part instead.
+ * For each element, the rejecters of the requests still waiting. Used to fail them all at once
+ * when the element goes away.
+ * @type {WeakMap<EventTarget, Set<(error: BcRequestError) => void>>}
  */
-function newRequestId() {
-  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
-  counter += 1;
-  return `${Date.now().toString(36)}-${counter}-${Math.random().toString(36).slice(2)}`;
-}
+const waiting = new WeakMap();
+
+let sequence = 0;
+
+/** Request ids need not be secret, only different. `randomUUID` is missing outside secure contexts. */
+const nextRequestId = () => {
+  const { crypto } = globalThis;
+  if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
+  sequence += 1;
+  return `${Date.now().toString(36)}-${sequence}-${Math.random().toString(36).slice(2)}`;
+};
 
 /**
- * Asks the cockpit to run an action and waits for its answer.
+ * Sends one request to the cockpit and resolves with the `result` of its reply.
  *
  * @param {EventTarget} element the web component of the part
  * @param {string} action for example `userTask.claim`
  * @param {Record<string, unknown>} [args]
- * @param {number} [timeoutMs] 0 waits for ever; by default 30 seconds, and no limit for `cockpit.openDialog`
- * @returns {Promise<unknown>} the `result` of the answer
+ * @param {number} [timeoutMs] 0 means no limit; the default is 30 seconds, except for opening a dialog
+ * @returns {Promise<unknown>}
  */
 export function requestFromCockpit(element, action, args = {}, timeoutMs) {
-  const limit = timeoutMs ?? (ACTIONS_WITHOUT_TIMEOUT.includes(action) ? 0 : DEFAULT_TIMEOUT_MS);
-  const requestId = newRequestId();
+  const requestId = nextRequestId();
+  const waitMs = timeoutMs ?? (ACTIONS_WITHOUT_TIMEOUT.includes(action) ? 0 : DEFAULT_TIMEOUT_MS);
+
   return new Promise((resolve, reject) => {
     let timer;
-    let pending = openRequests.get(element);
-    if (!pending) {
-      pending = new Map();
-      openRequests.set(element, pending);
-    }
-    const finish = () => {
+    if (!waiting.has(element)) waiting.set(element, new Set());
+    const rejecters = /** @type {Set<(error: BcRequestError) => void>} */ (waiting.get(element));
+
+    const settle = () => {
       clearTimeout(timer);
-      element.removeEventListener(RESPONSE_EVENT, onResponse);
-      pending.delete(requestId);
+      element.removeEventListener(RESPONSE_EVENT, listener);
+      rejecters.delete(abandon);
     };
-    const onResponse = (/** @type {CustomEvent} */ event) => {
-      const detail = event.detail;
-      if (!detail || detail.requestId !== requestId) return;
-      finish();
-      if (detail.ok) {
-        resolve(detail.result);
-      } else {
-        const error = detail.error ?? {};
-        reject(new BcRequestError({ code: error.code ?? ERROR_CODES.FAILED, message: error.message, status: error.status, action }));
-      }
-    };
-    pending.set(requestId, (error) => {
-      finish();
+    const abandon = (/** @type {BcRequestError} */ error) => {
+      settle();
       reject(error);
-    });
-    element.addEventListener(RESPONSE_EVENT, onResponse);
-    if (limit > 0) {
-      timer = setTimeout(() => {
-        finish();
-        reject(new BcRequestError({ code: ERROR_CODES.TIMEOUT, message: `No answer to "${action}" within ${limit} ms`, action }));
-      }, limit);
+    };
+    const listener = (/** @type {CustomEvent} */ event) => {
+      const reply = event.detail;
+      if (reply?.requestId !== requestId) return;
+      settle();
+      if (reply.ok) {
+        resolve(reply.result);
+        return;
+      }
+      const { code = ERROR_CODES.FAILED, message, status } = reply.error ?? {};
+      reject(new BcRequestError({ code, message, status, action }));
+    };
+
+    rejecters.add(abandon);
+    element.addEventListener(RESPONSE_EVENT, listener);
+    if (waitMs > 0) {
+      timer = setTimeout(
+        () => abandon(new BcRequestError({ code: ERROR_CODES.TIMEOUT, message: `"${action}" got no reply in ${waitMs} ms`, action })),
+        waitMs,
+      );
     }
-    element.dispatchEvent(new CustomEvent(REQUEST_EVENT, {
-      bubbles: false,
-      composed: false,
-      detail: { requestId, action, args },
-    }));
+    element.dispatchEvent(new CustomEvent(REQUEST_EVENT, { bubbles: false, composed: false, detail: { requestId, action, args } }));
   });
 }
 
 /**
- * Rejects every open request of an element with `DISCONNECTED`. A web component calls it when it
- * leaves the page, in `disconnectedCallback`. `defineBcElement` does that by itself.
+ * Fails every request of the element that still waits, with DISCONNECTED. Call it from
+ * `disconnectedCallback`; `defineBcElement` does so already.
  *
  * @param {EventTarget} element
  */
 export function rejectOpenRequests(element) {
-  const pending = openRequests.get(element);
-  if (!pending) return;
-  for (const reject of [...pending.values()]) {
-    reject(new BcRequestError({ code: ERROR_CODES.DISCONNECTED, message: 'The element left the page before the answer came', action: '' }));
+  for (const abandon of [...(waiting.get(element) ?? [])]) {
+    abandon(new BcRequestError({ code: ERROR_CODES.DISCONNECTED, message: 'The element was removed before the reply arrived', action: '' }));
   }
 }
 
 /**
- * Sends a message to the web component of another area of the same page.
+ * Sends a message to the web component of another area on the same page.
  *
  * @param {EventTarget} element
- * @param {string} target the area, for example `actions`
- * @param {unknown} message any value that survives `structuredClone`
+ * @param {string} target the name of the area, for example `actions`
+ * @param {unknown} message anything `structuredClone` can copy
  * @returns {Promise<void>}
  */
 export function sendTo(element, target, message) {
-  return /** @type {Promise<void>} */ (requestFromCockpit(element, ACTIONS.PAGE_SEND_TO, { target, message }));
+  const done = requestFromCockpit(element, ACTIONS.PAGE_SEND_TO, { target, message });
+  return /** @type {Promise<void>} */ (done);
 }
 
 /**
- * Asks the cockpit to deliver the messages for this element's area to `handler`.
- * Messages which arrive before the cockpit has answered are kept and handed over once the
- * subscription id is known, so none gets lost.
+ * Subscribes the area of the element to messages from the other areas. A message can arrive
+ * before the cockpit has confirmed the subscription; such messages wait in a queue and go to the
+ * handler, in order, as soon as the subscription id is known.
  *
  * @param {EventTarget} element
  * @param {(message: unknown, from: string) => void} handler
@@ -169,78 +169,84 @@ export function sendTo(element, target, message) {
  */
 export function receiveMessage(element, handler) {
   /** @type {string | undefined} */
-  let subscriptionId;
-  let stopped = false;
-  /** @type {Array<{ subscriptionId: string, from: string, message: unknown }>} */
-  const early = [];
-  const onMessage = (/** @type {CustomEvent} */ event) => {
-    const detail = event.detail;
-    if (!detail || stopped) return;
-    if (subscriptionId === undefined) {
-      early.push(detail);
-    } else if (detail.subscriptionId === subscriptionId) {
-      handler(detail.message, detail.from);
-    }
+  let id;
+  let cancelled = false;
+  /** @type {import('./index.js').BcMessage[]} */
+  const queue = [];
+
+  const deliver = ({ message, from }) => handler(message, from);
+  const listener = (/** @type {CustomEvent} */ event) => {
+    const incoming = event.detail;
+    if (!incoming || cancelled) return;
+    if (id === undefined) queue.push(incoming);
+    else if (incoming.subscriptionId === id) deliver(incoming);
   };
-  element.addEventListener(MESSAGE_EVENT, onMessage);
-  const ready = requestFromCockpit(element, ACTIONS.PAGE_SUBSCRIBE, {}).then((result) => {
-    subscriptionId = /** @type {any} */ (result)?.subscriptionId;
-    for (const detail of early.splice(0)) {
-      if (!stopped && detail.subscriptionId === subscriptionId) handler(detail.message, detail.from);
-    }
+  element.addEventListener(MESSAGE_EVENT, listener);
+
+  const ready = requestFromCockpit(element, ACTIONS.PAGE_SUBSCRIBE, {}).then((answer) => {
+    id = /** @type {any} */ (answer)?.subscriptionId;
+    const backlog = queue.splice(0);
+    if (cancelled) return;
+    backlog.filter((incoming) => incoming.subscriptionId === id).forEach(deliver);
   });
-  ready.catch(() => element.removeEventListener(MESSAGE_EVENT, onMessage));
-  return {
-    ready,
-    unsubscribe: async () => {
-      if (stopped) return;
-      stopped = true;
-      element.removeEventListener(MESSAGE_EVENT, onMessage);
-      await ready.catch(() => undefined);
-      if (subscriptionId !== undefined) {
-        await requestFromCockpit(element, ACTIONS.PAGE_UNSUBSCRIBE, { subscriptionId });
-      }
-    },
+  ready.catch(() => element.removeEventListener(MESSAGE_EVENT, listener));
+
+  const unsubscribe = async () => {
+    if (cancelled) return;
+    cancelled = true;
+    element.removeEventListener(MESSAGE_EVENT, listener);
+    await ready.catch(() => undefined);
+    if (id !== undefined) await requestFromCockpit(element, ACTIONS.PAGE_UNSUBSCRIBE, { subscriptionId: id });
   };
+  return { ready, unsubscribe };
 }
 
 /**
- * Shows a toast in the cockpit.
+ * Makes the cockpit show a toast.
  *
  * @param {EventTarget} element
  * @param {import('./index.js').BcNotification} notification
  * @returns {Promise<void>}
  */
 export function showNotification(element, { level, text, sticky = false }) {
-  return /** @type {Promise<void>} */ (requestFromCockpit(element, ACTIONS.COCKPIT_SHOW_NOTIFICATION, { level, text, sticky }));
+  const done = requestFromCockpit(element, ACTIONS.COCKPIT_SHOW_NOTIFICATION, { level, text, sticky });
+  return /** @type {Promise<void>} */ (done);
 }
 
 /**
- * Asks the cockpit to show a web component in a modal dialog. Resolves with what the dialog
- * closed with. It has no timeout, because it waits for the user.
+ * Makes the cockpit show a web component in a modal dialog. The promise resolves with the value
+ * the dialog is closed with, and never times out.
  *
  * @param {EventTarget} element
- * @param {import('./index.js').BcElementRef} dialog
- * @param {unknown} [data] handed to the dialog's web component as the property `data`
+ * @param {import('./index.js').BcElementRef} dialog which element of which entry to show
+ * @param {unknown} [data] arrives in the dialog's element as property `data`
  * @returns {Promise<unknown>}
  */
 export function openDialog(element, { element: name, entry }, data) {
-  return requestFromCockpit(element, ACTIONS.COCKPIT_OPEN_DIALOG, { element: name, entry, data });
+  const what = { element: name, entry, data };
+  return requestFromCockpit(element, ACTIONS.COCKPIT_OPEN_DIALOG, what);
 }
 
 /**
- * Closes the dialog this element is shown in.
+ * Closes the dialog that contains the element.
  *
- * @param {EventTarget} element the web component of the dialog
- * @param {unknown} [result] what `openDialog` resolves with
+ * @param {EventTarget} element
+ * @param {unknown} [result] what the promise of `openDialog` resolves with
  * @returns {Promise<void>}
  */
 export function closeDialog(element, result) {
-  return /** @type {Promise<void>} */ (requestFromCockpit(element, ACTIONS.COCKPIT_CLOSE_DIALOG, { result }));
+  const done = requestFromCockpit(element, ACTIONS.COCKPIT_CLOSE_DIALOG, { result });
+  return /** @type {Promise<void>} */ (done);
 }
 
+/** The two messaging functions every user task and case object offers. */
+const messagingOf = (element) => ({
+  sendTo: (target, message) => sendTo(element, target, message),
+  receiveMessage: (handler) => receiveMessage(element, handler),
+});
+
 /**
- * Adds the functions of a user task to its plain data from the GUI API.
+ * Turns the plain user task of the GUI API into an object that also has the task's actions.
  *
  * @param {EventTarget} element
  * @param {Record<string, any>} data
@@ -248,22 +254,21 @@ export function closeDialog(element, result) {
  */
 export function toBcUserTask(element, data) {
   const userTaskId = data.id;
-  const request = (action, args = {}) => requestFromCockpit(element, action, { userTaskId, ...args });
+  const act = (action, extra = {}) => requestFromCockpit(element, action, { userTaskId, ...extra });
   return {
     ...data,
-    open: () => request(ACTIONS.USER_TASK_OPEN),
-    navigateToWorkflow: () => request(ACTIONS.USER_TASK_NAVIGATE_TO_WORKFLOW),
-    claim: () => request(ACTIONS.USER_TASK_CLAIM),
-    unclaim: () => request(ACTIONS.USER_TASK_UNCLAIM),
-    assign: (userId) => request(ACTIONS.USER_TASK_ASSIGN, { userId }),
-    unassign: (userId) => request(ACTIONS.USER_TASK_UNASSIGN, { userId }),
-    sendTo: (target, message) => sendTo(element, target, message),
-    receiveMessage: (handler) => receiveMessage(element, handler),
+    open: () => act(ACTIONS.USER_TASK_OPEN),
+    navigateToWorkflow: () => act(ACTIONS.USER_TASK_NAVIGATE_TO_WORKFLOW),
+    claim: () => act(ACTIONS.USER_TASK_CLAIM),
+    unclaim: () => act(ACTIONS.USER_TASK_UNCLAIM),
+    assign: (userId) => act(ACTIONS.USER_TASK_ASSIGN, { userId }),
+    unassign: (userId) => act(ACTIONS.USER_TASK_UNASSIGN, { userId }),
+    ...messagingOf(element),
   };
 }
 
 /**
- * Adds the functions of a case to its plain data from the GUI API.
+ * Turns the plain case of the GUI API into an object that also has the case's actions.
  *
  * @param {EventTarget} element
  * @param {Record<string, any>} data
@@ -271,18 +276,19 @@ export function toBcUserTask(element, data) {
  */
 export function toBcWorkflow(element, data) {
   const workflowId = data.id;
+  const getUserTasks = async (activeOnly, limitListAccordingToCurrentUsersPermissions) => {
+    const answer = await requestFromCockpit(element, ACTIONS.WORKFLOW_GET_USER_TASKS, {
+      workflowId,
+      activeOnly,
+      limitListAccordingToCurrentUsersPermissions,
+    });
+    return (/** @type {any[]} */ (answer) ?? []).map((task) => toBcUserTask(element, task));
+  };
   return {
     ...data,
-    navigateToWorkflow: () => requestFromCockpit(element, ACTIONS.WORKFLOW_NAVIGATE_TO_WORKFLOW, { workflowId }),
-    getUserTasks: async (activeOnly, limitListAccordingToCurrentUsersPermissions) => {
-      const userTasks = await requestFromCockpit(element, ACTIONS.WORKFLOW_GET_USER_TASKS, {
-        workflowId,
-        activeOnly,
-        limitListAccordingToCurrentUsersPermissions,
-      });
-      return (/** @type {any[]} */ (userTasks) ?? []).map((userTask) => toBcUserTask(element, userTask));
-    },
-    sendTo: (target, message) => sendTo(element, target, message),
-    receiveMessage: (handler) => receiveMessage(element, handler),
+    navigateToWorkflow: () =>
+      requestFromCockpit(element, ACTIONS.WORKFLOW_NAVIGATE_TO_WORKFLOW, { workflowId }),
+    getUserTasks,
+    ...messagingOf(element),
   };
 }

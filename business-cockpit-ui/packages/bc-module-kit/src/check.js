@@ -1,5 +1,6 @@
 /**
- * The checks of `bc-check-entries`, for a module's build. Plain Node.js without dependencies.
+ * What `bc-check-entries` verifies about the built entries of a module. Plain Node.js, no
+ * dependencies.
  *
  * @module @acme/bc-module-kit/check
  */
@@ -9,27 +10,21 @@ import { dirname, resolve, sep } from 'node:path';
 import { EXPORT_NAMES } from '@acme/bc-types';
 import { readManifest } from './manifest.js';
 
-/** The limit of a data entry with every file it imports: 32 KB before compression. */
+/** Size budget of a data entry together with every file it pulls in: 32 KiB, uncompressed. */
 export const DEFAULT_LIMIT_BYTES = 32 * 1024;
 
-/**
- * The packages whose code must not be in a data entry. The check finds them through the inputs
- * of a bundler's metafile.
- */
+/** Packages that must not end up in a data entry; matched against the inputs of a bundler metafile. A trailing slash marks a scope or family. */
 export const FRAMEWORK_PACKAGES = Object.freeze([
   'react', 'react-dom', 'scheduler', 'vue', '@vue/', '@angular/', 'zone.js',
   'preact', 'svelte', 'solid-js', 'lit', 'lit-html', 'lit-element', '@lit/',
 ]);
 
-/**
- * Markers that framework packages leave in a bundle, also when it is minified. The check finds a
- * framework by them when there is no metafile.
- */
+/** Text fragments that survive minification and give a framework away when no metafile is at hand. */
 export const FRAMEWORK_MARKERS = Object.freeze([
   { framework: 'react', marker: '@license React' },
   { framework: 'react', marker: 'react.transitional.element' },
-  { framework: 'react', marker: '__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE' },
-  { framework: 'react', marker: '__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED' },
+  ...['__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE', '__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED']
+    .map((marker) => ({ framework: 'react', marker })),
   { framework: 'vue', marker: '__vue_app__' },
   { framework: 'vue', marker: '__v_isRef' },
   { framework: 'angular', marker: '@license Angular' },
@@ -38,108 +33,98 @@ export const FRAMEWORK_MARKERS = Object.freeze([
   { framework: 'lit', marker: 'litHtmlVersions' },
 ]);
 
+const UNIT_FACTORS = { b: 1, k: 1024, kb: 1024, m: 1024 ** 2, mb: 1024 ** 2 };
+
 /**
- * Reads a size like `32kb`, `0.5mb` or `32768`. A kilobyte is 1024 bytes.
+ * Converts `32kb`, `0.5mb`, `32768` and the like into bytes (1 kb = 1024 bytes).
  *
  * @param {string | number} value
- * @returns {number} bytes
+ * @returns {number}
  */
 export function parseLimit(value) {
   if (typeof value === 'number') return value;
-  const match = /^\s*(\d+(?:\.\d+)?)\s*(b|kb|k|mb|m)?\s*$/i.exec(value);
-  if (!match) throw new Error(`"${value}" is no size; write it like 32kb or 32768`);
-  const factor = { b: 1, k: 1024, kb: 1024, m: 1024 * 1024, mb: 1024 * 1024 }[(match[2] ?? 'b').toLowerCase()];
-  return Math.round(Number(match[1]) * factor);
+  const parts = /^\s*(\d+(?:\.\d+)?)\s*(b|kb|k|mb|m)?\s*$/i.exec(value);
+  if (!parts) throw new Error(`"${value}" is not a size; try 32kb or 32768`);
+  return Math.round(Number(parts[1]) * UNIT_FACTORS[(parts[2] ?? 'b').toLowerCase()]);
 }
 
 /**
- * Lists the frameworks whose markers are in a source.
+ * Names the frameworks whose marker text occurs in the source.
  *
  * @param {string} source
  * @returns {string[]}
  */
 export function findFrameworkCode(source) {
-  const found = new Set();
-  for (const { framework, marker } of FRAMEWORK_MARKERS) {
-    if (source.includes(marker)) found.add(framework);
-  }
-  return [...found];
+  return [...new Set(FRAMEWORK_MARKERS.filter(({ marker }) => source.includes(marker)).map(({ framework }) => framework))];
 }
 
-const STATIC_IMPORT = /(?:^|[^.\w$])(?:import|export)\s*(?:[\w$*{}\s,]*?\s*from\s*)?["']([^"'\n]+)["']/g;
+const BEFORE_KEYWORD = String.raw`(?:^|[^.\w$])`;
+const QUOTED = String.raw`["']([^"'\n]+)["']`;
+const STATIC_IMPORT = new RegExp(`${BEFORE_KEYWORD}(?:import|export)\\s*(?:[\\w$*{}\\s,]*?\\s*from\\s*)?${QUOTED}`, 'g');
 const DYNAMIC_IMPORT = /(?:^|[^.\w$])import\s*\(\s*["']([^"'\n]+)["']\s*\)/g;
 
 /**
- * Lists the specifiers a file imports, static and dynamic ones with a fixed string.
+ * Collects the module specifiers of static imports and of dynamic imports with a literal string.
  *
  * @param {string} source
  * @returns {string[]}
  */
 export function importsOf(source) {
-  const specifiers = new Set();
-  for (const pattern of [STATIC_IMPORT, DYNAMIC_IMPORT]) {
-    for (const match of source.matchAll(pattern)) specifiers.add(match[1]);
-  }
-  return [...specifiers];
+  return [...new Set([STATIC_IMPORT, DYNAMIC_IMPORT].flatMap((pattern) => [...source.matchAll(pattern)].map(([, specifier]) => specifier)))];
 }
 
-/**
- * The file part of a manifest entry, without `?v=...` and without `#...`.
- *
- * @param {string} file
- */
-function pathOf(file) {
-  return file.split(/[?#]/, 1)[0];
-}
+/** A manifest file reference without its query or fragment. */
+const withoutSuffix = (file) => file.split(/[?#]/, 1)[0];
 
 /**
- * Reads the inputs per output file from an esbuild metafile.
+ * Loads an esbuild metafile and returns a lookup from an output file to the inputs it was built from.
  *
  * @param {string} metafilePath
- * @returns {(file: string) => string[] | undefined} the inputs of an output file, by its absolute path
+ * @returns {(file: string) => string[] | undefined}
  */
-function readMetafile(metafilePath) {
-  const metafile = JSON.parse(readFileSync(metafilePath, 'utf8'));
-  const outputs = Object.entries(metafile.outputs ?? {}).map(([output, { inputs }]) => ({
-    suffix: sep + output.split('/').join(sep).replace(/^(\.\.?[\\/])+/, ''),
-    inputs: Object.keys(inputs ?? {}),
+function inputsLookup(metafilePath) {
+  const { outputs = {} } = JSON.parse(readFileSync(metafilePath, 'utf8'));
+  const known = Object.entries(outputs).map(([output, details]) => ({
+    tail: sep + output.split('/').join(sep).replace(/^(\.\.?[\\/])+/, ''),
+    inputs: Object.keys(details.inputs ?? {}),
   }));
-  return (file) => outputs.find(({ suffix }) => file.endsWith(suffix))?.inputs;
+  return (file) => known.find(({ tail }) => file.endsWith(tail))?.inputs;
 }
 
 /**
- * Says whether an input of a bundle comes from a framework package.
+ * Returns the package name when an input path lies inside a framework package.
  *
  * @param {string} input
- * @returns {string | undefined} the full name of the package, for example `@angular/core`
+ * @returns {string | undefined} for example `@angular/core`
  */
-function frameworkOfInput(input) {
-  const parts = input.split(/[\\/]node_modules[\\/]|^node_modules[\\/]/);
-  if (parts.length < 2) return undefined;
-  const segments = parts[parts.length - 1].split(/[\\/]/);
-  // A scoped package has two segments in its name, @scope/name.
-  const name = segments[0].startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
-  const isFramework = FRAMEWORK_PACKAGES.some((framework) => (framework.endsWith('/') ? name.startsWith(framework) : name === framework));
-  return isFramework ? name : undefined;
+function frameworkPackageOf(input) {
+  const pieces = input.split(/[\\/]node_modules[\\/]|^node_modules[\\/]/);
+  if (pieces.length < 2) return undefined;
+  const path = pieces.at(-1).split(/[\\/]/);
+  const name = path[0].startsWith('@') ? `${path[0]}/${path[1]}` : path[0];
+  const matches = FRAMEWORK_PACKAGES.some((known) => (known.endsWith('/') ? name.startsWith(known) : name === known));
+  return matches ? name : undefined;
 }
 
 /**
- * Checks the entries of a manifest. Every entry must have a file. Every data entry, with every
- * file it imports, must stay below the limit, must import nothing by a bare name, and must hold no
- * framework code.
- *
- * The data entries are the keys of `EXPORT_NAMES`, together with `options.dataEntries`: the
- * entries of the module's own, for example `Header`. A visual entry is only checked for its file.
+ * Checks the entries a manifest lists. Each needs an existing file. Each data entry, counted
+ * with every file it imports, has to stay within the size limit, import only relative paths and
+ * contain no framework code. Data entries are the keys of `EXPORT_NAMES` plus `options.dataEntries`
+ * (a module's own, such as `Header`); visual entries are only checked for their file.
  *
  * @param {string} manifestPath
- * @param {{ limit?: number | string, dataEntries?: string[], metafile?: string }} [options]
- * @returns {{ problems: string[], dataEntries: Array<{ entry: string, files: string[], bytes: number }> }}
+ * @param {{ limit?: number | string, dataEntries?: string[],
+ *   metafile?: string }} [options]
+ * @returns {{ problems: string[],
+ *   dataEntries: Array<{ entry: string, files: string[], bytes: number }> }}
  */
 export function checkEntries(manifestPath, options = {}) {
   const limit = parseLimit(options.limit ?? DEFAULT_LIMIT_BYTES);
-  const dataEntryNames = new Set([...Object.keys(EXPORT_NAMES), ...(options.dataEntries ?? [])]);
-  const inputsOf = options.metafile ? readMetafile(resolve(options.metafile)) : () => undefined;
-  const base = dirname(resolve(manifestPath));
+  const ownDataEntries = options.dataEntries ?? [];
+  const dataEntryNames = new Set([...Object.keys(EXPORT_NAMES), ...ownDataEntries]);
+  const inputsOfFile = options.metafile ? inputsLookup(resolve(options.metafile)) : () => undefined;
+  const root = dirname(resolve(manifestPath));
+  const relative = (file) => file.slice(root.length + 1);
   const problems = [];
   const dataEntries = [];
 
@@ -151,50 +136,45 @@ export function checkEntries(manifestPath, options = {}) {
   }
 
   for (const [entry, file] of Object.entries(manifest.entries)) {
-    const path = resolve(base, pathOf(file));
-    if (!existsSync(path) || !statSync(path).isFile()) {
-      problems.push(`${entry}: the file ${file} does not exist`);
+    const start = resolve(root, withoutSuffix(file));
+    if (!existsSync(start) || !statSync(start).isFile()) {
+      problems.push(`${entry}: file ${file} is missing`);
       continue;
     }
     if (!dataEntryNames.has(entry)) continue;
 
-    const files = [];
-    const seen = new Set();
-    const queue = [path];
-    while (queue.length > 0) {
-      const current = /** @type {string} */ (queue.shift());
-      if (seen.has(current)) continue;
-      seen.add(current);
-      files.push(current);
-      const source = readFileSync(current, 'utf8');
-      const shown = current.slice(base.length + 1);
+    // Walk the import graph from the entry file; every reachable file counts towards the size.
+    const reached = [];
+    const pending = [start];
+    while (pending.length) {
+      const file = /** @type {string} */ (pending.pop());
+      if (reached.includes(file)) continue;
+      reached.push(file);
+      const source = readFileSync(file, 'utf8');
+      const shown = relative(file);
+
       for (const framework of findFrameworkCode(source)) {
-        problems.push(`${entry}: ${shown} contains code of ${framework}; a data entry carries no framework`);
+        problems.push(`${entry}: ${shown} has code of ${framework}; data entries must not bundle a framework`);
       }
-      for (const input of inputsOf(current) ?? []) {
-        const framework = frameworkOfInput(input);
-        if (framework) problems.push(`${entry}: ${shown} was built from ${input} of the package ${framework}; a data entry carries no framework`);
+      for (const input of inputsOfFile(file) ?? []) {
+        const framework = frameworkPackageOf(input);
+        if (framework) problems.push(`${entry}: ${shown} includes ${input} from the package ${framework}; data entries must not bundle a framework`);
       }
       for (const specifier of importsOf(source)) {
-        if (!specifier.startsWith('./') && !specifier.startsWith('../')) {
-          problems.push(`${entry}: ${shown} imports "${specifier}"; an entry imports only files of its own module, by relative paths`);
+        if (!/^\.\.?\//.test(specifier)) {
+          problems.push(`${entry}: ${shown} imports "${specifier}"; entries may import only their own module's files by relative path`);
           continue;
         }
-        const imported = resolve(dirname(current), pathOf(specifier));
-        if (!imported.startsWith(base + sep)) {
-          problems.push(`${entry}: ${shown} imports ${specifier}, which lies outside the folder of the manifest`);
-        } else if (!existsSync(imported)) {
-          problems.push(`${entry}: ${shown} imports ${specifier}, which does not exist`);
-        } else {
-          queue.push(imported);
-        }
+        const target = resolve(dirname(file), withoutSuffix(specifier));
+        if (!target.startsWith(root + sep)) problems.push(`${entry}: ${shown} imports ${specifier}, which is outside the folder of the manifest`);
+        else if (!existsSync(target)) problems.push(`${entry}: ${shown} imports ${specifier}, which is not there`);
+        else pending.push(target);
       }
     }
-    const bytes = files.reduce((sum, current) => sum + statSync(current).size, 0);
-    if (bytes > limit) {
-      problems.push(`${entry}: ${bytes} bytes with the files it imports, more than the limit of ${limit} bytes`);
-    }
-    dataEntries.push({ entry, files: files.map((current) => current.slice(base.length + 1)), bytes });
+
+    const bytes = reached.reduce((total, file) => total + statSync(file).size, 0);
+    if (bytes > limit) problems.push(`${entry}: ${bytes} bytes including imports exceed the limit of ${limit} bytes`);
+    dataEntries.push({ entry, files: reached.map(relative).sort(), bytes });
   }
   return { problems: [...new Set(problems)], dataEntries };
 }

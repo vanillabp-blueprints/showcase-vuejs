@@ -78,6 +78,10 @@ test.describe.serial('hot module replacement', () => {
 
     await expect(heading(page)).toHaveText('Reviewing: Review the contract');
     expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+
+    // Put the file back inside the test and wait for the swap back, so the rebuild of ng serve cannot disturb the tests that follow.
+    writeFileSync(reviewFormFile, original);
+    await expect(heading(page)).toHaveText('Review: Review the contract');
   });
 });
 

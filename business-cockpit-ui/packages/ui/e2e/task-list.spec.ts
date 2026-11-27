@@ -79,6 +79,33 @@ test('NAV-002 /my-tasks shows the user tasks the server answers for the current 
   expect(requests.mine).toHaveLength(1);
 });
 
+test('TL-005 each list keeps its primary filter under bc:<list>:primaryFilter', async () => {
+  const { primaryFilterSettingKeyOf } = await import('../src/primaryFilters');
+  expect(['all-tasks', 'my-tasks', 'cases'].map(primaryFilterSettingKeyOf)).toEqual(['bc:all-tasks:primaryFilter', 'bc:my-tasks:primaryFilter', 'bc:cases:primaryFilter']);
+});
+
+test('TL-005 my tasks writes its primary filter under its own key', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [], [task('t9')]);
+  await page.goto('/my-tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await page.getByTestId('status-line').getByRole('button', { name: /^Closed/ }).click();
+  await expect.poll(() => requests.settingsWritten).toEqual({ 'bc:my-tasks:primaryFilter': 'ClosedTasksOnly' });
+});
+
+test('NAV-003 my tasks asks rows and count below current-user and never filters on the assignee', async ({ page }) => {
+  const urls: string[] = [];
+  const bodies: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().includes('/gui/api/v1/')) { urls.push(new URL(request.url()).pathname); bodies.push(request.postData() ?? ''); }
+  });
+  await answerTheCockpit(page, [task('t1')], [task('t9')]);
+  await page.goto('/my-tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect.poll(() => urls).toContain('/gui/api/v1/current-user/usertask/count');
+  expect(urls).toContain('/gui/api/v1/current-user/usertask');
+  expect(bodies.join('\n')).not.toMatch(/assignee/);
+});
+
 test('TL-008 the fixed columns are the ones of the interview in its order', async ({ page }) => {
   await answerTheCockpit(page, [task('t1')], []);
   await page.goto('/tasks');
@@ -319,10 +346,10 @@ test('TL-005 the primary filter last chosen is used again, the header counts kee
 
   await statusLineOf(page).getByRole('button', { name: /^Closed/ }).click();
   await expect.poll(() => modesOf(requests.all)).toEqual(['OpenTasksWithoutFollowUp', 'ClosedTasksOnly']);
-  await expect.poll(() => requests.settingsWritten).toEqual({ 'bc:primaryFilter:all-tasks': 'ClosedTasksOnly' });
+  await expect.poll(() => requests.settingsWritten).toEqual({ 'bc:all-tasks:primaryFilter': 'ClosedTasksOnly' });
 
   await page.unrouteAll();
-  const again = await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:primaryFilter:all-tasks': 'ClosedTasksOnly' } });
+  const again = await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:all-tasks:primaryFilter': 'ClosedTasksOnly' } });
   await page.reload();
   await expect(statusLineOf(page).getByRole('button', { name: /^Closed/ })).toHaveAttribute('aria-pressed', 'true');
   // The button is pressed from the saved setting before the list and the counts are asked, so wait for the requests.

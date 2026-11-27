@@ -1,8 +1,8 @@
 /**
- * The names of the entries every cockpit knows, and the names of the functions those entries
- * export. This is the minimum. A cockpit may know more entries and more areas of a page, for
- * example a Header entry or the areas body, information and actions. Those differ from one
- * organisation to the next, so they belong to this types library.
+ * Which entries a module may offer, and which function each of them exports. The first four are
+ * the common ground of all cockpits. Beyond them every organisation picks its own, such as the
+ * Header entry or the page areas body, information and actions, and this library is where
+ * those choices live.
  *
  * @module @acme/bc-types/entries
  */
@@ -23,10 +23,10 @@ export const WORKFLOW_PAGE = 'WorkflowPage';
 export const HEADER = 'Header';
 
 /**
- * For each data entry, the name of the function it exports. This map is the one source of the
- * data entries: an entry which exports a function is a data entry, and a visual entry exports no
- * function. This cockpit adds `Header`, the one extension point the interview chose
- * beyond the four minimum ones.
+ * Entry name to the name of the function that entry exports. It defines what a data entry is:
+ * whatever exports a function is one, whatever exports none is a visual entry. Besides the
+ * four common entries this cockpit has `Header`, the single extension point chosen in the
+ * interview.
  */
 export const EXPORT_NAMES = Object.freeze({
   [USER_TASK_LIST]: 'userTaskListColumns',
@@ -37,15 +37,16 @@ export const EXPORT_NAMES = Object.freeze({
 } as const);
 
 /**
- * The entries which carry no framework: the keys of `EXPORT_NAMES`, in the same order. It is
- * derived from that map, so never list a data entry here. `bc-check-entries` checks their size
- * and their content. A module with entries of its own, for example `Pages`, names them with
- * the option `--data-entry` of `bc-check-entries`.
+ * Entries that must stay free of any framework: exactly the keys of `EXPORT_NAMES`, in their
+ * order. Never add one by hand, extend the map instead. `bc-check-entries` verifies size and
+ * content of these. A module's own entries, such as `Pages`, are announced to the check with
+ * its option `--data-entry`.
  */
-export const DATA_ENTRIES = Object.freeze(Object.keys(EXPORT_NAMES)) as readonly (keyof typeof EXPORT_NAMES)[];
+type DataEntry = keyof typeof EXPORT_NAMES;
+export const DATA_ENTRIES = Object.freeze(Object.keys(EXPORT_NAMES)) as readonly DataEntry[];
 
 /**
- * The area of the one web component which shows the whole page. Every cockpit knows it. A
- * cockpit without areas of its own shows this web component.
+ * Name of the area whose single web component renders an entire page. All cockpits support it,
+ * and one without areas of its own renders just this component.
  */
 export const AREA_ALL = 'all';

@@ -1,126 +1,123 @@
 /**
- * Builds the web component of a module's part from three plain functions, so a module writes no
- * shadow root and no event protocol by hand.
+ * `defineBcElement` registers the web component of one part. The module supplies up to three
+ * plain functions; the shadow root, the properties and the request protocol are handled here.
  *
  * @module @acme/bc-module-kit/define-element
  */
 
-import { closeDialog, openDialog, receiveMessage, rejectOpenRequests, requestFromCockpit, sendTo, showNotification, toBcUserTask, toBcWorkflow } from './protocol.js';
+import {
+  closeDialog, openDialog, receiveMessage, rejectOpenRequests, requestFromCockpit,
+  sendTo, showNotification, toBcUserTask, toBcWorkflow,
+} from './protocol.js';
 
-/** The properties every cockpit may set on a part's web component. */
-export const HOST_PROPERTIES = Object.freeze(['userTask', 'workflow', 'area', 'language', 'currentUser', 'workflowModule', 'data']);
+/** Properties the cockpit may set on any part. */
+export const HOST_PROPERTIES = Object.freeze([
+  'userTask', 'workflow', 'area', 'language', 'currentUser', 'workflowModule', 'data',
+]);
+
+const duplicateNameMessage = (name) =>
+  `A web component named "${name}" exists already. Take names from createElementNames: they carry the prefix of the module and the id of the build. ` +
+  'Two BPMN ids that differ only in letter case or in characters such as _ and . lead to one name, so rename one of them.';
 
 /**
- * Defines a custom element under `name`. When the cockpit puts it into the page, it attaches an
- * open shadow root and calls `mount` with the root and the properties. When the cockpit sets a
- * property again, it calls `update` once per task. When the element leaves the page, it calls
- * `unmount`, stops every subscription the part made and rejects every open request with
- * `DISCONNECTED`.
+ * Registers a custom element under `name`.
  *
- * @param {string} name the name of the web component; build it with `createElementNames`, so it starts
- *   with the prefix of the module and holds the build id
+ * - When it joins the page it gets an open shadow root, and `mount(root, props)` runs once.
+ * - When the cockpit changes properties, `update(root, props)` runs once for all changes made in the same tick.
+ * - When it leaves the page, open requests fail with DISCONNECTED, message subscriptions end and `unmount(root)` runs.
+ *
+ * @param {string} name build it with `createElementNames`
  * @param {import('./index.js').BcElementFunctions} functions
- * @param {{ properties?: string[] }} [options] further properties an extension point of this cockpit sets
+ * @param {{ properties?: string[] }} [options] more properties to accept, for an extension point of this cockpit
  * @returns {CustomElementConstructor}
  */
-export function defineBcElement(name, { mount, update, unmount }, options = {}) {
+export function defineBcElement(name, functions, options = {}) {
+  const { mount, update, unmount } = functions;
   if (typeof globalThis.customElements === 'undefined') {
-    throw new Error('defineBcElement needs a browser: customElements does not exist here');
+    throw new Error('defineBcElement works in a browser only; there is no customElements here');
   }
-  if (customElements.get(name)) {
-    throw new Error(`The web component "${name}" is defined already. Build its name with createElementNames, so it holds the prefix of the module and the build id. Two BPMN ids which differ only in case or in characters like _ or . give the same name, so give one of them another id.`);
-  }
-  const properties = [...HOST_PROPERTIES, ...(options.properties ?? [])];
+  if (customElements.get(name)) throw new Error(duplicateNameMessage(name));
+
+  const accepted = [...HOST_PROPERTIES, ...(options.properties ?? [])];
 
   class BcElement extends HTMLElement {
-    /** @type {Record<string, unknown>} */
-    #values = {};
-    /** @type {Array<{ unsubscribe: () => Promise<void> }>} */
+    #store = {};
     #subscriptions = [];
-    #mounted = false;
-    #updateQueued = false;
+    #active = false;
+    #flushScheduled = false;
 
     constructor() {
       super();
-      // A value set before the element was upgraded sits on the instance and hides the accessor.
-      for (const property of properties) {
-        if (Object.hasOwn(this, property)) {
-          const value = this[property];
-          delete this[property];
-          this.#values[property] = value;
-        }
+      // A property assigned before the element was upgraded sits on the instance and shadows the accessor; move it into the store.
+      for (const property of accepted.filter((key) => Object.hasOwn(this, key))) {
+        this.#store[property] = this[property];
+        delete this[property];
       }
     }
 
-    /** @param {string} property */
     bcGet(property) {
-      return this.#values[property];
+      return this.#store[property];
     }
 
-    /** @param {string} property @param {unknown} value */
     bcSet(property, value) {
-      this.#values[property] = value;
-      this.#changed();
+      this.#store[property] = value;
+      this.#scheduleUpdate();
     }
 
     connectedCallback() {
       const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
-      if (this.#mounted) return;
-      this.#mounted = true;
-      mount(root, this.#props());
+      if (this.#active) return;
+      this.#active = true;
+      mount(root, this.#buildProps());
     }
 
     disconnectedCallback() {
-      if (!this.#mounted) return;
-      this.#mounted = false;
+      if (!this.#active) return;
+      this.#active = false;
       rejectOpenRequests(this);
-      for (const subscription of this.#subscriptions.splice(0)) subscription.unsubscribe().catch(() => undefined);
-      unmount?.(/** @type {ShadowRoot} */ (this.shadowRoot));
+      this.#subscriptions.splice(0).forEach((subscription) => subscription.unsubscribe().catch(() => undefined));
+      unmount?.(this.shadowRoot);
     }
 
-    /** Collects all changes of one task into one call of `update`. */
-    #changed() {
-      if (!this.#mounted || this.#updateQueued) return;
-      this.#updateQueued = true;
+    #scheduleUpdate() {
+      if (!this.#active || this.#flushScheduled) return;
+      this.#flushScheduled = true;
       queueMicrotask(() => {
-        this.#updateQueued = false;
-        if (this.#mounted) update?.(/** @type {ShadowRoot} */ (this.shadowRoot), this.#props());
+        this.#flushScheduled = false;
+        if (this.#active) update?.(this.shadowRoot, this.#buildProps());
       });
     }
 
-    #props() {
-      const receive = (handler) => {
+    #buildProps() {
+      // Every subscription made through the props is remembered, to end it when the element leaves.
+      const subscribe = (handler) => {
         const subscription = receiveMessage(this, handler);
         this.#subscriptions.push(subscription);
         return subscription;
       };
-      /** @type {Record<string, any>} */
-      const props = { ...this.#values };
-      if (props.userTask) props.userTask = { ...toBcUserTask(this, props.userTask), receiveMessage: receive };
-      if (props.workflow) props.workflow = { ...toBcWorkflow(this, props.workflow), receiveMessage: receive };
+      const values = { ...this.#store };
+      if (values.userTask) values.userTask = { ...toBcUserTask(this, values.userTask), receiveMessage: subscribe };
+      if (values.workflow) values.workflow = { ...toBcWorkflow(this, values.workflow), receiveMessage: subscribe };
       return {
-        ...props,
+        ...values,
         element: this,
         showNotification: (notification) => showNotification(this, notification),
         openDialog: (dialog, data) => openDialog(this, dialog, data),
         closeDialog: (result) => closeDialog(this, result),
         sendTo: (target, message) => sendTo(this, target, message),
-        receiveMessage: receive,
-        request: (action, args, timeoutMs) => requestFromCockpit(this, action, args, timeoutMs),
+        receiveMessage: subscribe,
+        request: (action, args, timeoutMs) =>
+          requestFromCockpit(this, action, args, timeoutMs),
       };
     }
   }
 
-  for (const property of properties) {
+  for (const property of accepted) {
     Object.defineProperty(BcElement.prototype, property, {
       configurable: true,
       enumerable: true,
-      get() {
-        return this.bcGet(property);
-      },
-      set(value) {
-        this.bcSet(property, value);
-      },
+      get() { return this.bcGet(property); },
+      set(value) { this.bcSet(property, value); },
     });
   }
 
