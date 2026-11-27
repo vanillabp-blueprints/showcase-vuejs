@@ -71,6 +71,22 @@ final class CaseTitle {
 
   }
 
+  /**
+   * The title of the user task "Check contract", for example "Check the signed contract of Jane
+   * Roe".
+   *
+   * @param loanRequest The loan request.
+   * @return The title per language code.
+   */
+  static Map<String, String> checkContract(
+      final Aggregate loanRequest) {
+
+    return Map.of(
+        "en", "Check the signed contract of " + loanRequest.customerName(),
+        "de", "Unterschriebenen Vertrag von " + loanRequest.customerName() + " prüfen");
+
+  }
+
   private static String english(
       final DocumentType documentType) {
 

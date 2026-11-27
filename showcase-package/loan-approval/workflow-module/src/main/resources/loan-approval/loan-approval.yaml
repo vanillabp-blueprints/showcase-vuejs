@@ -40,10 +40,14 @@ vanillabp:
           # The decision table "Determine risk class" reads the score and the amount in euro. A
           # decision table is about numbers, so both are declared: the amount in euro is a double
           # which tells 99,999.99 from 100,000.00, and the score is a whole number.
+          #
+          # The multi-instance task "Send contract copy" loops over the recipients of the copies,
+          # the customer and the partner bank if there is one, so that list is declared as well.
           declared-aggregate-values:
             - documentsToCheck
             - score
             - amountInEuro
+            - contractCopyRecipients
           # The tasks "Check document" are open at the same time and each of them is completed by a
           # transaction of its own. A task writes its own row (the draft and the decision), never a
           # column the others write. The documents of the loan request are written once per round,

@@ -11,6 +11,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
+import com.acme.bank.loanapproval.api.server.model.CheckContractForm;
+import com.acme.bank.loanapproval.api.server.model.CheckContractInput;
 import com.acme.bank.loanapproval.api.server.model.CheckDocumentForm;
 import com.acme.bank.loanapproval.api.server.model.CheckDocumentInput;
 import com.acme.bank.loanapproval.api.server.model.DocumentDecision;
@@ -58,6 +60,9 @@ public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private Service loanApproval;
+
+  @Autowired
+  private ContractService contracts;
 
   @Autowired
   private Cockpit cockpit;
@@ -224,6 +229,69 @@ public class ApiController implements LoanApprovalApi {
 
     final var clerk = cockpit.requireMemberOf(Groups.BACK_OFFICE);
     loanApproval.completeCheckDocument(loanRequestNumber, taskId, entryOf(input), clerk.id());
+
+  }
+
+  @Override
+  public OpenTask openCheckContract(
+      final String loanRequestNumber) {
+
+    cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    return new OpenTask(contracts.openCheckContractTask(loanRequestNumber));
+
+  }
+
+  @Override
+  public CheckContractForm getCheckContractForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    final var form = contracts.checkContractForm(loanRequestNumber, taskId);
+    return new CheckContractForm(
+        form.loanRequestNumber(),
+        form.customerName(),
+        form.amount(),
+        form.termMonths(),
+        form.interestRatePercent(),
+        form.monthlyInstalment(),
+        form.partnerBankId(),
+        form.signingDate(),
+        form.signatureMatches(),
+        form.allPagesSigned());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void saveCheckContractDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckContractInput input) {
+
+    cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    contracts.saveCheckContractDraft(loanRequestNumber, taskId, entryOf(input));
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void completeCheckContract(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckContractInput input) {
+
+    final var clerk = cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    contracts.completeCheckContract(loanRequestNumber, taskId, entryOf(input), clerk.id());
+
+  }
+
+  private static CheckContractEntry entryOf(
+      final CheckContractInput input) {
+
+    return new CheckContractEntry(
+        Boolean.TRUE.equals(input.signatureMatches()),
+        Boolean.TRUE.equals(input.allPagesSigned()));
 
   }
 

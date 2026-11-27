@@ -11,7 +11,9 @@ info:
     task. The form of the user task 'Check document' calls 'getCheckDocumentForm', 'saveCheckDocumentDraft'
     and 'completeCheckDocument'; 'openCheckDocuments' names its tasks. Who calls is the user the Business
     Cockpit says is logged in: the module answers 403 to everybody who is not in the group of the task
-    (advisors for 'Call customer', the back office for 'Check document').
+    (advisors for 'Call customer', the back office for 'Check document' and 'Check contract'). The form of the
+    user task 'Check contract' calls 'getCheckContractForm', 'saveCheckContractDraft' and
+    'completeCheckContract'; 'openCheckContract' names its task.
   version: 1.0.0
 servers:
   - url: http://localhost:8090
@@ -283,6 +285,105 @@ paths:
           description: The user is not in the back office
         '404':
           description: The task is not open on this loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/check-contract:
+    get:
+      tags:
+        - loan-approval
+      operationId: openCheckContract
+      summary: Names the open user task 'Check contract' of a loan request
+      description: >
+        The form of the task needs its id, which the BPMS gave it. The process driver asks for it,
+        and so does a link from a case page which has no task id at hand.
+      parameters:
+        - name: loanRequestNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The open task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenTask'
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The loan request has no open task 'Check contract'
+  /loan-approval/api/loan-requests/{loanRequestNumber}/check-contract/{taskId}:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    get:
+      tags:
+        - loan-approval
+      operationId: getCheckContractForm
+      summary: What the form of the user task 'Check contract' shows
+      description: The case data to read, and the draft somebody saved before.
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckContractForm'
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The task is not open on this loan request
+    put:
+      tags:
+        - loan-approval
+      operationId: saveCheckContractDraft
+      summary: Keeps what the form holds, without completing the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckContractInput'
+      responses:
+        '204':
+          description: The draft is kept with the task
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The task is not open on this loan request
+    post:
+      tags:
+        - loan-approval
+      operationId: completeCheckContract
+      summary: The clerk checked the signed contract. Completes the task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckContractInput'
+      responses:
+        '204':
+          description: The task is completed
+        '400':
+          description: A checkbox is not set, so the task stays open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The task is not open on this loan request
 components:
   schemas:
     CallCustomerForm:
@@ -391,6 +492,49 @@ components:
         note:
           type: string
           description: The draft of the note, at most 500 characters
+    CheckContractForm:
+      type: object
+      required:
+        - loanRequestNumber
+        - customerName
+        - amount
+        - termMonths
+        - signingDate
+        - signatureMatches
+        - allPagesSigned
+      properties:
+        loanRequestNumber:
+          type: string
+        customerName:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+        interestRatePercent:
+          type: number
+          description: The yearly rate of the offer in percent
+        monthlyInstalment:
+          type: number
+        partnerBankId:
+          type: string
+          description: The partner bank of the loan. Empty if no partner bank takes a share.
+        signingDate:
+          type: string
+          format: date
+        signatureMatches:
+          type: boolean
+          description: The draft of the checkbox 'Signature matches the identity document'
+        allPagesSigned:
+          type: boolean
+          description: The draft of the checkbox 'All pages are signed'
+    CheckContractInput:
+      type: object
+      properties:
+        signatureMatches:
+          type: boolean
+        allPagesSigned:
+          type: boolean
     CheckDocumentInput:
       type: object
       properties:

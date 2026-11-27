@@ -31,6 +31,7 @@ export default defineConfig({
       '@start-form': fileURLToPath(new URL('./src/start-form', import.meta.url)),
       '@call-customer': fileURLToPath(new URL('./src/call-customer', import.meta.url)),
       '@check-document': fileURLToPath(new URL('./src/check-document', import.meta.url)),
+      '@check-contract': fileURLToPath(new URL('./src/check-contract', import.meta.url)),
       '@gui-client': fileURLToPath(new URL('./src/shared/api.ts', import.meta.url)),
       ...(existsSync(publishedTokens) ? {} : { '@acme/bc-theme/src/tokens.css': tokens }),
     },

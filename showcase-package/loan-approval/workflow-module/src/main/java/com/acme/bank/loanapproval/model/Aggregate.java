@@ -71,6 +71,12 @@ public class Aggregate {
   /** From this amount on the bank keeps only half of the loan and needs a partner bank for the other half. */
   private static final BigDecimal PARTNER_SHARE_FROM = new BigDecimal("100000.00");
 
+  /** The recipient of the first copy of the contract: the customer of the loan request. */
+  public static final String COPY_TO_CUSTOMER = "CUSTOMER";
+
+  /** The recipient of the second copy of the contract: the partner bank of the loan request. */
+  public static final String COPY_TO_PARTNER_BANK = "PARTNER_BANK";
+
   /** The number of the loan request, the natural id of the case. */
   @Id
   private String loanRequestNumber;
@@ -187,6 +193,12 @@ public class Aggregate {
    * takes it once, and the withdrawal period counts from its date.
    */
   private OffsetDateTime contractSignedAt;
+
+  /**
+   * The id of the partner bank whose offer was chosen, for example {@code PB-SOUTH}. Empty when no
+   * partner bank takes a share, which is the case for every loan below 100,000.00 EUR.
+   */
+  private String partnerBankId;
 
   /**
    * The user tasks of this loan request, each a row of its own. Loaded lazily, when somebody
@@ -325,6 +337,22 @@ public class Aggregate {
     return (contractSignedAt == null)
         ? null
         : contractSignedAt.toLocalDate();
+
+  }
+
+  /**
+   * Who gets a copy of the signed contract, in the order of the copies: the customer first, then
+   * the partner bank if the loan has one. The multi-instance task "Send contract copy" runs once per
+   * entry, one after the other. The entries say who, and the business code finds the address here.
+   *
+   * @return {@link #COPY_TO_CUSTOMER}, and {@link #COPY_TO_PARTNER_BANK} when a partner bank was chosen.
+   */
+  @SyncWithBPMS
+  public List<String> getContractCopyRecipients() {
+
+    return (partnerBankId == null)
+        ? List.of(COPY_TO_CUSTOMER)
+        : List.of(COPY_TO_CUSTOMER, COPY_TO_PARTNER_BANK);
 
   }
 

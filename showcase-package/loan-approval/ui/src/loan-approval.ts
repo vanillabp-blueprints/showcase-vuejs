@@ -41,6 +41,15 @@ export const CHECK_DOCUMENT = 'checkDocument';
  */
 export const CHECK_DOCUMENT_FORM = 'CheckDocumentForm';
 
+/** The task definition of the user task "Check contract", as the BPMN file names it. */
+export const CHECK_CONTRACT = 'checkContract';
+
+/**
+ * The visual entry of the form of "Check contract". It is a file of its own, so the cockpit loads
+ * it only when somebody opens that task.
+ */
+export const CHECK_CONTRACT_FORM = 'CheckContractForm';
+
 /**
  * The group whose members see the button "Request a loan". A user of another group of the module
  * sees the module, but not the button. The module checks nothing here: the cockpit only decides
@@ -85,3 +94,6 @@ export const CALL_CUSTOMER_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CALL_
 
 /** The web component of the form of "Check document", built as the one of "Call customer" is. */
 export const CHECK_DOCUMENT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_DOCUMENT_CHECK, CHECK_DOCUMENT, 'form');
+
+/** The web component of the form of "Check contract", built as the one of "Call customer" is. */
+export const CHECK_CONTRACT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CHECK_CONTRACT, 'form');

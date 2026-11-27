@@ -51,6 +51,7 @@ const entries = {
   StartForm: 'src/start-form/start-form.ts',
   CallCustomerForm: 'src/call-customer/call-customer-form.ts',
   CheckDocumentForm: 'src/check-document/check-document-form.ts',
+  CheckContractForm: 'src/check-contract/check-contract-form.ts',
   [USER_TASK_FORM]: 'src/data/user-task-form.ts',
   [USER_TASK_LIST]: 'src/data/user-task-list.ts',
   [WORKFLOW_LIST]: 'src/data/workflow-list.ts',

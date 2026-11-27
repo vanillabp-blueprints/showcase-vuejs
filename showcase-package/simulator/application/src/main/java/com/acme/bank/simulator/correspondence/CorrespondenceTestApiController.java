@@ -47,7 +47,8 @@ public class CorrespondenceTestApiController implements CorrespondenceApi {
         request.data(),
         attachmentNames,
         letter.requestsReceived.get(),
-        letter.timesSent.get()));
+        letter.timesSent.get(),
+        letter.sequenceNumber));
 
   }
 

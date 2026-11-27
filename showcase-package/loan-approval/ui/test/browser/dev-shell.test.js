@@ -26,6 +26,7 @@ const started = [];
 let browser;
 let simulator;
 let devShell;
+let applicationUrl;
 
 const freePort = () => new Promise((done, fail) => {
   const probe = createServer();
@@ -75,6 +76,7 @@ before(async () => {
   }
   const [simulatorPort, applicationPort, devShellPort] = [await freePort(), await freePort(), await freePort()];
   simulator = `http://127.0.0.1:${simulatorPort}`;
+  applicationUrl = `http://127.0.0.1:${applicationPort}`;
   start('simulator', 'java', ['-jar', simulatorJar, `--server.port=${simulatorPort}`]);
   await waitFor('simulator', `${simulator}/simulator/test-api/status`, 90);
   start('application', 'java', [
@@ -470,6 +472,110 @@ describe('the form of the task "Check document" in the dev shell', () => {
     const { income } = await loanWithDocumentsToCheck();
     const alice = await openAs('alice');
     await alice.goto(`${devShell}/tasks/${income.taskId}`);
+    await alice.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the back office works on this task.');
+    assert.equal(await alice.getByTestId('customer-name').count(), 0);
+    await alice.close();
+  });
+});
+
+/**
+ * Brings a loan request to the task "Check contract": the three documents are accepted, treasury
+ * publishes the interest rates, the simulated customer signs at once. Everything which waits for
+ * rates goes on, so the tests run one after the other.
+ */
+async function loanWithContractToCheck() {
+  const { number } = await loanWithDocumentsToCheck();
+  const frank = await openAs('frank');
+  for (const task of await documentTasksOf(frank, number)) {
+    const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
+    assert.equal(answer.status(), 204);
+  }
+  for (let attempt = 0; attempt < 120 && (await caseOf(number))?.details?.status?.en !== 'Waiting for interest rates'; attempt += 1) await frank.waitForTimeout(500);
+  const published = await fetch(`${simulator}/simulator/test-api/treasury/publications?bankUrl=${encodeURIComponent(`${applicationUrl}/api`)}`);
+  assert.ok(published.ok, 'treasury publishes the rates');
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const answer = await frank.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-contract`);
+    if (answer.ok()) return { number, taskId: (await answer.json()).taskId, frank };
+    await frank.waitForTimeout(500);
+  }
+  throw new Error(`the loan request ${number} has no open task "Check contract"`);
+}
+
+describe('the form of the task "Check contract" in the dev shell', () => {
+  it('11.3 shows the contract to read, and the clerk saves a draft which the next visit finds', async () => {
+    const { number, taskId, frank } = await loanWithContractToCheck();
+
+    await frank.goto(`${devShell}/tasks/${taskId}`);
+    await frank.getByTestId('check-contract').waitFor();
+
+    assert.equal(await frank.getByTestId('loan-request').textContent(), number);
+    assert.equal(await frank.getByTestId('customer-name').textContent(), 'Jane Roe');
+    assert.equal(await frank.getByTestId('amount').textContent(), '25,000.00 EUR');
+    assert.equal(await frank.getByTestId('term').textContent(), '60 months');
+    assert.match(await frank.getByTestId('interest-rate').textContent(), /^\d+\.\d\d %$/);
+    assert.match(await frank.getByTestId('monthly-instalment').textContent(), /^[\d,]+\.\d\d EUR$/);
+    assert.equal(await frank.getByTestId('partner-bank').textContent(), 'none');
+    assert.notEqual((await frank.getByTestId('signing-date').textContent()).trim(), '');
+    assert.equal(await frank.getByTestId('complete').isDisabled(), true, 'the button needs both checkboxes');
+
+    await frank.getByTestId('signature-matches').check();
+    await frank.getByTestId('save').click();
+    await frank.getByTestId('saved').waitFor();
+
+    await frank.goto(`${devShell}/tasks/${taskId}`);
+    await frank.getByTestId('signature-matches').waitFor();
+    assert.equal(await frank.getByTestId('signature-matches').isChecked(), true, 'the draft is back');
+    assert.equal(await frank.getByTestId('all-pages-signed').isChecked(), false);
+    assert.ok(!(await caseOf(number)).endedAt, 'a draft does not complete anything');
+    await frank.close();
+  });
+
+  it('AC-34 completing the check sends the copy of the contract to the customer, and the case ends', async () => {
+    const { number, taskId, frank } = await loanWithContractToCheck();
+    assert.equal((await caseOf(number)).details.status.en, 'Checking contract');
+    await frank.goto(`${devShell}/tasks/${taskId}`);
+    await frank.getByTestId('signature-matches').check();
+    await frank.getByTestId('all-pages-signed').check();
+    await frank.getByTestId('complete').click();
+
+    await frank.getByTestId('completed').waitFor();
+    await frank.locator('.v-snackbar', { hasText: 'The check is recorded' }).waitFor();
+    let ended;
+    for (let attempt = 0; attempt < 120 && !ended; attempt += 1) {
+      ended = (await caseOf(number))?.endedAt;
+      if (!ended) await frank.waitForTimeout(500);
+    }
+    assert.ok(ended, 'the case ends after the copies');
+    const copy = await (await fetch(`${simulator}/simulator/test-api/correspondence/letters/${number}-CONTRACT_COPY-1`)).json();
+    assert.equal(copy.template, 'CONTRACT_COPY');
+    assert.equal(copy.recipientKind, 'CUSTOMER');
+    assert.equal(copy.recipientId, 'C-100001');
+    assert.deepEqual(copy.attachmentNames, ['contract.pdf']);
+    assert.equal((await fetch(`${simulator}/simulator/test-api/correspondence/letters/${number}-CONTRACT_COPY-2`)).status, 404, 'no partner bank, no second copy');
+    await frank.close();
+  });
+
+  it('shows the form in German when the user chooses German', async () => {
+    const { taskId, frank } = await loanWithContractToCheck();
+    await frank.goto(`${devShell}/tasks/${taskId}`);
+    await frank.getByTestId('check-contract').waitFor();
+    await frank.locator('.dev-shell-language').click();
+    await frank.getByRole('option', { name: 'Deutsch' }).click();
+
+    await frank.getByTestId('complete').getByText('Abschließen').waitFor();
+    assert.equal(await frank.getByTestId('amount').textContent(), '25.000,00 EUR');
+    assert.equal(await frank.getByTestId('term').textContent(), '60 Monate');
+    assert.equal(await frank.getByTestId('partner-bank').textContent(), 'keine');
+    assert.equal(await frank.getByTestId('save').textContent(), 'Speichern');
+    await frank.close();
+  });
+
+  it('11.2 only the back office: an advisor gets the note and no contract data', async () => {
+    const { taskId, frank } = await loanWithContractToCheck();
+    await frank.close();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/tasks/${taskId}`);
     await alice.getByTestId('problem-notAllowed').waitFor();
     assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the back office works on this task.');
     assert.equal(await alice.getByTestId('customer-name').count(), 0);

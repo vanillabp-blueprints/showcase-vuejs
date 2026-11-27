@@ -47,13 +47,18 @@ public class SentLetters {
 
     final AtomicInteger timesSent = new AtomicInteger(1);
 
+    /** The place of this letter in the order the service sent its letters, counted from 1. */
+    final int sequenceNumber;
+
     Letter(
         final LetterRequest request,
-        final String letterId) {
+        final String letterId,
+        final int sequenceNumber) {
 
       this.reference = request.reference();
       this.letterId = letterId;
       this.request = request;
+      this.sequenceNumber = sequenceNumber;
 
     }
 
@@ -62,6 +67,8 @@ public class SentLetters {
   private final ConcurrentHashMap<String, Letter> letters = new ConcurrentHashMap<>();
 
   private final AtomicInteger letterNumbers = new AtomicInteger(880);
+
+  private final AtomicInteger sentLetters = new AtomicInteger();
 
   /**
    * The bank asks for a letter.
@@ -87,7 +94,7 @@ public class SentLetters {
     final var letter = letters.computeIfAbsent(request.reference(), reference -> {
       created.incrementAndGet();
       return new Letter(request, "LT-" + java.time.LocalDate.now().toString().replace("-", "") + "-"
-          + String.format("%06d", letterNumbers.incrementAndGet()));
+          + String.format("%06d", letterNumbers.incrementAndGet()), sentLetters.incrementAndGet());
     });
     if (created.get() == 0) {
       letter.requestsReceived.incrementAndGet();

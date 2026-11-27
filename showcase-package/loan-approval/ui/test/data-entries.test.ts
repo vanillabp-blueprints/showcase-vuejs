@@ -3,7 +3,7 @@ import { header } from '../src/data/header';
 import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
-import { CALL_CUSTOMER_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { CALL_CUSTOMER_ELEMENT, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -50,6 +50,15 @@ describe('the data entry UserTaskForm', () => {
       element: CHECK_DOCUMENT_ELEMENT,
     });
     expect(CHECK_DOCUMENT_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-document-check--check-document--form$/);
+  });
+
+  it('names the form of "Check contract" for the loan request', () => {
+    expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'checkContract' })).toEqual({
+      entry: 'CheckContractForm',
+      element: CHECK_CONTRACT_ELEMENT,
+    });
+    expect(CHECK_CONTRACT_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--check-contract--form$/);
+    expect(userTaskForm({ bpmnProcessId: 'document_check', taskDefinition: 'checkContract' })).toBeUndefined();
   });
 
   it('names no form for another task or another process', () => {

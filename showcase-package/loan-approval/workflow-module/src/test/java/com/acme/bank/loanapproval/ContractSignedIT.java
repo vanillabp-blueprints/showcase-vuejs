@@ -146,7 +146,7 @@ class ContractSignedIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("5.2 AC-35 the customer signs at once, the signing date is kept and the case goes on to the end of the model")
+  @DisplayName("5.2 AC-35 the customer signs at once, the signing date is kept and the case goes on to the check of the contract")
   void theCustomerSignsAtOnceAndTheSigningDateIsKept() {
 
     final var number = withPublishedRates.of(JANE_ROE);
@@ -161,8 +161,12 @@ class ContractSignedIT extends ScenarioTest {
         .signingDate()).isEqualTo(signed.getContractSignedAt().toLocalDate());
     assertThat(signed.getStatus()).isEqualTo(LoanRequestStatus.CHECKING_CONTRACT);
 
-    final var shown = CockpitCases.awaitCase(cockpit, number, workflow -> workflow.getEndedAt() != null);
-    assertThat(shown.getDetails().get("status").toString()).contains("Checking contract");
+    final var shown = CockpitCases.awaitCase(cockpit, number, workflow -> workflow
+        .getDetails()
+        .get("status")
+        .toString()
+        .contains("Checking contract"));
+    assertThat(shown.getEndedAt()).as("the case waits for the check of the contract").isNull();
 
   }
 

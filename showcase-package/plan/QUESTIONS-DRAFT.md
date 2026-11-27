@@ -334,3 +334,35 @@ Date: 2026-11-28
 Default taken: `Correspondence.send(Letter)` returns the letter id and does not tell new from repeated (the service answers both with the same body). A recipient the service does not know (404) is an `UnknownRecipientException`, a letter it refuses (400, for example data its template needs) an `IllegalArgumentException` with the detail of the problem. Everything else (503) reaches the caller as it is, so a service task fails and is tried again. The attachments are Base64 text in the API and bytes in the port. The simulated service knows the eight test customers, the three partner banks and the three mailboxes, and demands `data.reason` for `LOAN_REJECTED`, the only rule the API file shows.
 Why this default: the module should not know HTTP status codes. All letters of the bank go through this port, so the stories which send letters add no second way.
 Answer: open
+
+## ASK-043 The copy of the contract is the contract as the service made it, and the partner bank gets it in English
+
+Story: S09
+Date: 2026-11-28
+Default taken: the attachment `contract.pdf` of a `CONTRACT_COPY` letter is the PDF the service makes of the loan request (the one sent for signing), because the e-signature API of the requirement has no way to fetch the signed document. The letter to the customer is in the preferred language of the customer. The letter to a partner bank is in English, since no partner bank has a language in the requirement. The data of the letter is the number of the loan request, as the example of `correspondence.yaml` shows.
+Why this default: nothing in the requirement says which document goes into a copy or in which language a partner bank is written to.
+Answer: open
+
+## ASK-044 The number of a copy is the number of its letter reference
+
+Story: S09
+Date: 2026-11-28
+Default taken: the reference of the letter is `<loan request number>-CONTRACT_COPY-1` for the customer and `-2` for the partner bank, as the example of `correspondence.yaml` has it. A second delivery of the task sends no letter again, since the correspondence service sends a reference once. The recipients (`CUSTOMER`, then `PARTNER_BANK` when `partnerBankId` of the loan request is set) are the loop of the multi-instance task and are declared aggregate values.
+Why this default: the reference makes the step safe to repeat without a flag of its own, and the customer comes first as the requirement says.
+Answer: open
+
+## ASK-045 "Check contract" has no way to reject the contract
+
+Story: S09
+Date: 2026-11-28
+Default taken: the form has the two required checkboxes and "Complete", and nothing else, as 11.3 says. A clerk who finds a wrong signature or a missing page cannot say so in the task: the task stays open, and the clerk talks to the advisor. The bank can still decide what happens to such a contract, since the process has no branch for it.
+Why this default: the model and the form of the requirement have no rejection of the contract. Adding one would invent a path the business never described.
+Answer: open
+
+## ASK-046 After the copies the case ends in a temporary end until the withdrawal period is built
+
+Story: S09
+Date: 2026-11-28
+Default taken: "Send contract copy" is followed by the temporary end event `End_Temporary` (it moved from the signature to after the copies). The status stays `Checking contract` until the step for the withdrawal period sets `Withdrawal period`. The status is not set to anything between the end of the check and the copies.
+Why this default: the status table gives `Withdrawal period` for the time after "Send contract copy", and that step does not exist yet.
+Answer: open

@@ -289,3 +289,74 @@ export type CheckDocumentTexts = (typeof checkDocumentTexts)['en'];
  */
 export const checkDocumentTextsOf = (language: string | undefined): CheckDocumentTexts =>
   (checkDocumentTexts[language as Language] ?? checkDocumentTexts.en) as CheckDocumentTexts;
+
+const checkContractTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The contract',
+    loanRequest: 'Loan request',
+    customer: 'Customer',
+    amount: 'Amount',
+    term: 'Term',
+    months: 'months',
+    interestRate: 'Interest rate',
+    monthlyInstalment: 'Monthly instalment',
+    partnerBank: 'Partner bank',
+    noPartnerBank: 'none',
+    signingDate: 'Signed on',
+    checks: 'Checks',
+    signatureMatches: 'Signature matches the identity document',
+    allPagesSigned: 'All pages are signed',
+    save: 'Save',
+    complete: 'Complete',
+    saved: 'The draft is saved.',
+    completedNotification: 'The check is recorded. The copies are sent.',
+    completed: 'This task is completed.',
+    problems: {
+      signatureMatches: 'The signature must match the identity document.',
+      allPagesSigned: 'All pages must be signed.',
+    },
+    notAllowed: 'Only the back office works on this task.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Der Vertrag',
+    loanRequest: 'Kreditantrag',
+    customer: 'Kunde',
+    amount: 'Betrag',
+    term: 'Laufzeit',
+    months: 'Monate',
+    interestRate: 'Zinssatz',
+    monthlyInstalment: 'Monatliche Rate',
+    partnerBank: 'Partnerbank',
+    noPartnerBank: 'keine',
+    signingDate: 'Unterschrieben am',
+    checks: 'Prüfungen',
+    signatureMatches: 'Unterschrift stimmt mit dem Ausweis überein',
+    allPagesSigned: 'Alle Seiten sind unterschrieben',
+    save: 'Speichern',
+    complete: 'Abschließen',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Die Prüfung ist festgehalten. Die Kopien werden versendet.',
+    completed: 'Diese Aufgabe ist erledigt.',
+    problems: {
+      signatureMatches: 'Die Unterschrift muss mit dem Ausweis übereinstimmen.',
+      allPagesSigned: 'Alle Seiten müssen unterschrieben sein.',
+    },
+    notAllowed: 'Nur die Backoffice-Mitarbeiter bearbeiten diese Aufgabe.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type CheckContractTexts = (typeof checkContractTexts)['en'];
+
+/**
+ * The texts of the form "Check contract" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const checkContractTextsOf = (language: string | undefined): CheckContractTexts =>
+  (checkContractTexts[language as Language] ?? checkContractTexts.en) as CheckContractTexts;

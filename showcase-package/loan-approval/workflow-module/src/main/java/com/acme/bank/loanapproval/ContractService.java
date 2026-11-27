@@ -3,27 +3,41 @@ package com.acme.bank.loanapproval;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.acme.bank.externalsystems.correspondence.Correspondence;
+import com.acme.bank.externalsystems.correspondence.Letter;
+import com.acme.bank.externalsystems.correspondence.Recipient;
+import com.acme.bank.externalsystems.correspondence.Template;
 import com.acme.bank.externalsystems.esignature.ContractSigning;
 import com.acme.bank.externalsystems.esignature.ContractToSign;
 import com.acme.bank.externalsystems.esignature.SignatureEvent;
 import com.acme.bank.externalsystems.esignature.SignatureEvents;
 import com.acme.bank.externalsystems.esignature.UnknownEnvelopeException;
+import com.acme.bank.loanapproval.LoanRequestRefusedException.Problem;
 import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 import com.acme.bank.loanapproval.contract.ContractPdf;
 import com.acme.bank.loanapproval.contract.ContractReference;
 import com.acme.bank.loanapproval.model.Aggregate;
 import com.acme.bank.loanapproval.model.AggregateRepository;
 import com.acme.bank.loanapproval.model.LoanRequestStatus;
+import com.acme.bank.loanapproval.model.usertask.CheckContractTaskData;
+import com.acme.bank.loanapproval.model.usertask.Task;
+
+import io.vanillabp.cockpit.support.usertask.BcTaskNotOpenException;
+import io.vanillabp.cockpit.support.usertask.BcUnknownTaskException;
 
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The business code of the contract: it makes the contract, sends it for signing and takes what
- * the customer did. It never touches VanillaBP: the process is reached through {@link Workflow},
+ * The business code of the contract: it makes the contract, sends it for signing, takes what
+ * the customer did, lets the back office check the signed contract and sends the copies. It never touches VanillaBP: the process is reached through {@link Workflow},
  * and the BPMS reaches it through {@link WorkflowTaskHandler}. The e-signature service reaches
  * it through {@link SignatureEvents}.
  */
@@ -43,6 +57,9 @@ public class ContractService implements SignatureEvents {
 
   @Autowired
   private Workflow workflow;
+
+  @Autowired
+  private Correspondence correspondence;
 
   @Autowired
   private Clock clock;
@@ -121,10 +138,209 @@ public class ContractService implements SignatureEvents {
 
     loanRequest.setContractSignedAt(event.occurredAt());
     loanRequest.setStatus(LoanRequestStatus.CHECKING_CONTRACT);
+    workflow.caseChanged(loanRequest);
     workflow.contractSigned(loanRequest);
 
     log.info("The customer of loan request '{}' signed on {}", loanRequest.getLoanRequestNumber(),
         loanRequest.signingDate());
+
+  }
+
+  /**
+   * The process opened the user task "Check contract". It becomes a row of its own next to the
+   * loan request, with both checkboxes empty.
+   *
+   * @param loanRequest The loan request.
+   * @param taskId      The id of the user task just created.
+   */
+  public void checkContractOpened(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    loanRequest.addTask(Task.opened(taskId, CheckContractTaskData.empty()));
+
+    log.info("Loan request '{}' waits for the back office to check the signed contract",
+        loanRequest.getLoanRequestNumber());
+
+  }
+
+  /**
+   * The id of the open user task "Check contract" of a loan request.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @return The id of the task.
+   * @throws BcUnknownTaskException If the loan request has no open check.
+   */
+  @Transactional(readOnly = true)
+  public String openCheckContractTask(
+      final String loanRequestNumber) {
+
+    return loanRequests
+        .findById(loanRequestNumber)
+        .flatMap(loanRequest -> loanRequest
+            .getTasks()
+            .values()
+            .stream()
+            .filter(Task::isOpen)
+            .filter(task -> task.holds(CheckContractTaskData.class))
+            .map(Task::getTaskId)
+            .findFirst())
+        .orElseThrow(() -> new BcUnknownTaskException(loanRequestNumber, "checkContract"));
+
+  }
+
+  /**
+   * What the form of "Check contract" shows.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @return The case data to read and the draft.
+   * @throws BcUnknownTaskException If the loan request has no such task.
+   * @throws BcTaskNotOpenException If the task is done.
+   */
+  @Transactional(readOnly = true)
+  public CheckContractView checkContractForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final CheckContractTaskData draft = openCheckTask(loanRequest, taskId).getData();
+    return new CheckContractView(
+        loanRequest.getLoanRequestNumber(),
+        loanRequest.customerName(),
+        loanRequest.getAmount(),
+        loanRequest.getTermMonths(),
+        loanRequest.getInterestRatePercent(),
+        loanRequest.getMonthlyInstalment(),
+        loanRequest.getPartnerBankId(),
+        loanRequest.signingDate(),
+        draft.signatureMatches(),
+        draft.allPagesSigned());
+
+  }
+
+  /**
+   * Keeps the form of "Check contract" with the task. It changes the task only: the loan request
+   * and the process know nothing about a draft.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @param entry             What the clerk entered so far.
+   */
+  public void saveCheckContractDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckContractEntry entry) {
+
+    openCheckTask(loanRequestOf(loanRequestNumber, taskId), taskId)
+        .saveDraft(new CheckContractTaskData(entry.signatureMatches(), entry.allPagesSigned()));
+
+  }
+
+  /**
+   * The clerk checked the signed contract: the signature matches the identity document and every
+   * page is signed. The task is completed and the process goes on to send the copies.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @param entry             What the clerk entered.
+   * @param user              The clerk who completes the task.
+   * @throws LoanRequestRefusedException If a checkbox is not set. The task stays open.
+   */
+  public void completeCheckContract(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckContractEntry entry,
+      final String user) {
+
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final var task = openCheckTask(loanRequest, taskId);
+    final var problems = new ArrayList<Problem>();
+    if (!entry.signatureMatches()) {
+      problems.add(new Problem("signatureMatches", "MISSING"));
+    }
+    if (!entry.allPagesSigned()) {
+      problems.add(new Problem("allPagesSigned", "MISSING"));
+    }
+    if (!problems.isEmpty()) {
+      throw new LoanRequestRefusedException(problems);
+    }
+
+    task.complete(new CheckContractTaskData(true, true), user);
+    loanRequest.setLastActionBy(user);
+    workflow.completeUserTask(loanRequest, taskId);
+
+    log.info("'{}' checked the signed contract of loan request '{}'", user, loanRequestNumber);
+
+  }
+
+  /**
+   * "Send contract copy": one copy of the contract as a letter. The process asks once per
+   * recipient and one after the other: the customer, then the partner bank. The reference of the
+   * letter names the number of the copy, so a second delivery of the task sends nothing again.
+   *
+   * @param loanRequest The loan request, with the signed contract checked.
+   * @param recipient   Who gets this copy: {@link Aggregate#COPY_TO_CUSTOMER} or
+   *                    {@link Aggregate#COPY_TO_PARTNER_BANK}.
+   * @throws IllegalStateException If the recipient is unknown or the partner bank is missing.
+   */
+  public void sendCopy(
+      final Aggregate loanRequest,
+      final String recipient) {
+
+    final var number = loanRequest.getLoanRequestNumber();
+    final var toCustomer = Aggregate.COPY_TO_CUSTOMER.equals(recipient);
+    if (!toCustomer && !Aggregate.COPY_TO_PARTNER_BANK.equals(recipient)) {
+      throw new IllegalStateException("Loan request '" + number + "' has no recipient '" + recipient + "' for a copy");
+    }
+    if (!toCustomer && (loanRequest.getPartnerBankId() == null)) {
+      throw new IllegalStateException("Loan request '" + number + "' has no partner bank to send a copy to");
+    }
+
+    final var to = toCustomer
+        ? Recipient.customer(loanRequest.getCustomerNumber())
+        : Recipient.partnerBank(loanRequest.getPartnerBankId());
+    final var language = toCustomer ? loanRequest.getCustomerPreferredLanguage() : "en";
+    final var letterId = correspondence.send(new Letter(
+        number + "-CONTRACT_COPY-" + (toCustomer ? 1 : 2),
+        Template.CONTRACT_COPY,
+        to,
+        language,
+        Map.of("loanRequestNumber", number),
+        List.of(new Letter.Attachment("contract.pdf", "application/pdf", ContractPdf.of(loanRequest)))));
+
+    log.info("The copy of the contract of loan request '{}' went to {} '{}' as letter '{}'", number, to.kind(), to.id(),
+        letterId);
+
+  }
+
+  private Aggregate loanRequestOf(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    return loanRequests
+        .findById(loanRequestNumber)
+        .filter(found -> found
+            .getTasks()
+            .containsKey(taskId))
+        .orElseThrow(() -> new BcUnknownTaskException(loanRequestNumber, taskId));
+
+  }
+
+  private static Task openCheckTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = loanRequest
+        .getTask(taskId)
+        .orElseThrow(() -> new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId));
+    if (!task.holds(CheckContractTaskData.class)) {
+      throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
+    }
+    if (!task.isOpen()) {
+      throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
+    }
+    return task;
 
   }
 

@@ -57,6 +57,9 @@ public class WorkflowTaskHandler {
   /** The id of the multi-instance user task "Check document" in the model. */
   private static final String CHECK_DOCUMENT = "Task_CheckDocument";
 
+  /** The id of the multi-instance service task "Send contract copy" in the model. */
+  private static final String SEND_CONTRACT_COPY = "Task_SendContractCopy";
+
   /** The key of the customer's name in the details of a case. A column of the case list reads it. */
   public static final String CUSTOMER = "customer";
 
@@ -181,6 +184,75 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest) {
 
     contracts.sendForSigning(loanRequest);
+
+  }
+
+  /**
+   * The BPMS opens the user task "Check contract", and may take it away again. The business code
+   * adds a row for the task on {@code CREATED} and marks it on {@code CANCELED}. Returning does
+   * not complete the task: the form does, through {@link ApiController}.
+   *
+   * @param loanRequest The loan request.
+   * @param taskId      The id the BPMS gave the user task.
+   * @param event       Whether the task was created or canceled.
+   */
+  @WorkflowTask
+  public void checkContract(
+      final Aggregate loanRequest,
+      @TaskId final String taskId,
+      @TaskEvent final TaskEvent.Event event) {
+
+    switch (event) {
+      case CREATED -> contracts.checkContractOpened(loanRequest, taskId);
+      case CANCELED -> loanApproval.taskCanceled(loanRequest, taskId);
+      default -> throw new IllegalStateException("The user task 'Check contract' of loan request '"
+          + loanRequest.getLoanRequestNumber()
+          + "' got the event "
+          + event);
+    }
+
+  }
+
+  /**
+   * The process reached "Send contract copy" for one recipient. The recipients come one after the
+   * other, the customer first.
+   *
+   * @param loanRequest The loan request.
+   * @param recipient   Who gets this copy: the element of the loop.
+   */
+  @WorkflowTask
+  public void sendContractCopy(
+      final Aggregate loanRequest,
+      @MultiInstanceElement(SEND_CONTRACT_COPY) final String recipient) {
+
+    contracts.sendCopy(loanRequest, recipient);
+
+  }
+
+  /**
+   * What the cockpit shows about the user task "Check contract". The task belongs to the back
+   * office, so the candidate group is {@code BACK_OFFICE} and nobody is assigned: the first clerk
+   * who claims it works on it. It is due two days after it opened.
+   *
+   * @param loanRequest The loan request.
+   * @param details     What the BPMS reported, to be completed here.
+   * @return The details to report.
+   */
+  @UserTaskDetailsProvider(taskDefinition = "checkContract")
+  public UserTaskDetails checkContractDetails(
+      final Aggregate loanRequest,
+      final PrefilledUserTaskDetails details) {
+
+    details.setInitiator(loanRequest.getLastActionBy());
+    details.setCandidateGroups(List.of(Groups.BACK_OFFICE));
+    details.setDueDate(OffsetDateTime
+        .now(clock)
+        .plus(properties.checkContractWithin()));
+    details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
+    details.setTitle(CaseTitle.checkContract(loanRequest));
+    details.setDetails(taskColumns(loanRequest));
+
+    return details;
 
   }
 

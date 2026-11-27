@@ -12,6 +12,9 @@ import {
   CALL_CUSTOMER,
   CALL_CUSTOMER_ELEMENT,
   CALL_CUSTOMER_FORM,
+  CHECK_CONTRACT,
+  CHECK_CONTRACT_ELEMENT,
+  CHECK_CONTRACT_FORM,
   CHECK_DOCUMENT,
   CHECK_DOCUMENT_ELEMENT,
   CHECK_DOCUMENT_FORM,
@@ -20,6 +23,7 @@ import {
 /** The forms of the process loan_approval, by task definition. */
 const loanApprovalForms: Record<string, BcPageParts> = {
   [CALL_CUSTOMER]: { entry: CALL_CUSTOMER_FORM, element: CALL_CUSTOMER_ELEMENT },
+  [CHECK_CONTRACT]: { entry: CHECK_CONTRACT_FORM, element: CHECK_CONTRACT_ELEMENT },
 };
 
 /** The forms of the process document_check, a section of the loan request, by task definition. */

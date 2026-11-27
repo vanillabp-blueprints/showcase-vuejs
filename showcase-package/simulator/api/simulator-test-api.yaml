@@ -230,7 +230,7 @@ components:
           description: The status the bank answered the last call with. Empty before the first call.
     LetterRecord:
       type: object
-      required: [reference, letterId, template, recipientKind, recipientId, language, data, attachmentNames, requestsReceived, timesSent]
+      required: [reference, letterId, template, recipientKind, recipientId, language, data, attachmentNames, requestsReceived, timesSent, sequenceNumber]
       properties:
         reference:
           type: string
@@ -257,6 +257,9 @@ components:
         timesSent:
           type: integer
           description: How often the service sent the letter. A reference is sent once.
+        sequenceNumber:
+          type: integer
+          description: The place of the letter in the order the service sent its letters, counted from 1. A letter sent later has a higher number.
     PublishedRates:
       type: object
       required: [publicationId, answeredWith]
