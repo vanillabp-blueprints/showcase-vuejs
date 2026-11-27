@@ -7,6 +7,9 @@ const valueAtPath = (row: unknown, path: string): unknown =>
 
 const textOfMap = (value: Record<string, string>, language: string): string => value[language] ?? Object.values(value)[0] ?? '';
 
+/** A title per language in the language chosen, else English, else any. */
+export const textInLanguage = (map: Record<string, string>, language: string): string => map[language] ?? map.en ?? Object.values(map)[0] ?? '';
+
 /** A cell as the cockpit draws the `type` of the column: the value at `path`, marked empty when there is none. */
 export function cellOfColumn(row: unknown, column: Pick<Column, 'path' | 'type'>, language: string): CellOfColumn {
   const value = valueAtPath(row, column.path);

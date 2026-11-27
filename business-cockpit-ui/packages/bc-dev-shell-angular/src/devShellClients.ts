@@ -1,9 +1,9 @@
-import { OfficialCurrentUserApi, OfficialTasklistApi, OfficialWorkflowlistApi } from './generated/official-gui-api/index.js';
+import { OfficialCurrentUserApi, OfficialTasklistApi, OfficialWorkflowlistApi, OfficialWorkflowModulesApi } from './generated/official-gui-api/index.js';
 import { client as officialClient } from './generated/official-gui-api/client.gen.js';
 import { client as simulatorClient } from './generated/dev-shell-simulator-api/client.gen.js';
 import { DevShellUserApi } from './generated/dev-shell-simulator-api/index.js';
 import type { DevShellUser } from './generated/dev-shell-simulator-api/types.gen.js';
-import type { User, UserTask, Workflow } from './generated/official-gui-api/types.gen.js';
+import type { User, UserTask, Workflow, WorkflowModule } from './generated/official-gui-api/types.gen.js';
 
 /** The user tasks and the cases come in blocks of this size, newest first. */
 export const BLOCK_SIZE = 20;
@@ -12,6 +12,7 @@ const tasklist = new OfficialTasklistApi();
 const workflowlist = new OfficialWorkflowlistApi();
 const userApi = new DevShellUserApi({ client: simulatorClient });
 const currentUserApi = new OfficialCurrentUserApi();
+const workflowModulesApi = new OfficialWorkflowModulesApi();
 
 export interface BlockOf<T> {
   entries: T[];
@@ -24,13 +25,13 @@ export function connectToSimulator(simulatorAddress: string): void {
   simulatorClient.setConfig({ baseUrl: simulatorAddress });
 }
 
-export async function loadBlockOfUserTasks(pageNumber: number): Promise<BlockOf<UserTask>> {
-  const { userTasks, page } = await tasklist.getUserTasks({ userTasksRequest: { pageNumber, pageSize: BLOCK_SIZE, sort: 'createdAt', sortAscending: false, mode: 'All' } });
+export async function loadBlockOfUserTasks(pageNumber: number, workflowModuleIds?: string[]): Promise<BlockOf<UserTask>> {
+  const { userTasks, page } = await tasklist.getUserTasks({ userTasksRequest: { pageNumber, pageSize: BLOCK_SIZE, sort: 'createdAt', sortAscending: false, mode: 'All', workflowModuleIds } });
   return { entries: userTasks, hasMore: page.number + 1 < page.totalPages };
 }
 
-export async function loadBlockOfWorkflows(pageNumber: number): Promise<BlockOf<Workflow>> {
-  const { workflows, page } = await workflowlist.getWorkflows({ workflowsRequest: { pageNumber, pageSize: BLOCK_SIZE, sort: 'createdAt', sortAscending: false, mode: 'All' } });
+export async function loadBlockOfWorkflows(pageNumber: number, workflowModuleIds?: string[]): Promise<BlockOf<Workflow>> {
+  const { workflows, page } = await workflowlist.getWorkflows({ workflowsRequest: { pageNumber, pageSize: BLOCK_SIZE, sort: 'createdAt', sortAscending: false, mode: 'All', workflowModuleIds } });
   return { entries: workflows, hasMore: page.number + 1 < page.totalPages };
 }
 
@@ -60,3 +61,6 @@ export const loadCurrentUser = async (): Promise<User | undefined> => {
   const user = await currentUserApi.currentUser();
   return typeof user?.id === 'string' ? user : undefined;
 };
+
+/** The workflow modules the chosen user sees. */
+export const loadWorkflowModules = async (): Promise<WorkflowModule[]> => (await workflowModulesApi.getWorkflowModules()).modules;

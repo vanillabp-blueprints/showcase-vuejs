@@ -2,12 +2,10 @@ import { defineComponent, h, ref, watch, type PropType } from 'vue';
 import { VTable } from 'vuetify/components';
 import type { Column, ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData } from '@acme/bc-module-kit';
 import { loadBlockOfUserTasks, loadBlockOfWorkflows } from './devShellClients.js';
-import { cellOfColumn } from './cellOfColumn.js';
+import { cellOfColumn, textInLanguage } from '@acme/bc-module-host';
 
 type Entry = GuiApiData & { id: string; title: { [language: string]: string } };
 type RowOfTable = { entry: Entry; columns: Column[] | undefined };
-
-const textOf = (map: Record<string, string>, language: string): string => map[language] ?? map.en ?? Object.values(map)[0] ?? '';
 
 /**
  * The columns the module's data entries return for the first block of user tasks and of cases of the
@@ -42,11 +40,11 @@ export const ColumnsPage = defineComponent({
       return h(VTable, { 'data-testid': testId }, () => [
         h('thead', h('tr', [
           h('th', 'Title'),
-          ...shown.map((column) => h('th', [textOf(column.title, props.language), h('br'), h('code', column.path)])),
+          ...shown.map((column) => h('th', [textInLanguage(column.title, props.language), h('br'), h('code', column.path)])),
         ])),
         h('tbody', rows.map(({ entry, columns }) =>
           h('tr', [
-            h('td', textOf(entry.title, props.language)),
+            h('td', textInLanguage(entry.title, props.language)),
             columns === undefined
               ? h('td', { colspan: Math.max(1, shown.length) }, 'The module has no columns for this entry.')
               : columns.map((column) => {

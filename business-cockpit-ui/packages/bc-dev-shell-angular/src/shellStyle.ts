@@ -16,6 +16,10 @@ body { margin: 0; background: var(--bg); color: var(--text-color); font-family: 
 .dev-shell-entry li, .dev-shell-entry button { display: block; width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3); text-align: left; background: none; border: 0; color: inherit; cursor: pointer; }
 .dev-shell-entry li:hover, .dev-shell-entry button:hover { background: var(--surface-accent); }
 .dev-shell-user, .dev-shell-language { padding: var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: inherit; }
+.dev-shell-columns-table { border-collapse: collapse; }
+.dev-shell-columns-table th, .dev-shell-columns-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); text-align: left; }
+.dev-shell-empty-cell { color: #B00020; background: #FDECEA; }
+.dev-shell-refusal { padding: var(--space-4); color: #B00020; }
 .toasts { position: fixed; bottom: var(--space-4); left: 50%; transform: translateX(-50%); display: grid; gap: var(--space-2); z-index: 100; }
 .dev-shell-toast { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); box-shadow: var(--shadow-2); cursor: pointer; color: #FFFFFF; background: #1976D2; }
 .dev-shell-toast[data-level="success"] { background: #4CAF50; }

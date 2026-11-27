@@ -1,15 +1,19 @@
+import { NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
 import {
-  addressOf, areasOf, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused,
+  addressOf, areasOf, createMemorySettings, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused, whyPagesAreRefused,
   type ShellActions, type UserTaskFormFunction, type WorkflowPageFunction,
 } from '@acme/bc-module-host';
-import type { GuiApiData, HeaderFunction } from '@acme/bc-module-kit';
-import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadChosenUserId, loadCurrentUser, loadUsers, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, type BlockOf } from './devShellClients.js';
+import type { ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData, HeaderFunction } from '@acme/bc-module-kit';
+import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadChosenUserId, loadCurrentUser, loadUsers, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, loadWorkflowModules, type BlockOf } from './devShellClients.js';
 import { createPartElement, setStyleOfModule, type PartComponent } from './hostElements.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { EntryChooser, type ChooserEntry } from './EntryChooser.js';
 import { currentDialog, setDialog, showToast } from './overlays.js';
+import type { DevShellPage } from './devShellPages.js';
 import { installShellStyle } from './shellStyle.js';
+import { ColumnsPage } from './ColumnsPage.js';
+import { StartPage } from './StartPage.js';
 
 export interface DevShellProps {
   /** The address of the dev shell simulator, without a path; empty: the origin of the page. */
@@ -25,11 +29,20 @@ export interface DevShellProps {
   components: Record<string, PartComponent>;
   /** The style text of the module's components, which each part writes into its shadow root. */
   style?: string;
+  /** The data entry of the module which returns the columns of a user task row, shown on the page of the columns. */
+  userTaskListColumns?: ColumnsOfUserTaskFunction;
+  /** The data entry of the module which returns the columns of a case row, shown on the page of the columns. */
+  workflowListColumns?: ColumnsOfWorkflowFunction;
+  /** Pages only the dev shell shows, each with an `id`, a title per language and a component. */
+  devShellPages?: DevShellPage[];
   /** The language the dev shell starts in; the developer chooses another one in the header. */
   language?: string;
 }
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
+
+const settingOfLanguage = 'bc:language';
+const settingOfModule = 'bc:workflowModule';
 
 /**
  * The dev shell: the page of a user task and the page of a case with the components of one
@@ -38,8 +51,11 @@ type EntryOfList = { id: string; title: { [language: string]: string } };
 @Component({
   selector: 'dev-shell-app',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EntryChooser, DevShellOverlays],
+  imports: [EntryChooser, DevShellOverlays, StartPage, ColumnsPage, NgComponentOutlet],
   template: `
+    @if (refusal(); as why) {
+      <p class="dev-shell-refusal" role="alert">{{ why }}</p>
+    } @else {
     <header class="dev-shell-bar">
       <span class="dev-shell-title">Dev shell of {{ props().workflowModuleId }}</span>
       <nav class="dev-shell-header-controls">
@@ -84,28 +100,46 @@ type EntryOfList = { id: string; title: { [language: string]: string } };
             <div data-area="actions" class="area actions"></div>
           </div>
         </div>
-      } @else {
-        <div class="dev-shell-page dev-shell-start">
-          <h2>Parts of the module</h2>
-          <ul>
-            <li><a href="/tasks" (click)="follow($event, '/tasks')">User tasks</a></li>
-            <li><a href="/workflows" (click)="follow($event, '/workflows')">Cases</a></li>
-          </ul>
-          <h2>Extension points</h2>
-          <ul>
-            <!-- The header of the module is drawn in the header of every page. -->
-            <li><a href="/tasks" (click)="follow($event, '/tasks')">Header</a></li>
-          </ul>
-        </div>
+      } @else if (isSetUp()) {
+        @switch (address().kind) {
+          @case ('start') {
+            <dev-shell-start-page
+              [workflowModuleId]="chosenModuleId()"
+              [moduleIds]="moduleIds()"
+              [language]="language()"
+              [devShellPages]="devShellPages()"
+              (goTo)="goTo($event)"
+              (chooseModule)="chooseModule($event)"
+            />
+          }
+          @case ('columns') {
+            <dev-shell-columns-page
+              [workflowModuleId]="chosenModuleId()"
+              [language]="language()"
+              [userTaskListColumns]="props().userTaskListColumns"
+              [workflowListColumns]="props().workflowListColumns"
+            />
+          }
+          @default {
+            @if (devShellPageOfAddress(); as devShellPage) {
+              <div class="dev-shell-page">
+                <ng-container *ngComponentOutlet="devShellPage.component; inputs: { currentUser: currentUser(), language: language() }" />
+              </div>
+            } @else {
+              <p role="status">There is no dev shell page "{{ address().id }}".</p>
+            }
+          }
+        }
       }
     </main>
     <dev-shell-overlays />
+    }
   `,
 })
 export class DevShellApp {
   readonly props = input.required<DevShellProps>();
 
-  protected readonly pages = pagesOfHeader.filter((shown) => shown.kind !== 'columns');
+  protected readonly pages = pagesOfHeader;
   protected readonly languages = languagesOfCockpit;
   protected readonly address = signal(parseAddress(location.pathname));
   protected readonly language = signal('en');
@@ -115,7 +149,15 @@ export class DevShellApp {
   protected readonly users = signal<string[]>([]);
   protected readonly userOptions = computed(() => userChoices(this.users()));
   protected readonly chosenUserId = signal(NO_USER);
-  private readonly currentUser = signal<GuiApiData | undefined>(undefined);
+  protected readonly currentUser = signal<GuiApiData | undefined>(undefined);
+  protected readonly isSetUp = signal(false);
+  protected readonly moduleIds = signal<string[]>([]);
+  protected readonly chosenModuleId = signal('');
+  private readonly settings = createMemorySettings();
+  // A list the dev shell cannot work with stops it before anything is drawn.
+  protected readonly refusal = computed(() => whyPagesAreRefused(this.props().devShellPages ?? []));
+  protected readonly devShellPages = computed(() => this.props().devShellPages ?? []);
+  protected readonly devShellPageOfAddress = computed(() => this.devShellPages().find((candidate) => candidate.id === this.address().id));
   private readonly userKnown = signal(false);
   protected readonly entriesOfChooser = computed<ChooserEntry[]>(() => {
     const language = this.language();
@@ -140,13 +182,19 @@ export class DevShellApp {
       connectToSimulator(simulatorAddress);
       installShellStyle();
       setStyleOfModule(style);
-      untracked(() => this.language.set(language));
+      untracked(() => {
+        this.language.set(language);
+        this.chosenModuleId.set(this.props().workflowModuleId);
+        void this.restoreSettings();
+        this.isSetUp.set(true);
+      });
     });
     effect(() => this.loadFirstBlock());
     effect((onCleanup) => this.drawPage(onCleanup));
     // A part which stays on the page while the developer chooses another language or another user gets it.
     effect(() => {
       const language = this.language();
+      this.settings.set(settingOfLanguage, language);
       [...this.drawn, ...this.drawnInHeader].forEach((element) => Object.assign(element, { language }));
     });
     effect(() => {
@@ -155,6 +203,26 @@ export class DevShellApp {
     });
     void this.refreshUser();
     effect((onCleanup) => this.drawHeader(onCleanup));
+    // The modules the user sees change with the user.
+    effect(() => {
+      this.currentUser();
+      void this.refreshModules();
+    });
+  }
+
+  private async restoreSettings(): Promise<void> {
+    const [savedLanguage, savedModule] = await Promise.all([this.settings.get(settingOfLanguage), this.settings.get(settingOfModule)]);
+    if (typeof savedLanguage === 'string') this.language.set(savedLanguage);
+    if (typeof savedModule === 'string') this.chosenModuleId.set(savedModule);
+  }
+
+  private async refreshModules(): Promise<void> {
+    this.moduleIds.set((await loadWorkflowModules()).map(({ id }) => id).sort());
+  }
+
+  protected chooseModule(id: string): void {
+    this.chosenModuleId.set(id);
+    this.settings.set(settingOfModule, id);
   }
 
   private async refreshUser(): Promise<void> {
@@ -173,7 +241,7 @@ export class DevShellApp {
 
   // The parts of the module's header: asked again for every user, as the cockpit asks again for every login.
   private drawHeader(onCleanup: (cleanup: () => void) => void): void {
-    if (!this.userKnown()) return;
+    if (!this.userKnown() || this.refusal() !== undefined) return;
     const currentUser = this.currentUser();
     const props = this.props();
     untracked(() => {

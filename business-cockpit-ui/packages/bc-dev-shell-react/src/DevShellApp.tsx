@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  addressOf, areasOf, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused,
+  addressOf, areasOf, createMemorySettings, createPageBus, createShellActions, isEntryKind, languagesOfCockpit, NO_USER, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, userChoices, whyNameIsRefused, whyPagesAreRefused,
   type UserTaskFormFunction, type WorkflowPageFunction,
 } from '@acme/bc-module-host';
-import type { GuiApiData, HeaderFunction } from '@acme/bc-module-kit';
-import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadChosenUserId, loadCurrentUser, loadUsers, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, type BlockOf } from './devShellClients.js';
+import type { ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData, HeaderFunction } from '@acme/bc-module-kit';
+import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadChosenUserId, loadCurrentUser, loadUsers, loadUserTask, loadUserTasksOfWorkflow, loadWorkflow, loadWorkflowModules, type BlockOf } from './devShellClients.js';
 import { createPartElement, setStyleOfModule, type PartComponent } from './hostElements.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { EntryChooser, type ChooserEntry } from './EntryChooser.js';
 import { currentDialog, setDialog, showToast } from './overlays.js';
+import type { DevShellPage } from './devShellPages.js';
 import { installShellStyle } from './shellStyle.js';
+import { ColumnsPage } from './ColumnsPage.js';
+import { StartPage } from './StartPage.js';
 
 export interface DevShellProps {
   /** The address of the dev shell simulator, without a path; empty: the origin of the page. */
@@ -25,17 +28,32 @@ export interface DevShellProps {
   components: Record<string, PartComponent>;
   /** The style text of the module's components, which each part writes into its shadow root. */
   style?: string;
+  /** The data entry of the module which returns the columns of a user task row, shown on the page of the columns. */
+  userTaskListColumns?: ColumnsOfUserTaskFunction;
+  /** The data entry of the module which returns the columns of a case row, shown on the page of the columns. */
+  workflowListColumns?: ColumnsOfWorkflowFunction;
+  /** Pages only the dev shell shows, each with an `id`, a title per language and a component. */
+  devShellPages?: DevShellPage[];
   /** The language the dev shell starts in; the developer chooses another one in the header. */
   language?: string;
 }
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
 
+const settingOfLanguage = 'bc:language';
+const settingOfModule = 'bc:workflowModule';
+
 /**
  * The dev shell: the page of a user task and the page of a case with the components of one
  * workflow module in it, with the data of the GUI API of the simulator.
  */
-export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskForm, workflowPage, header, components, style = '', language: startLanguage = 'en' }: DevShellProps) {
+export function DevShellApp(props: DevShellProps) {
+  // A list the dev shell cannot work with stops it before anything is drawn.
+  const refusal = whyPagesAreRefused(props.devShellPages ?? []);
+  return refusal === undefined ? <DevShell {...props} /> : <p className="dev-shell-refusal" role="alert">{refusal}</p>;
+}
+
+function DevShell({ simulatorAddress = '', workflowModuleId, userTaskForm, workflowPage, header, components, style = '', userTaskListColumns, workflowListColumns, devShellPages = [], language: startLanguage = 'en' }: DevShellProps) {
   const [address, setAddress] = useState(() => parseAddress(location.pathname));
   const [language, setLanguage] = useState(startLanguage);
   const [entries, setEntries] = useState<EntryOfList[]>([]);
@@ -45,6 +63,10 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
   const [chosenUserId, setChosenUserId] = useState(NO_USER);
   const [currentUser, setCurrentUser] = useState<GuiApiData>();
   const [userKnown, setUserKnown] = useState(false);
+  const [isSetUp, setIsSetUp] = useState(false);
+  const [moduleIds, setModuleIds] = useState<string[]>([]);
+  const [chosenModuleId, setChosenModuleId] = useState(workflowModuleId);
+  const settings = useMemo(() => createMemorySettings(), []);
   const nextPage = useRef(0);
   const page = useRef<HTMLDivElement>(null);
   const pageBus = useMemo(() => createPageBus(), []);
@@ -61,6 +83,7 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
     connectToSimulator(simulatorAddress);
     installShellStyle();
     setStyleOfModule(style);
+    setIsSetUp(true);
   }, [simulatorAddress, style]);
 
   const { kind } = address;
@@ -159,11 +182,27 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
 
   // A part which stays on the page while the developer chooses another language or another user gets it.
   useEffect(() => {
+    settings.set(settingOfLanguage, language);
     [...drawn.current, ...drawnInHeader.current].forEach((element) => Object.assign(element, { language }));
-  }, [language]);
+  }, [language, settings]);
   useEffect(() => {
     [...drawn.current, ...drawnInHeader.current].forEach((element) => Object.assign(element, { currentUser }));
   }, [currentUser]);
+
+  const refreshModules = useCallback(async () => {
+    setModuleIds((await loadWorkflowModules()).map(({ id }) => id).sort());
+  }, []);
+  useEffect(() => {
+    void (async () => {
+      const [savedLanguage, savedModule] = await Promise.all([settings.get(settingOfLanguage), settings.get(settingOfModule)]);
+      if (typeof savedLanguage === 'string') setLanguage(savedLanguage);
+      if (typeof savedModule === 'string') setChosenModuleId(savedModule);
+    })();
+  }, [settings]);
+  const chooseModule = (id: string) => {
+    setChosenModuleId(id);
+    settings.set(settingOfModule, id);
+  };
 
   const refreshUser = useCallback(async () => {
     setUsers((await loadUsers()).map(({ id }) => id));
@@ -172,6 +211,8 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
     setUserKnown(true);
   }, []);
   useEffect(() => void refreshUser(), [refreshUser]);
+  // The modules the user sees change with the user.
+  useEffect(() => void refreshModules(), [refreshModules, currentUser]);
 
   const switchUser = async (userId: string) => {
     await chooseUser(userId);
@@ -206,17 +247,30 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
   }, [userKnown, currentUser, header, components, workflowModuleId, actions]);
 
   const entriesOfChooser: ChooserEntry[] = entries.map((entry) => ({ id: entry.id, title: entry.title[language] ?? entry.title.en ?? entry.id }));
-  const linkTo = (path: string, text: string) => (
-    <a href={path} onClick={(event) => { event.preventDefault(); goTo(path); }}>{text}</a>
-  );
   const areaBox = (area: string) => <div data-area={area} className={`area ${area}`} />;
+
+  // The pages only the dev shell shows are drawn by the dev shell itself, in no shadow root.
+  const pageOfDevShell = () => {
+    // The pages ask the GUI API as they are drawn, so they wait for the clients to be set up.
+    if (!isSetUp) return null;
+    if (kind === 'start') {
+      return <StartPage workflowModuleId={chosenModuleId} moduleIds={moduleIds} language={language} devShellPages={devShellPages} goTo={goTo} onChooseModule={chooseModule} />;
+    }
+    if (kind === 'columns') {
+      return <div className="dev-shell-page"><ColumnsPage workflowModuleId={chosenModuleId} language={language} userTaskListColumns={userTaskListColumns} workflowListColumns={workflowListColumns} /></div>;
+    }
+    const devShellPage = devShellPages.find((candidate) => candidate.id === id);
+    return devShellPage === undefined
+      ? <p role="status">There is no dev shell page "{id}".</p>
+      : <div className="dev-shell-page"><devShellPage.component currentUser={currentUser} language={language} /></div>;
+  };
 
   return (
     <>
       <header className="dev-shell-bar">
         <span className="dev-shell-title">Dev shell of {workflowModuleId}</span>
         <nav className="dev-shell-header-controls">
-          {pagesOfHeader.filter((shown) => shown.kind !== 'columns').map((shown) => (
+          {pagesOfHeader.map((shown) => (
             <a key={shown.kind} href={shown.path} aria-current={kind === shown.kind ? 'page' : undefined} onClick={(event) => { event.preventDefault(); goTo(shown.path); }}>
               {shown.label}
             </a>
@@ -251,18 +305,7 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
             <div className="column">{areaBox('information')}{areaBox('actions')}</div>
           </div>
         ) : (
-          <div className="dev-shell-page dev-shell-start">
-            <h2>Parts of the module</h2>
-            <ul>
-              <li>{linkTo('/tasks', 'User tasks')}</li>
-              <li>{linkTo('/workflows', 'Cases')}</li>
-            </ul>
-            <h2>Extension points</h2>
-            <ul>
-              {/* The header of the module is drawn in the header of every page. */}
-              <li>{linkTo('/tasks', 'Header')}</li>
-            </ul>
-          </div>
+          pageOfDevShell()
         )}
       </main>
       <DevShellOverlays />

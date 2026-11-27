@@ -1,4 +1,6 @@
 export * from './address.ts';
+export { cellOfColumn, textInLanguage, type CellOfColumn } from './cellOfColumn.ts';
+export { tableOfColumns, type ColumnsTable, type EntryOfColumns } from './columnsTable.ts';
 export { areasOf } from './areas.ts';
 export { languagesOfCockpit } from './languages.ts';
 export { createMemorySettings, type MemorySettings } from './memorySettings.ts';
