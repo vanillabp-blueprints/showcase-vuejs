@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_credit_check" targetNamespace="https://example.org/business-models">
+  <bpmn:collaboration id="Collaboration_credit_check">
+    <bpmn:participant id="Pool_RequestingCase" name="Requesting case" />
+    <bpmn:participant id="Pool_CreditCheck" name="Credit check" processRef="credit_check" />
+    <bpmn:participant id="Pool_CreditAgency" name="Credit agency" />
+    <bpmn:messageFlow id="MF1" name="credit check request" sourceRef="Pool_RequestingCase" targetRef="Start_CreditCheckRequested" />
+    <bpmn:messageFlow id="MF2" name="credit report request" sourceRef="Task_AskCreditAgency" targetRef="Pool_CreditAgency" />
+    <bpmn:messageFlow id="MF3" name="score" sourceRef="Pool_CreditAgency" targetRef="Event_AgencyAnswerReceived" />
+    <bpmn:messageFlow id="MF4" name="score" sourceRef="Task_ReportResult" targetRef="Pool_RequestingCase" />
+  </bpmn:collaboration>
+  <bpmn:process id="credit_check" name="Credit check" isExecutable="true">
+    <bpmn:documentation>A credit check is a case of its own. Loan approval, overdraft request and portfolio review ask for it. It does not know what the requesting case is about. It knows only who asked, for which case and for which customer.</bpmn:documentation>
+    <bpmn:startEvent id="Start_CreditCheckRequested" name="Credit check requested">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Start_CreditCheckRequested_def" messageRef="Msg_CreditCheckRequested" />
+    </bpmn:startEvent>
+    <bpmn:sendTask id="Task_AskCreditAgency" name="Ask credit agency">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="askCreditAgency" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:sendTask>
+    <!-- The agency calls the bank back. The wait for the 2 days and the manual rating come with the step which needs them. -->
+    <bpmn:intermediateCatchEvent id="Event_AgencyAnswerReceived" name="Agency answer received">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_AgencyAnswerReceived_def" messageRef="Msg_AgencyAnswerReceived" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sendTask id="Task_ReportResult" name="Report result">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="reportResult" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F7</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="End_CreditCheckFinished" name="Credit check finished">
+      <bpmn:incoming>F9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start_CreditCheckRequested" targetRef="Task_AskCreditAgency" />
+    <bpmn:sequenceFlow id="F2" sourceRef="Task_AskCreditAgency" targetRef="Event_AgencyAnswerReceived" />
+    <bpmn:sequenceFlow id="F7" sourceRef="Event_AgencyAnswerReceived" targetRef="Task_ReportResult" />
+    <bpmn:sequenceFlow id="F9" sourceRef="Task_ReportResult" targetRef="End_CreditCheckFinished" />
+  </bpmn:process>
+  <bpmn:message id="Msg_CreditCheckRequested" name="Credit check requested" />
+  <bpmn:message id="Msg_AgencyAnswerReceived" name="Agency answer received" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_credit_check">
+    <bpmndi:BPMNPlane id="BPMNPlane_credit_check" bpmnElement="Collaboration_credit_check">
+      <bpmndi:BPMNShape id="Pool_RequestingCase_di" bpmnElement="Pool_RequestingCase" isHorizontal="true">
+        <dc:Bounds x="50" y="0" width="1000" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Pool_CreditCheck_di" bpmnElement="Pool_CreditCheck" isHorizontal="true">
+        <dc:Bounds x="50" y="90" width="1000" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Pool_CreditAgency_di" bpmnElement="Pool_CreditAgency" isHorizontal="true">
+        <dc:Bounds x="50" y="420" width="1000" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_CreditCheckRequested_di" bpmnElement="Start_CreditCheckRequested">
+        <dc:Bounds x="112" y="252" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="90" y="293" width="80" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AskCreditAgency_di" bpmnElement="Task_AskCreditAgency">
+        <dc:Bounds x="190" y="230" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_AgencyAnswerReceived_di" bpmnElement="Event_AgencyAnswerReceived">
+        <dc:Bounds x="452" y="252" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="427" y="219" width="86" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReportResult_di" bpmnElement="Task_ReportResult">
+        <dc:Bounds x="800" y="230" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_CreditCheckFinished_di" bpmnElement="End_CreditCheckFinished">
+        <dc:Bounds x="962" y="252" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="940" y="293" width="80" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="148" y="270" />
+        <di:waypoint x="190" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="290" y="270" />
+        <di:waypoint x="452" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="488" y="270" />
+        <di:waypoint x="800" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9">
+        <di:waypoint x="900" y="270" />
+        <di:waypoint x="962" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF1_di" bpmnElement="MF1">
+        <di:waypoint x="130" y="60" />
+        <di:waypoint x="130" y="252" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="135" y="142" width="80" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF2_di" bpmnElement="MF2">
+        <di:waypoint x="240" y="310" />
+        <di:waypoint x="240" y="420" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="245" y="351" width="86" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF3_di" bpmnElement="MF3">
+        <di:waypoint x="470" y="420" />
+        <di:waypoint x="470" y="288" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="475" y="347" width="36" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF4_di" bpmnElement="MF4">
+        <di:waypoint x="850" y="230" />
+        <di:waypoint x="850" y="60" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="855" y="138" width="36" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

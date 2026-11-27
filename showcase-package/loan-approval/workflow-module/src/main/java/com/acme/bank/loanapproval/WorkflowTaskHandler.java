@@ -107,6 +107,20 @@ public class WorkflowTaskHandler {
   }
 
   /**
+   * The process reached "Request credit check": the loan request asks for a credit check, a case
+   * of its own, and then waits for its result.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void requestCreditCheck(
+      final Aggregate loanRequest) {
+
+    loanApproval.requestCreditCheck(loanRequest);
+
+  }
+
+  /**
    * What the cockpit shows about the user task "Call customer". The task belongs to the advisor
    * of the case, so it is assigned to the advisor. Any member of {@code ADVISORS} may take it
    * over, so that is its candidate group. It is due one day after the request.

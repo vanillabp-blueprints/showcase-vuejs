@@ -7,6 +7,8 @@ credit-agency:
   client:
     base-url: ${CREDIT_AGENCY_URL}
     read-timeout: 5s
+  # The address the agency calls with a score: this application, as the agency reaches it.
+  callback-url: ${CREDIT_AGENCY_CALLBACK_URL}
 partner-bank:
   client:
     base-url: ${PARTNER_BANK_URL}

@@ -24,9 +24,22 @@
       <bpmn:outgoing>F04</bpmn:outgoing>
       <bpmn:errorEventDefinition id="Event_DocumentsMissing_def" errorRef="Err_DocumentsMissing" />
     </bpmn:boundaryEvent>
-    <!-- The rest of the process comes with the steps which need it. For now the process ends after the check. -->
-    <bpmn:endEvent id="End_Temporary">
+    <!-- The rest of the process comes with the steps which need it. For now the process ends after the credit check. -->
+    <bpmn:sendTask id="Task_RequestCreditCheck" name="Request credit check">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="requestCreditCheck" />
+      </bpmn:extensionElements>
       <bpmn:incoming>F11</bpmn:incoming>
+      <bpmn:outgoing>F12</bpmn:outgoing>
+    </bpmn:sendTask>
+    <!-- The credit check reports its result as a message. Nothing about the correlation is modelled. -->
+    <bpmn:intermediateCatchEvent id="Event_CreditCheckFinished" name="Credit check finished">
+      <bpmn:incoming>F12</bpmn:incoming>
+      <bpmn:outgoing>F13</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_CreditCheckFinished_def" messageRef="Msg_CreditCheckFinished" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End_Temporary">
+      <bpmn:incoming>F13</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="End_DocumentsMissingTemporary">
       <bpmn:incoming>F04</bpmn:incoming>
@@ -34,8 +47,11 @@
     <bpmn:sequenceFlow id="F01" sourceRef="Start_LoanRequested" targetRef="Task_CallCustomer" />
     <bpmn:sequenceFlow id="F03" sourceRef="Task_CallCustomer" targetRef="Call_CheckDocuments" />
     <bpmn:sequenceFlow id="F04" sourceRef="Event_DocumentsMissing" targetRef="End_DocumentsMissingTemporary" />
-    <bpmn:sequenceFlow id="F11" sourceRef="Call_CheckDocuments" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F11" sourceRef="Call_CheckDocuments" targetRef="Task_RequestCreditCheck" />
+    <bpmn:sequenceFlow id="F12" sourceRef="Task_RequestCreditCheck" targetRef="Event_CreditCheckFinished" />
+    <bpmn:sequenceFlow id="F13" sourceRef="Event_CreditCheckFinished" targetRef="End_Temporary" />
   </bpmn:process>
+  <bpmn:message id="Msg_CreditCheckFinished" name="Credit check finished" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
     <bpmndi:BPMNPlane id="Plane_loan_approval" bpmnElement="loan_approval">
@@ -58,7 +74,16 @@
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
-        <dc:Bounds x="512" y="382" width="36" height="36" />
+        <dc:Bounds x="772" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RequestCreditCheck_di" bpmnElement="Task_RequestCreditCheck">
+        <dc:Bounds x="520" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_CreditCheckFinished_di" bpmnElement="Event_CreditCheckFinished">
+        <dc:Bounds x="672" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="650" y="425" width="80" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_DocumentsMissingTemporary_di" bpmnElement="End_DocumentsMissingTemporary">
         <dc:Bounds x="362" y="500" width="36" height="36" />
@@ -77,7 +102,15 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11">
         <di:waypoint x="460" y="400" />
-        <di:waypoint x="512" y="400" />
+        <di:waypoint x="520" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F12_di" bpmnElement="F12">
+        <di:waypoint x="620" y="400" />
+        <di:waypoint x="672" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F13_di" bpmnElement="F13">
+        <di:waypoint x="708" y="400" />
+        <di:waypoint x="772" y="400" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

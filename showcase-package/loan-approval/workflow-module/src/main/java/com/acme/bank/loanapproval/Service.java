@@ -13,9 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.acme.bank.externalsystems.corebanking.CoreBanking;
 import com.acme.bank.externalsystems.corebanking.Customer;
+import com.acme.bank.externalsystems.creditrating.Inquiry;
 import com.acme.bank.loanapproval.LoanRequestRefusedException.Problem;
 import com.acme.bank.loanapproval.config.LoanApprovalAutoConfiguration;
 import com.acme.bank.loanapproval.config.LoanApprovalProperties;
+import com.acme.bank.loanapproval.creditcheck.Asker;
+import com.acme.bank.loanapproval.creditcheck.CreditCheckRequest;
+import com.acme.bank.loanapproval.creditcheck.CreditCheckService;
 import com.acme.bank.loanapproval.model.Aggregate;
 import com.acme.bank.loanapproval.model.CheckDecision;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
@@ -57,6 +61,9 @@ public class Service {
 
   @Autowired
   private AggregateRepository loanRequests;
+
+  @Autowired
+  private CreditCheckService creditChecks;
 
   /**
    * The id of this workflow module, as the cockpit knows it.
@@ -279,6 +286,43 @@ public class Service {
 
     log.info("'{}' called the customer of loan request '{}', who agrees to the credit check", user,
         loanRequestNumber);
+
+  }
+
+  /**
+   * "Request credit check": the loan request asks for a credit check, a case of its own, and
+   * from now on it waits for the result. A second delivery of the task asks nothing: the credit
+   * check exists already.
+   *
+   * @param loanRequest The loan request.
+   */
+  public void requestCreditCheck(
+      final Aggregate loanRequest) {
+
+    if (loanRequest.getCreditCheckNumber() != null) {
+      log.info("Loan request '{}' asked for credit check '{}' before", loanRequest.getLoanRequestNumber(),
+          loanRequest.getCreditCheckNumber());
+      return;
+    }
+
+    final var creditCheckNumber = creditChecks.requested(new CreditCheckRequest(
+        Asker.LOAN_REQUEST,
+        loanRequest.getLoanRequestNumber(),
+        new Inquiry.Person(
+            loanRequest.getCustomerNumber(),
+            loanRequest.getCustomerFirstName(),
+            loanRequest.getCustomerLastName(),
+            loanRequest.getCustomerDateOfBirth(),
+            loanRequest.getCustomerStreet(),
+            loanRequest.getCustomerPostalCode(),
+            loanRequest.getCustomerCity(),
+            loanRequest.getCustomerCountry()),
+        loanRequest.getLastActionBy()));
+    loanRequest.setCreditCheckNumber(creditCheckNumber);
+    loanRequest.setStatus(LoanRequestStatus.CREDIT_CHECK);
+    workflow.caseChanged(loanRequest);
+
+    log.info("Loan request '{}' waits for credit check '{}'", loanRequest.getLoanRequestNumber(), creditCheckNumber);
 
   }
 

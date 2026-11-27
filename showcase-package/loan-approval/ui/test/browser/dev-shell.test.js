@@ -84,6 +84,9 @@ before(async () => {
     // The module asks the cockpit who sent a request, and the simulator is the cockpit here.
     `--spring.http.serviceclient.official-gui-api.base-url=${simulator}/official-api`,
     `--core-banking.client.base-url=${simulator}/core-banking`,
+    `--credit-agency.client.base-url=${simulator}/credit-agency`,
+    // The simulated agency calls this application back with the score.
+    `--credit-agency.callback-url=http://127.0.0.1:${applicationPort}/callbacks/credit-agency/`,
     `--vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-approval`,
     `--vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-maintenance`,
   ]);

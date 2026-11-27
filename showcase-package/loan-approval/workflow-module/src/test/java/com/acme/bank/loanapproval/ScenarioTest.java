@@ -38,6 +38,9 @@ public abstract class ScenarioTest extends WorkflowModuleTest {
     properties.add("spring.http.serviceclient.official-gui-api.base-url", () -> simulator + "/official-api");
     properties.add("vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri", () -> "http://localhost:" + PORT + "/loan-approval");
     properties.add("core-banking.client.base-url", () -> simulator + "/core-banking");
+    properties.add("credit-agency.client.base-url", () -> simulator + "/credit-agency");
+    // The address the simulated agency calls with a score: this application.
+    properties.add("credit-agency.callback-url", () -> "http://localhost:" + PORT + "/callbacks/credit-agency/");
     properties.add("loan-approval-gui-api.client.base-url", () -> "http://localhost:" + PORT);
 
   }

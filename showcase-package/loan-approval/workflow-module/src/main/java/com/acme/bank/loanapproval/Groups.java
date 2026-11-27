@@ -4,13 +4,19 @@ package com.acme.bank.loanapproval;
  * The groups of requirement section 3 which this module checks or reports. The groups come from
  * the identity provider of the cockpit, and the cockpit passes them on.
  */
-final class Groups {
+public final class Groups {
 
   /** Advisors request loans and overdrafts, call customers and register missing documents. */
-  static final String ADVISORS = "ADVISORS";
+  public static final String ADVISORS = "ADVISORS";
 
   /** The back office checks documents and signed contracts. */
-  static final String BACK_OFFICE = "BACK_OFFICE";
+  public static final String BACK_OFFICE = "BACK_OFFICE";
+
+  /** The risk team rates customers and assesses the risk of loans. */
+  public static final String RISK_TEAM = "RISK_TEAM";
+
+  /** The risk managers look at credit checks and portfolio reviews. */
+  public static final String RISK_MANAGERS = "RISK_MANAGERS";
 
   private Groups() {
   }

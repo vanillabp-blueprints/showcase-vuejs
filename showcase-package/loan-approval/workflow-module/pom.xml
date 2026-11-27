@@ -53,6 +53,11 @@
     -->
     <dependency>
       <groupId>com.acme.bank</groupId>
+      <artifactId>credit-rating-port</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
       <artifactId>loan-approval-gui-api-server</artifactId>
       <version>${project.version}</version>
     </dependency>
@@ -106,6 +111,19 @@
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>dev-shell-simulator-api-client</artifactId>
       <version>${businesscockpit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>credit-agency-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The client of the callback the agency calls, for the tests which play the agency. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>credit-agency-api-server</artifactId>
+      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
     <!-- The client of the test API of the simulator. The tests ask it whether the simulator runs. -->

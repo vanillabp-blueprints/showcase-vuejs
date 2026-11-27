@@ -140,6 +140,18 @@ public class Aggregate {
   private Boolean creditCheckConsent;
 
   /**
+   * The number of the credit check this loan request asked for. A case of its own, which reports
+   * its score back. Empty until the loan request asked.
+   */
+  private String creditCheckNumber;
+
+  /** The credit score from 0 to 1000, higher is better. Empty until the credit check reported it. */
+  private Integer creditScore;
+
+  /** When the loan request took the score. It takes it once. */
+  private OffsetDateTime creditScoreReceivedAt;
+
+  /**
    * The user tasks of this loan request, each a row of its own. Loaded lazily, when somebody
    * reads it: a service task or the start of the process never needs the tasks, and the list
    * grows with every task the process opens. So read it inside a transaction of the service. It

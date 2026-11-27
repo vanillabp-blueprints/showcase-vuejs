@@ -11,6 +11,8 @@ servers:
 tags:
 - name: Status
   description: Whether the simulator runs
+- name: CreditAgency
+  description: What the simulated credit agency was asked, and what it answered
 paths:
   /simulator/test-api/status:
     get:
@@ -26,4 +28,74 @@ paths:
             text/plain:
               schema:
                 type: string
-components: {}
+  /simulator/test-api/credit-agency/inquiries/{requestReference}:
+    get:
+      tags:
+      - CreditAgency
+      operationId: inquiry
+      summary: Tells what the agency knows about an inquiry
+      description: The inquiry is found by the reference of the bank, which is the number of the credit check.
+        A test asks how often the agency was asked, why, and how often it answered.
+      parameters:
+      - name: requestReference
+        in: path
+        required: true
+        description: The reference of the bank, for example CC-2026-004711
+        schema:
+          type: string
+      responses:
+        '200':
+          description: What the agency knows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgencyInquiry'
+        '404':
+          description: The agency was never asked with this reference
+  /simulator/test-api/credit-agency/inquiries/{requestReference}/answer-again:
+    get:
+      tags:
+      - CreditAgency
+      operationId: answerAgain
+      summary: Makes the agency send its answer to an inquiry once more
+      description: The real agency sends an answer twice now and then, for example when it did not see the
+        bank's 204. The simulated agency does the same on request. An inquiry which has no answer, because
+        the customer never gets one, is refused.
+      parameters:
+      - name: requestReference
+        in: path
+        required: true
+        description: The reference of the bank
+        schema:
+          type: string
+      responses:
+        '204':
+          description: The answer was sent again. Its result is in lastAnswerStatus of the inquiry.
+        '404':
+          description: The agency was never asked with this reference
+        '409':
+          description: The agency has no answer to send
+components:
+  schemas:
+    AgencyInquiry:
+      type: object
+      required: [requestReference, agencyReference, purpose, customerNumber, requestsReceived, answersTaken]
+      properties:
+        requestReference:
+          type: string
+        agencyReference:
+          type: string
+        purpose:
+          type: string
+          description: Why the bank asked, as the request said it
+        customerNumber:
+          type: string
+        requestsReceived:
+          type: integer
+          description: How often the bank asked with this reference
+        answersTaken:
+          type: integer
+          description: How often the bank took a call of the agency with the answer, which means it answered with 2xx
+        lastAnswerStatus:
+          type: integer
+          description: The status the bank answered the last call with. Empty before the first call.

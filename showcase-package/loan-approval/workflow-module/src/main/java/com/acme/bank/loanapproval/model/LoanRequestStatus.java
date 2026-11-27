@@ -10,7 +10,10 @@ public enum LoanRequestStatus {
   REQUESTED("Requested", "Angefragt"),
 
   /** The back office checks the documents. */
-  CHECKING_DOCUMENTS("Checking documents", "Dokumente werden geprüft");
+  CHECKING_DOCUMENTS("Checking documents", "Dokumente werden geprüft"),
+
+  /** The loan request waits for the score of its credit check. */
+  CREDIT_CHECK("Credit check", "Bonitätsprüfung");
 
   private final String english;
 

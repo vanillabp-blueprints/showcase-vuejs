@@ -12,6 +12,8 @@ credit-agency:
   client:
     base-url: http://localhost:8079/credit-agency
     read-timeout: 5s
+  # The address the agency calls with a score. The simulator calls this application.
+  callback-url: http://localhost:8090/callbacks/credit-agency/
 partner-bank:
   client:
     base-url: http://localhost:8079/partner-bank

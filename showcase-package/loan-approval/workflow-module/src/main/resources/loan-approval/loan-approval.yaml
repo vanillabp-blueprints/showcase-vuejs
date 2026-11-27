@@ -9,6 +9,11 @@
 vanillabp:
   workflow-modules:
     loan-approval:
+      # A message may come a moment before the process waits for it: the agency answers while the
+      # task "Ask credit agency" is still being committed, and the credit check reports its result
+      # while the loan request moves on to "Credit check finished". The engine keeps the message
+      # that long and delivers it when the process waits.
+      message-time-to-live: 10m
       # What the Business Cockpit has to know about this module. Where the cockpit server is,
       # is not a matter of the module. The application writes it, below 'vanillabp.cockpit'.
       # https://github.com/vanillabp/business-cockpit/wiki/Configuration#what-a-workflow-module-tells-the-cockpit

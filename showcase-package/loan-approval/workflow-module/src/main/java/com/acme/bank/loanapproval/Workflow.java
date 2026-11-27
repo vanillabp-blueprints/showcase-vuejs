@@ -22,6 +22,9 @@ import io.vanillabp.spi.process.ProcessService;
 @Transactional
 public class Workflow {
 
+  /** The message the credit check sends when it has the score. The catch event of the model has this name. */
+  private static final String CREDIT_CHECK_FINISHED = "Credit check finished";
+
   @Autowired
   private ProcessService<Aggregate> bpms;
 
@@ -53,6 +56,19 @@ public class Workflow {
       final String taskId) {
 
     bpms.completeUserTask(loanRequest, taskId);
+
+  }
+
+  /**
+   * The credit check reported its result, and the aggregate holds the score. The loan request
+   * waits at "Credit check finished" and goes on.
+   *
+   * @param loanRequest The loan request which waits for the credit check.
+   */
+  public void creditCheckFinished(
+      final Aggregate loanRequest) {
+
+    bpms.correlateMessage(loanRequest, CREDIT_CHECK_FINISHED);
 
   }
 

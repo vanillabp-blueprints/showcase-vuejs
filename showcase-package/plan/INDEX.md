@@ -126,7 +126,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S02 | An advisor requests a loan with the header button and sees the case in the cockpit | done | `sh plan/checks/S02.sh` |
 | S03 | The advisor calls the customer and confirms | done | `sh plan/checks/S03.sh` |
 | S04 | The back office checks the documents of a loan request | done | `sh plan/checks/S04.sh` |
-| S05 | The credit check is a case of its own and reports a score to the loan request | open | `sh plan/checks/S05.sh` |
+| S05 | The credit check is a case of its own and reports a score to the loan request | done | `sh plan/checks/S05.sh` |
 | S06 | The risk class is decided by a decision table and a LOW loan goes on without assessment | open | `sh plan/checks/S06.sh` |
 | S07 | Treasury publishes interest rates and the loan request gets its offer | open | `sh plan/checks/S07.sh` |
 | S08 | The customer signs the contract | open | `sh plan/checks/S08.sh` |

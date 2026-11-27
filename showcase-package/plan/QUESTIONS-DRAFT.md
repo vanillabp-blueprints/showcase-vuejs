@@ -158,3 +158,43 @@ Default taken: until the next steps exist, the model copy has a second temporary
 Why this default: without the boundary event an error end event which nobody catches ends the called process and lets the call activity go on as if all were fine on Camunda 7.
 Answer: open
 
+
+## ASK-021 The agency calls the bank at an address the application is told, and the bank asks for no key
+
+Story: S05
+Date: 2026-11-27
+Default taken: the callback of the credit agency (`POST /callbacks/credit-agency/`, generated from `credit-agency-callback.yaml`) is a controller of the credit agency adapter. The address the agency gets in every request is the key `credit-agency.callback-url` (the profile `local` names `http://localhost:8090/callbacks/credit-agency/`, the profile `real` the variable `CREDIT_AGENCY_CALLBACK_URL`). The bank checks no key and no signature of the agency on this address, because the OpenAPI file names none for the callback. The API key of the request (`X-Api-Key`) is not sent yet either.
+Why this default: the file `credit-agency.yaml` says only that the agency calls the address of the request. How the bank trusts the caller (network, key, mutual TLS) is an operations decision.
+Answer: open
+
+## ASK-022 The first answer of the agency counts, a later one with another score is ignored
+
+Story: S05
+Date: 2026-11-27
+Default taken: the credit check takes the score of the first answer which names it. Any later answer for the same credit check, also one with another score, is answered with 204 and changes nothing. The agency finds a credit check by the bank's number or by its own reference (the OpenAPI file allows both): an answer which names a reference the bank does not know is answered with 404.
+Why this default: requirement 4 says a repeated message changes nothing the second time and 7 says a late agency answer is ignored. A corrected score is not mentioned. A changed score would change a risk class after the decision was taken.
+Answer: open
+
+## ASK-023 After the credit check the loan request ends at a temporary end
+
+Story: S05
+Date: 2026-11-27
+Default taken: the project copy of the loan request ends at `End_Temporary` after "Credit check finished", as it did after the document check. The risk class and the next steps come with their own stories. The loan request keeps the status `Credit check` and holds the score (`creditScore`, `creditScoreReceivedAt`).
+Why this default: the model of the requirement goes on with "Determine risk class", which has no story yet. An end event is the only way to keep a model which starts and ends.
+Answer: open
+
+## ASK-024 The case page and the list columns of the credit check come with the story for the case pages
+
+Story: S05
+Date: 2026-11-27
+Default taken: the module reports the credit check to the cockpit with a title in both languages, the groups `RISK_TEAM` and `RISK_MANAGERS`, and the details `customer`, `askedFor`, `status` (both languages) and `score`. The Vue part (columns of the case list, the case page) is not written here. The cockpit lists a credit check without columns of this module until then.
+Why this default: the case list columns and the case page of a credit check are named in the goal of the story "Overdraft, credit check and portfolio review have their case pages and columns".
+Answer: open
+
+## ASK-025 The simulated agency answers 300 ms after the request and gives an unknown customer the score 500
+
+Story: S05
+Date: 2026-11-27
+Default taken: the simulated agency takes the request with 202 and calls the bank back after `simulator.credit-agency.answer-delay` (300 ms). It calls again after `retry-delay` (1 s, five calls at most) while the bank answers something other than 2xx or 404. A customer number the table of requirement 13.2 does not list gets the score 500. The module keeps a message for 10 minutes (`message-time-to-live`), so an answer which comes while the process is still on its way to the wait is not lost. The process driver gets no new state: the credit check of the demo customer ends in a moment and no demo scenario of 13.4 stops there.
+Why this default: "answers at once" has to be an answer after the request is taken, not inside the request, because the real agency answers by a call of its own.
+Answer: open
