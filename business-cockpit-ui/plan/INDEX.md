@@ -90,3 +90,4 @@ Started: 2026-11-26
 | S75 | The wishes of the customer | done | CUST-001, CUST-002 | `sh plan/checks/S75.sh` |
 | S76 | Every checklist item has a passing test | done |  | `sh plan/checks/S76.sh` |
 | S77 | Run against a running cockpit | done |  | `sh plan/checks/S77.sh` |
+| S78 | Simulator follows the public APIs exactly | done |  | `sh plan/checks/S78.sh` |

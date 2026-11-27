@@ -38,14 +38,6 @@ Story: S16
 Default taken: `visitor` with password `visitor`, no group, in `keycloak/realm.json`. It is for local use only, like `clerk`.
 Answer: open
 
-### Q-DRAFT-DEV-SHELL-USER
-
-Which call chooses the user below `/dev-shell/user/**` of the simulator?
-
-Story: S03
-Default taken: `PUT /dev-shell/user/{id}?groups=a,b` (POST works too). The dev shell simulator of VanillaBP is the original; the simulator adapts once a dev shell story needs the exact call.
-Answer: open
-
 ### Q-DRAFT-SIMULATOR-USERS
 
 Which users and groups does the TypeScript simulator offer the dev shell?
@@ -99,14 +91,6 @@ Default taken: the newest (22.3.0), because PKG-056 asks for the newest release 
 Answer: open
 
 ## Dev shells
-
-### Q-DRAFT-DEV-SHELL-REPORT-IN-PROCESS
-
-How does a test put user tasks and cases into the TypeScript simulator?
-
-Story: S67
-Default taken: in process, `simulator.reportUserTask(...)` and `reportWorkflow(...)`, called by the small script `packages/bc-dev-shell-vue/test-app/simulator.ts`. The BPMS API of the simulator (`/bpms/api/v1_1`) still takes only the registration of a module; a later story that needs a module's reports through HTTP adds them.
-Answer: open
 
 ### Q-DRAFT-DEV-SHELL-VUE-NO-SFC
 

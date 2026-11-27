@@ -3,8 +3,8 @@ import type { APIRequestContext } from '@playwright/test';
 export const simulatorAddress = 'http://127.0.0.1:8085';
 export const cockpitAddress = 'http://127.0.0.1:5180';
 
-const TEST_USER = 'conformance-tester';
-const TEST_GROUP = 'CONFORMANCE';
+export const TEST_USER = 'conformance-tester';
+export const TEST_GROUP = 'CONFORMANCE';
 
 export const userTaskPages = [
   { moduleId: 'react-module', userTaskId: '4711' },
@@ -16,7 +16,7 @@ export const userTaskPages = [
 // The simulator keeps its data in memory only, so every run of the tests does it again.
 export const setUpTheConformanceData = async (request: APIRequestContext): Promise<void> => {
   for (const { moduleId, userTaskId } of userTaskPages) {
-    await post(request, `/bpms/api/v1_1/workflow-module/${moduleId}`, { uri: `/wm/${moduleId}/`, accessibleToGroups: [TEST_GROUP] });
+    await post(request, `/bpms/api/v1_1/workflow-module/${moduleId}`, { id: moduleId, uri: `/wm/${moduleId}/`, accessibleToGroups: [TEST_GROUP] });
     await post(request, '/bpms/api/v1_1/usertask/created', {
       id: `reported-${userTaskId}`,
       userTaskId,
@@ -37,7 +37,7 @@ export const setUpTheConformanceData = async (request: APIRequestContext): Promi
 
 /** Signs the test user in at the simulator; the login cookie stays in the context, for `storageState`. */
 export const signInTheTestUser = async (request: APIRequestContext): Promise<void> => {
-  const answer = await request.put(`${simulatorAddress}/dev-shell/user/${TEST_USER}?groups=${TEST_GROUP}`);
+  const answer = await request.post(`${simulatorAddress}/dev-shell/user/${TEST_USER}`);
   if (!answer.ok()) throw new Error(`the simulator did not sign in ${TEST_USER}: ${answer.status()}`);
 };
 

@@ -55,8 +55,8 @@ export default defineConfig({
   // The tests answer every request of the GUI API themselves, so no backend is needed.
   webServer: live ? [] : [
     { command: 'npm run dev', url: address, reuseExistingServer: true },
-    { command: 'node packages/bc-dev-shell-vue/test-app/simulator.ts', url: 'http://127.0.0.1:8082/gui/api/v1/app/info', reuseExistingServer: true },
-    { command: 'node e2e/compare/app/simulator.ts', url: 'http://127.0.0.1:8084/gui/api/v1/app/info', reuseExistingServer: true },
+    { command: 'node packages/bc-dev-shell-vue/test-app/simulator.ts', url: 'http://127.0.0.1:8082/official-api/gui/api/v1/usertask/task-filler-20', reuseExistingServer: true },
+    { command: 'node e2e/compare/app/simulator.ts', url: 'http://127.0.0.1:8084/official-api/gui/api/v1/usertask/onboarding-welcome', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app', url: 'http://127.0.0.1:5175', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app-react', url: 'http://127.0.0.1:5178', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app-angular', url: 'http://127.0.0.1:5179', reuseExistingServer: true },

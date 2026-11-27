@@ -36,7 +36,7 @@ test.afterAll(() => cockpit?.stop());
 test('EXT-058 the conformance test of the module kit passes against the running backend, the nginx image and serve.mjs', async ({ page, request }, testInfo) => {
   test.setTimeout(300_000);
   for (const { moduleId, userTaskId } of userTaskPages) {
-    await post(request, `/workflow-module/${moduleId}`, { uri: `${modulesAddress}/wm/${moduleId}`, accessibleToGroups: ['clerks'] });
+    await post(request, `/workflow-module/${moduleId}`, { id: moduleId, uri: `${modulesAddress}/wm/${moduleId}`, accessibleToGroups: ['clerks'] });
     await post(request, '/usertask/created', {
       id: `reported-${userTaskId}`,
       userTaskId,

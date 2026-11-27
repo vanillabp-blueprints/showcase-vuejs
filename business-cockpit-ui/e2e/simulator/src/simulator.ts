@@ -4,19 +4,34 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, normalize, sep } from 'node:path';
 import type { AppInformation } from '../../../packages/ui/src/generated/cockpit-gui-api/types.gen.ts';
 import type { UserTask, WorkflowModules, Workflow } from '../../../packages/ui/src/generated/official-gui-api/types.gen.ts';
+import { bpmsOperations, refusalOf } from './specs.ts';
 
 const guiApiPath = '/gui/api/v1';
 const officialGuiApiPath = '/official-api/gui/api/v1';
 const contentTypes: Record<string, string> = { '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.txt': 'text/plain' };
-const bpmsApiPath = '/bpms/api/v1_1';
 const devShellUserPath = '/dev-shell/user';
+const simulatorApiPath = '/simulator-api';
 const updateStreamPingMilliseconds = 15_000;
+
+interface GroupHierarchy {
+  group: string;
+  targets: string[];
+}
 
 interface RegisteredWorkflowModule {
   id: string;
-  uri: string;
+  /** What the module registered; the cockpit hands out `/wm/<id>` for it, and nothing if the module registered none. */
+  uri: string | undefined;
+  /** Counts the registrations of the module, the first is 0. */
+  version: number;
   accessibleToGroups: string[];
+  groupHierarchy: GroupHierarchy[];
 }
+
+/** A report of the BPMS API: the body of the request, which the schema of the file has checked. */
+type Report = Record<string, any>;
+
+type EndReason = 'COMPLETED' | 'CANCELLED';
 
 interface ChosenUser {
   id: string;
@@ -74,10 +89,6 @@ export interface Simulator {
   close(): Promise<void>;
   /** Sends an event to every open update stream, the way the cockpit does when data changes. */
   sendUpdate(eventName: string, payload: unknown): void;
-  /** Adds a user task as if a workflow module had reported it; the official GUI API lists it from then on. */
-  reportUserTask(userTask: UserTask): void;
-  /** Adds a case as if a workflow module had reported it. */
-  reportWorkflow(workflow: Workflow): void;
 }
 
 const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
@@ -111,7 +122,10 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
   const userTasks = new Map<string, UserTask>();
   const workflows = new Map<string, Workflow>();
   const openUpdateStreams = new Set<ServerResponse>();
-  let chosenUser = anonymousUser;
+  // The last report which created, updated or ended a user task, as the workflow module sent it.
+  const lastReportsOfUserTasks = new Map<string, Report>();
+  // When a suspension or an activation changed a record last: an older one does not change it again.
+  const lastSuspensionChanges = new Map<string, number>();
 
   const answerJson = (response: ServerResponse, status: number, body: unknown) => {
     response.writeHead(status, { 'content-type': 'application/json' });
@@ -140,41 +154,126 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     });
   };
 
-  const registerWorkflowModule = async (request: IncomingMessage, response: ServerResponse, id: string) => {
-    const body = await readJsonBody(request);
-    const accessibleToGroups = Array.isArray(body.accessibleToGroups) ? (body.accessibleToGroups as string[]) : [];
-    workflowModules.set(id, { id, uri: String(body.uri ?? ''), accessibleToGroups });
-    answerJson(response, 200, {});
+  const personOf = (id: string) => ({ id, display: id });
+  const strings = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
+  const wmUriOf = (workflowModuleId: string) => (workflowModuleId === '' ? '' : `/wm/${workflowModuleId}`);
+
+  // Only the fields a report carries replace the stored ones.
+  const carried = (report: Report, names: string[]) => Object.fromEntries(names.filter((name) => report[name] !== undefined && report[name] !== null).map((name) => [name, report[name]]));
+
+  const endOf = (kind: string, report: Report): { endedAt?: string; endReason?: EndReason } =>
+    kind === 'completed' ? { endedAt: report.timestamp, endReason: 'COMPLETED' } : kind === 'cancelled' ? { endedAt: report.timestamp, endReason: 'CANCELLED' } : {};
+
+  // A creation sets the start it reports. An end which comes first starts the record at its `createdAt`, or at its own time.
+  const startOf = (kind: string, report: Report, existing?: { createdAt: string }) =>
+    kind === 'created' ? report.timestamp : (existing?.createdAt ?? report.createdAt ?? report.timestamp);
+
+  const userTaskFieldNames = [
+    'comment', 'bpmnProcessId', 'bpmnProcessVersion', 'workflowTitle', 'workflowId', 'businessId', 'title', 'bpmnTaskId', 'taskDefinition',
+    'taskDefinitionTitle', 'uiUriType', 'dueDate', 'followUpDate', 'details', 'detailsFulltextSearch', 'initiator',
+  ];
+
+  // The cockpit keeps a user task by its `userTaskId`. Who sees it is read from the report which creates the record, whatever its kind.
+  const takeUserTaskReport = (kind: string, report: Report) => {
+    const id = String(report.userTaskId);
+    const existing = userTasks.get(id);
+    const workflowModuleId = String(report.workflowModuleId ?? existing?.workflowModuleId ?? '');
+    userTasks.set(id, {
+      ...existing,
+      ...carried(report, userTaskFieldNames),
+      id,
+      createdAt: startOf(kind, report, existing),
+      updatedAt: report.timestamp,
+      workflowModuleId,
+      workflowModuleUri: wmUriOf(workflowModuleId),
+      uiUri: report.uiUriPath,
+      assignee: existing ? existing.assignee : report.assignee ? personOf(report.assignee) : undefined,
+      candidateUsers: existing ? existing.candidateUsers : strings(report.candidateUsers).map(personOf),
+      candidateGroups: existing ? existing.candidateGroups : strings(report.candidateGroups).map((group) => ({ id: group })),
+      ...endOf(kind, report),
+    } as UserTask);
+    lastReportsOfUserTasks.set(id, report);
   };
 
-  const personOf = (id: string) => ({ id, display: id });
-
-  // The event a workflow module sends when it creates a user task; the cockpit keeps it as a user task of the lists.
-  const takeUserTaskCreated = async (request: IncomingMessage, response: ServerResponse) => {
-    const event = await readJsonBody(request);
-    // The real BPMS API names the user task by `userTaskId`; `id` is the id of the event, and a report needs both and a title.
-    const missing = ['userTaskId', 'id', 'title'].find((name) => event[name] === undefined || event[name] === null);
-    if (missing) return answerJson(response, 400, { error: `The request is not valid: '${missing}' is missing.` });
-    const id = String(event.userTaskId);
-    const timestamp = String(event.timestamp ?? new Date().toISOString());
-    const workflowModuleId = String(event.workflowModuleId);
-    const strings = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
-    userTasks.set(id, {
+  const takeWorkflowReport = (kind: string, report: Report) => {
+    const id = String(report.workflowId);
+    const existing = workflows.get(id);
+    const workflowModuleId = String(report.workflowModuleId);
+    workflows.set(id, {
+      ...existing,
+      ...carried(report, ['comment', 'bpmnProcessId', 'bpmnProcessVersion', 'businessId', 'title', 'uiUriType', 'details', 'detailsFulltextSearch']),
       id,
-      createdAt: timestamp,
-      updatedAt: timestamp,
+      createdAt: startOf(kind, report, existing),
+      updatedAt: report.timestamp,
+      initiator: report.initiator ? personOf(report.initiator) : existing?.initiator,
       workflowModuleId,
-      workflowModuleUri: workflowModules.get(workflowModuleId)?.uri ?? '',
-      bpmnProcessId: String(event.bpmnProcessId),
-      workflowId: event.workflowId as string | undefined,
-      title: event.title as Record<string, string>,
-      taskDefinition: String(event.taskDefinition),
-      uiUri: String(event.uiUriPath ?? ''),
-      uiUriType: event.uiUriType as UserTask['uiUriType'],
-      assignee: event.assignee ? personOf(String(event.assignee)) : undefined,
-      candidateUsers: strings(event.candidateUsers).map(personOf),
-      candidateGroups: strings(event.candidateGroups).map((group) => ({ id: group })),
-    } as UserTask);
+      workflowModuleUri: wmUriOf(workflowModuleId),
+      uiUri: report.uiUriPath,
+      title: report.title ?? existing?.title ?? {},
+      accessibleToUsers: strings(report.accessibleToUsers).map(personOf),
+      accessibleToGroups: strings(report.accessibleToGroups).map((group) => ({ id: group })),
+      ...endOf(kind, report),
+    } as Workflow);
+  };
+
+  // A suspension keeps the moment and the person of the first one. A report changes nothing for an unknown record, or where a younger suspension or activation was seen.
+  const changeSuspension = <T extends { suspendedAt?: string; suspendedBy?: string }>(records: Map<string, T>, id: string, report: Report, suspend: boolean) => {
+    const record = records.get(id);
+    const moment = Date.parse(report.timestamp);
+    if (!record || (lastSuspensionChanges.get(id) ?? -Infinity) > moment) return;
+    lastSuspensionChanges.set(id, moment);
+    if (suspend && record.suspendedAt) return;
+    records.set(id, { ...record, suspendedAt: suspend ? report.timestamp : undefined, suspendedBy: report.initiator });
+  };
+
+  const registerWorkflowModule = (report: Report) => {
+    const id = String(report.id);
+    workflowModules.set(id, {
+      id,
+      uri: report.uri || undefined,
+      version: workflowModules.has(id) ? workflowModules.get(id)!.version + 1 : 0,
+      accessibleToGroups: strings(report.accessibleToGroups),
+      groupHierarchy: Array.isArray(report.groupHierarchy) ? report.groupHierarchy.map((one: GroupHierarchy) => ({ group: one.group, targets: strings(one.targets) })) : [],
+    });
+  };
+
+  // What the simulator does for each operation of the BPMS API file; an operation without an entry here is answered with 501.
+  const handlersOfBpmsApi: Record<string, (report: Report) => void> = {
+    registerWorkflowModule,
+    userTaskCreatedEvent: (report) => takeUserTaskReport('created', report),
+    userTaskUpdatedEvent: (report) => takeUserTaskReport('updated', report),
+    userTaskCompletedEvent: (report) => takeUserTaskReport('completed', report),
+    userTaskCancelledEvent: (report) => takeUserTaskReport('cancelled', report),
+    userTaskSuspendedEvent: (report) => changeSuspension(userTasks, String(report.userTaskId), report, true),
+    userTaskActivatedEvent: (report) => changeSuspension(userTasks, String(report.userTaskId), report, false),
+    workflowCreatedEvent: (report) => takeWorkflowReport('created', report),
+    workflowUpdatedEvent: (report) => takeWorkflowReport('updated', report),
+    workflowCompletedEvent: (report) => takeWorkflowReport('completed', report),
+    workflowCancelledEvent: (report) => takeWorkflowReport('cancelled', report),
+    workflowSuspendedEvent: (report) => changeSuspension(workflows, String(report.workflowId), report, true),
+    workflowActivatedEvent: (report) => changeSuspension(workflows, String(report.workflowId), report, false),
+  };
+
+  const answerText = (response: ServerResponse, status: number, text: string) => {
+    response.writeHead(status, { 'content-type': 'text/plain' });
+    response.end(text);
+  };
+
+  // Checks the report like the cockpit does: the rules of the schema, then that path and body name the same record.
+  const takeBpmsReport = async (request: IncomingMessage, response: ServerResponse, operation: (typeof bpmsOperations)[number], parameters: string[]) => {
+    const handler = handlersOfBpmsApi[operation.operationId];
+    if (!handler) return answerText(response, 501, `The simulator does not know the operation ${operation.operationId}.`);
+    let report: Report;
+    try {
+      report = await readJsonBody(request);
+    } catch {
+      return answerText(response, 400, 'The request is not valid: the body is no JSON.');
+    }
+    const refusal = refusalOf(operation.bodySchema!, report);
+    if (refusal) return answerText(response, 400, refusal);
+    const namesAnotherRecord = operation.parameterNames.some((name, index) => report[name] !== decodeURIComponent(parameters[index]));
+    if (namesAnotherRecord) return answerText(response, 400, '');
+    handler(report);
     answerJson(response, 200, {});
   };
 
@@ -198,12 +297,28 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     }
   };
 
+  // The groups of a user and, as the cockpit does it, the groups the group hierarchies of all registered modules add to them.
+  const groupsWithHierarchies = (groups: string[]): Set<string> => {
+    const completed = new Set(groups);
+    const hierarchies = [...workflowModules.values()].flatMap((module) => module.groupHierarchy);
+    let size: number;
+    do {
+      size = completed.size;
+      for (const { group, targets } of hierarchies) if (completed.has(group)) targets.forEach((target) => completed.add(target));
+    } while (completed.size > size);
+    return completed;
+  };
+
   // A module without groups is for everybody, one with groups only for a user in one of them.
-  const workflowModulesOfUser = (user: ChosenUser): WorkflowModules => ({
-    modules: [...workflowModules.values()]
-      .filter((module) => module.accessibleToGroups.length === 0 || module.accessibleToGroups.some((group) => user.groups.includes(group)))
-      .map((module) => ({ id: module.id, version: 1, uri: module.uri })),
-  });
+  const workflowModulesOfUser = (user: ChosenUser): WorkflowModules => {
+    const groups = groupsWithHierarchies(user.groups);
+    return {
+      modules: [...workflowModules.values()]
+        .filter((module) => module.accessibleToGroups.length === 0 || module.accessibleToGroups.some((group) => groups.has(group)))
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((module) => ({ id: module.id, version: module.version, uri: module.uri ? wmUriOf(module.id) : (null as unknown as string) })),
+    };
+  };
 
   // A module a user may not see is unknown to that user, as in the real cockpit.
   const answerOfOneModule = (response: ServerResponse, id: string, user: ChosenUser) => {
@@ -212,10 +327,10 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     else answerJson(response, 404, { error: 'unknown module ' + id });
   };
 
-  // The user is the one of the login cookie; a request without it gets the user chosen with the groups in the address.
+  // The user is the one of the login cookie; a request without it is from nobody.
   const userOf = (request: IncomingMessage): ChosenUser => {
     const token = cookieValueOf(request, loginCookieName);
-    return (token && userOfToken(token)) || chosenUser;
+    return (token && userOfToken(token)) || anonymousUser;
   };
 
   const detailsOf = (user: PretendUser) => ({ id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, groups: user.groups });
@@ -236,10 +351,23 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     if (id === '---') return signOut(response);
     const known = users.find((user) => user.id === id);
     if (known) return signIn(response, known);
-    // An id the simulator does not know is a user of the test itself, with the groups it names.
-    if (!url.searchParams.has('groups')) return answerJson(response, 404, { error: 'unknown user ' + id });
-    chosenUser = { id, groups: url.searchParams.get('groups')!.split(',').filter((group) => group !== '') };
-    signIn(response, chosenUser);
+    answerJson(response, 404, { error: 'unknown user ' + id });
+  };
+
+  // The calls of the simulator which belong to it alone: what a workflow module reported, and the modules a user sees without a login.
+  const answerOfSimulatorApi = (url: URL, response: ServerResponse) => {
+    const reportMatch = url.pathname.match(new RegExp('^' + simulatorApiPath + '/usertask/([^/]+)/report$'));
+    if (reportMatch) {
+      const report = lastReportsOfUserTasks.get(decodeURIComponent(reportMatch[1]));
+      return report ? answerJson(response, 200, report) : answerJson(response, 404, { error: 'unknown user task' });
+    }
+    if (url.pathname === simulatorApiPath + '/workflow-module') {
+      const id = url.searchParams.get('user');
+      if (id === null) return answerJson(response, 400, { error: "the parameter 'user' is missing" });
+      const user = users.find((one) => one.id === id);
+      return user ? answerJson(response, 200, workflowModulesOfUser(user)) : answerJson(response, 404, { error: 'unknown user ' + id });
+    }
+    answerJson(response, 404, { error: 'the simulator does not know ' + url.pathname });
   };
 
   const answerOfUserDetails = (response: ServerResponse, user: ChosenUser) => {
@@ -299,7 +427,6 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     const url = new URL(request.url ?? '/', 'http://simulator');
     const path = url.pathname;
     const method = request.method;
-    const moduleIdMatch = path.match(new RegExp('^' + bpmsApiPath + '/workflow-module/([^/]+)$'));
 
     if (method === 'GET' && path === guiApiPath + '/app/info') return answerJson(response, 200, appInformation);
     if (method === 'GET' && path === guiApiPath + '/updates') return openUpdateStream(response);
@@ -308,7 +435,11 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     const officialPath = officialPrefix ? path.slice(officialPrefix.length) : undefined;
     const claimMatch = officialPath?.match(/^\/usertask\/([^/]+)\/claim$/);
     if (method === 'GET' && modulesFolder && path.startsWith('/wm/')) return serveModuleFile(request, response, path);
-    if (method === 'POST' && path === bpmsApiPath + '/usertask/created') return takeUserTaskCreated(request, response);
+    if (method === 'GET' && path.startsWith(simulatorApiPath + '/')) return answerOfSimulatorApi(url, response);
+    for (const operation of bpmsOperations) {
+      const match = method === operation.method ? path.match(operation.pattern) : null;
+      if (match) return takeBpmsReport(request, response, operation, match.slice(1));
+    }
     if (method === 'PATCH' && claimMatch) return claim(response, decodeURIComponent(claimMatch[1]), userOf(request));
     const userTasksOfWorkflowMatch = officialPath?.match(/^\/workflow\/([^/]+)\/usertasks$/);
     if (method === 'POST' && officialPath === '/usertask/count') return answerOfCount(request, response, userTasks);
@@ -318,13 +449,12 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     if (method === 'POST' && userTasksOfWorkflowMatch) return answerOfUserTasksOfWorkflow(request, response, userTasksOfWorkflowMatch[1]);
     if (method === 'GET' && officialPath?.startsWith('/usertask/')) return answerOfOne(response, userTasks, decodeURIComponent(officialPath.slice('/usertask/'.length)));
     if (method === 'GET' && officialPath?.startsWith('/workflow/')) return answerOfOne(response, workflows, decodeURIComponent(officialPath.slice('/workflow/'.length)));
-    if (method === 'POST' && moduleIdMatch) return registerWorkflowModule(request, response, moduleIdMatch[1]);
     const oneModuleMatch = officialPath?.match(/^\/workflow-module\/([^/]+)$/);
     if (method === 'GET' && oneModuleMatch) return answerOfOneModule(response, decodeURIComponent(oneModuleMatch[1]), userOf(request));
     if (method === 'GET' && officialPath === '/workflow-module') return answerJson(response, 200, workflowModulesOfUser(userOf(request)));
     if (method === 'GET' && officialPath === '/app/current-user') return answerOfCurrentUser(request, response);
     if (method === 'GET' && path.startsWith(devShellUserPath)) return answerOfUsersCall(request, response, path);
-    if ((method === 'PUT' || method === 'POST') && path.startsWith(devShellUserPath + '/')) return chooseUser(url, response);
+    if (method === 'POST' && path.startsWith(devShellUserPath + '/')) return chooseUser(url, response);
     answerJson(response, 404, { error: 'the simulator does not know ' + method + ' ' + path });
   };
 
@@ -341,8 +471,6 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
         server.close(() => resolve());
         server.closeAllConnections();
       }),
-    reportUserTask: (userTask) => void userTasks.set(userTask.id, userTask),
-    reportWorkflow: (workflow) => void workflows.set(workflow.id, workflow),
     sendUpdate: (eventName, payload) => {
       for (const stream of openUpdateStreams) stream.write('event: ' + eventName + '\ndata: ' + JSON.stringify(payload) + '\n\n');
     },

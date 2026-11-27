@@ -31,7 +31,10 @@
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
     "@playwright/test": "1.56.1",
+    "ajv": "8.18.0",
+    "ajv-formats": "3.0.1",
     "fflate": "0.8.2",
+    "js-yaml": "4.2.0",
     "typescript": "5.9.3"
   }
 }
