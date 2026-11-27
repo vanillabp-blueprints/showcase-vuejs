@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -22,14 +21,6 @@ import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
 import com.acme.bank.externalsystems.creditrating.callback.client.model.CreditReport;
-import com.acme.bank.loanapproval.StoredLoanRequests.StoredTask;
-import com.acme.bank.loanapproval.api.client.LoanApprovalApi;
-import com.acme.bank.loanapproval.api.client.model.CallCustomerInput;
-import com.acme.bank.loanapproval.api.client.model.CheckDocumentInput;
-import com.acme.bank.loanapproval.api.client.model.DocumentDecision;
-import com.acme.bank.loanapproval.api.client.model.DocumentHandedIn;
-import com.acme.bank.loanapproval.api.client.model.DocumentType;
-import com.acme.bank.loanapproval.api.client.model.LoanRequest;
 import com.acme.bank.loanapproval.creditcheck.Asker;
 import com.acme.bank.loanapproval.creditcheck.CreditCheck;
 import com.acme.bank.loanapproval.creditcheck.CreditCheckRepository;
@@ -42,10 +33,6 @@ import io.vanillabp.cockpit.gui.api.v1.client.OfficialWorkflowlistApi;
 
 @DisplayName("The credit check is a case of its own and reports a score to the loan request")
 class CreditCheckIT extends ScenarioTest {
-
-  private static final DocumentHandedIn IDENTITY = new DocumentHandedIn(DocumentType.IDENTITY_DOCUMENT, "ARC-2001");
-
-  private static final DocumentHandedIn INCOME = new DocumentHandedIn(DocumentType.PROOF_OF_INCOME, "ARC-2002");
 
   private static final String NUMBER_OF_A_CREDIT_CHECK = "CC-[0-9]{4}-[0-9]{6}";
 
@@ -84,43 +71,10 @@ class CreditCheckIT extends ScenarioTest {
 
   }
 
-  private LoanApprovalApi as(
-      final String user) {
-
-    return CockpitUsers.callingAs(user, PORT);
-
-  }
-
-  /** Alice requests a loan of 4,000.00 EUR, confirms the call, and the back office accepts both documents. */
   private String loanRequestWithCompleteDocuments(
       final String customerNumber) {
 
-    final var number = as("alice")
-        .requestLoan(new LoanRequest("alice", customerNumber, new BigDecimal("4000.00"), 24, "A new bike",
-            List.of(IDENTITY, INCOME)))
-        .loanRequestNumber();
-    await()
-        .atMost(Duration.ofMinutes(1))
-        .until(() -> stored.tasksOf(number)
-            .stream()
-            .anyMatch(StoredTask::open));
-    final var call = stored.tasksOf(number)
-        .stream()
-        .filter(StoredTask::open)
-        .findFirst()
-        .orElseThrow()
-        .taskId();
-    as("alice").completeCallCustomer(number, call, new CallCustomerInput(true));
-    await()
-        .atMost(Duration.ofMinutes(1))
-        .pollInterval(Duration.ofMillis(200))
-        .until(() -> as("frank")
-            .openCheckDocuments(number)
-            .size() == 2);
-    for (final var check : as("frank").openCheckDocuments(number)) {
-      as("frank").completeCheckDocument(number, check.taskId(), new CheckDocumentInput(DocumentDecision.ACCEPT, null, null));
-    }
-    return number;
+    return new LoanRequestsWithCompleteDocuments(stored, PORT).of(customerNumber);
 
   }
 

@@ -60,16 +60,19 @@ describe('the data entry UserTaskForm', () => {
 });
 
 describe('the data entry UserTaskList', () => {
-  it('adds customer, amount, advisor and the promised answer date to the tasks of a loan request', () => {
+  it('adds customer, amount, advisor, the promised answer date and the risk class (once known) to the tasks of a loan request', () => {
     const columns = userTaskListColumns({ bpmnProcessId: 'loan_approval' });
 
-    expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate']);
-    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.amount']);
+    expect(columns?.map((column) => column.path)).toEqual([
+      'details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate', 'details.riskClass',
+    ]);
+    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.amount', 'details.riskClass']);
+    expect(columns?.find((column) => column.path === 'details.riskClass')?.title).toEqual({ en: 'Risk class', de: 'Risikoklasse' });
   });
 
   it('adds the same columns to the tasks of the document check', () => {
     expect(userTaskListColumns({ bpmnProcessId: 'document_check' })?.map((column) => column.path)).toEqual([
-      'details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate',
+      'details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate', 'details.riskClass',
     ]);
   });
 

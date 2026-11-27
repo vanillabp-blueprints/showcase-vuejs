@@ -414,7 +414,7 @@ describe('the form of the task "Check document" in the dev shell', () => {
     await frank.close();
   });
 
-  it('AC-08 a rejection needs a reason, and the three documents are checked one by one until the case ends', async () => {
+  it('AC-08 a rejection needs a reason, the three documents are checked one by one, and a LOW risk class ends the case (AC-16, AC-18)', async () => {
     const { number, income } = await loanWithDocumentsToCheck();
     const frank = await openAs('frank');
     await frank.goto(`${devShell}/tasks/${income.taskId}`);
@@ -440,6 +440,8 @@ describe('the form of the task "Check document" in the dev shell', () => {
       if (!ended) await frank.waitForTimeout(500);
     }
     assert.ok(ended, `the cockpit reports the end of the case ${number}`);
+    // Jane Roe has the score 820 and asks for 25,000.00 EUR: the decision table says LOW, which goes on without assessment (AC-16, AC-18).
+    assert.deepEqual((await caseOf(number)).details.riskClass, { en: 'Low', de: 'Niedrig' });
     await frank.close();
   });
 

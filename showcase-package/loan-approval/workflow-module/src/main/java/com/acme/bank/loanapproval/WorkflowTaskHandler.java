@@ -23,6 +23,7 @@ import io.vanillabp.spi.service.BpmnProcess;
 import io.vanillabp.spi.service.MultiInstanceElement;
 import io.vanillabp.spi.service.TaskEvent;
 import io.vanillabp.spi.service.TaskId;
+import io.vanillabp.spi.service.TaskParam;
 import io.vanillabp.spi.service.WorkflowService;
 import io.vanillabp.spi.service.WorkflowTask;
 
@@ -67,6 +68,9 @@ public class WorkflowTaskHandler {
 
   /** The key of the advisor in the details of a case. */
   public static final String ADVISOR = "advisor";
+
+  /** The key of the risk class in the details of a case and of its tasks. It is there once the class is known. */
+  public static final String RISK_CLASS = "riskClass";
 
   /** The key of the promised answer date in the details of a case and of its tasks. */
   public static final String PROMISED_ANSWER_DATE = "promisedAnswerDate";
@@ -117,6 +121,23 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest) {
 
     loanApproval.requestCreditCheck(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Record risk class", right after the decision table decided. What the
+   * table decided arrives as the parameter {@code riskClass}, which the input mapping of the task
+   * brings into its scope.
+   *
+   * @param loanRequest The loan request.
+   * @param riskClass   The risk class the decision table decided.
+   */
+  @WorkflowTask
+  public void recordRiskClass(
+      final Aggregate loanRequest,
+      @TaskParam("riskClass") final String riskClass) {
+
+    loanApproval.riskClassDecided(loanRequest, riskClass);
 
   }
 
@@ -246,6 +267,7 @@ public class WorkflowTaskHandler {
         "en", loanRequest.getStatus().english(),
         "de", loanRequest.getStatus().german()));
     columns.put(ADVISOR, loanRequest.getAdvisor());
+    putRiskClass(columns, loanRequest);
     details.setDetails(columns);
 
     return details;
@@ -263,7 +285,20 @@ public class WorkflowTaskHandler {
     columns.put(PROMISED_ANSWER_DATE, loanRequest
         .getPromisedAnswerDate()
         .toString());
+    putRiskClass(columns, loanRequest);
     return columns;
+
+  }
+
+  /** The risk class in both languages, once the decision table decided it. Before that the column is empty. */
+  private static void putRiskClass(
+      final Map<String, Object> columns,
+      final Aggregate loanRequest) {
+
+    final var riskClass = loanRequest.getRiskClass();
+    if (riskClass != null) {
+      columns.put(RISK_CLASS, Map.of("en", riskClass.english(), "de", riskClass.german()));
+    }
 
   }
 

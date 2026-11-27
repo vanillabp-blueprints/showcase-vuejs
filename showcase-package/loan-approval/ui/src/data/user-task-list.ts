@@ -2,8 +2,8 @@
 // TypeScript, it imports no framework.
 //
 // The values come from the backend. Its @UserTaskDetailsProvider puts the customer, the amount, the
-// advisor and the promised answer date of a loan request into the 'details' of every task. The
-// cockpit reads them there by the path of the column. The amount is a text in both languages, so
+// advisor, the promised answer date and, once it is known, the risk class of a loan request into the 'details' of every task. The
+// cockpit reads them there by the path of the column. The amount and the risk class are texts in both languages, so
 // the cockpit shows the one of the user ('i18n').
 
 import type { ColumnsOfUserTaskFunction, GuiApiData } from '@acme/bc-module-kit';
@@ -29,5 +29,7 @@ export const userTaskListColumns: ColumnsOfUserTaskFunction<GuiApiData> = (userT
     column({ en: 'Amount', de: 'Betrag' }, DETAILS.amount, 20, '10rem', 'i18n'),
     column({ en: 'Advisor', de: 'Berater' }, DETAILS.advisor, 30, '8rem'),
     column({ en: 'Promised answer', de: 'Zugesagte Antwort' }, DETAILS.promisedAnswerDate, 40, '10rem'),
+    // Empty until the decision table has decided. Both languages come from the backend.
+    column({ en: 'Risk class', de: 'Risikoklasse' }, DETAILS.riskClass, 50, '8rem', 'i18n'),
   ];
 };

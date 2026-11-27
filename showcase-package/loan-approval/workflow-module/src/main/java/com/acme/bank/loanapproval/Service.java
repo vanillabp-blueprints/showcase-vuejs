@@ -26,6 +26,7 @@ import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.LoanRequestCounter;
 import com.acme.bank.loanapproval.model.LoanRequestCounters;
 import com.acme.bank.loanapproval.model.LoanRequestStatus;
+import com.acme.bank.loanapproval.model.RiskClass;
 import com.acme.bank.loanapproval.model.usertask.CallCustomerTaskData;
 import com.acme.bank.loanapproval.model.usertask.CheckDocumentTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
@@ -323,6 +324,27 @@ public class Service {
     workflow.caseChanged(loanRequest);
 
     log.info("Loan request '{}' waits for credit check '{}'", loanRequest.getLoanRequestNumber(), creditCheckNumber);
+
+  }
+
+  /**
+   * The decision table decided the risk class of the loan request. The aggregate keeps the
+   * class, so the case list and the next steps can read it. A class the module does not know is
+   * a fault of the table: the task fails and the incident shows it, instead of a loan which goes
+   * on with a class nobody meant.
+   *
+   * @param loanRequest The loan request.
+   * @param riskClass   The name of the class, as the decision table wrote it.
+   */
+  public void riskClassDecided(
+      final Aggregate loanRequest,
+      final String riskClass) {
+
+    loanRequest.setRiskClass(RiskClass.valueOf(riskClass));
+    workflow.caseChanged(loanRequest);
+
+    log.info("Loan request '{}' with the score {} and {} EUR has the risk class {}",
+        loanRequest.getLoanRequestNumber(), loanRequest.getScore(), loanRequest.getAmount(), riskClass);
 
   }
 

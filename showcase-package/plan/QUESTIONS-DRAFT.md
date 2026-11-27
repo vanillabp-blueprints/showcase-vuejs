@@ -198,3 +198,43 @@ Date: 2026-11-27
 Default taken: the simulated agency takes the request with 202 and calls the bank back after `simulator.credit-agency.answer-delay` (300 ms). It calls again after `retry-delay` (1 s, five calls at most) while the bank answers something other than 2xx or 404. A customer number the table of requirement 13.2 does not list gets the score 500. The module keeps a message for 10 minutes (`message-time-to-live`), so an answer which comes while the process is still on its way to the wait is not lost. The process driver gets no new state: the credit check of the demo customer ends in a moment and no demo scenario of 13.4 stops there.
 Why this default: "answers at once" has to be an answer after the request is taken, not inside the request, because the real agency answers by a call of its own.
 Answer: open
+
+## ASK-026 A technical task "Record risk class" follows the decision table
+
+Story: S06
+Date: 2026-11-27
+Default taken: the project copy of the model has a service task "Record risk class" between "Determine risk class" and "Risk class?". The decision table writes its class into the process variable `riskClass`, and the task hands it to the application, which keeps it on the loan request (and shows it in the cockpit). The model in `bpmn/` has no such task.
+Why this default: the aggregate has to know the class (column "Risk class", later steps, interest rate), and the LOW path has no task of its own behind the gateway where the class could be handed over.
+Answer: open
+
+## ASK-027 A missing score is REJECT, and "Risk class?" takes reject as its default flow
+
+Story: S06
+Date: 2026-11-27
+Default taken: a loan request without a score reads as the score 0, which the table rejects. The table has a last rule without conditions (REJECT), and the gateway "Risk class?" has the flow "reject" as default flow, so a class nobody expected also commits to nothing. The conditions of "low" and "medium or high" name the classes.
+Why this default: requirement 4, a missing value takes the path which spends nothing and commits to nothing.
+Answer: open
+
+## ASK-028 After the risk class the model has temporary ends
+
+Story: S06
+Date: 2026-11-27
+Default taken: LOW goes through "Gw_J1" to the temporary end `End_Temporary`. MEDIUM or HIGH and REJECT end at `End_RiskAssessmentTemporary` and `End_RejectionTemporary`. Status stays "Credit check". The later stories replace the ends with "Assess risk", "Send rejection letter" and the steps after the join.
+Why this default: the stories after this one carry the rest of the model.
+Answer: open
+
+## ASK-029 The table tests ask the Camunda 7 engine, and the amounts are doubles
+
+Story: S06
+Date: 2026-11-27
+Default taken: AC-16 evaluates the deployed table with the decision service of the embedded Camunda 7 engine (48 cases: each cell at both edges of its score range and both edges of its amount range, amounts from 0.01 to 1,000,000.00), so `RiskClassIT` compiles only with the profile camunda7. The DMN files exist for all four engines (the Camunda 8 one with FEEL types, not run: no cluster). The amount reaches the table as a double (`amountInEuro`), the score as an int; both are declared in `loan-approval.yaml`.
+Why this default: a decision table is about numbers and the adapter asks for a declaration; the check runs on camunda7.
+Answer: open
+
+## ASK-030 The column "Risk class" is added to the task list, not to the case list
+
+Story: S06
+Date: 2026-11-27
+Default taken: the column "Risk class" (Risikoklasse, empty until known) is a column of the task list of a loan request. The case list gets no such column, although the case reports the class in its details as well.
+Why this default: the order was "task list columns"; the case list columns named in the requirement are fixed in 11.1 of the story for case pages.
+Answer: open

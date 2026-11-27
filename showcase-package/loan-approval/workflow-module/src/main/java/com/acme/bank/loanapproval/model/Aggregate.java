@@ -152,6 +152,13 @@ public class Aggregate {
   private OffsetDateTime creditScoreReceivedAt;
 
   /**
+   * What the decision table "Determine risk class" decided. Empty until the process has
+   * decided. The decision table is the only one who decides: the aggregate only keeps the result.
+   */
+  @Enumerated(EnumType.STRING)
+  private RiskClass riskClass;
+
+  /**
    * The user tasks of this loan request, each a row of its own. Loaded lazily, when somebody
    * reads it: a service task or the start of the process never needs the tasks, and the list
    * grows with every task the process opens. So read it inside a transaction of the service. It
@@ -232,6 +239,33 @@ public class Aggregate {
   public boolean isDocumentsAccepted() {
 
     return Boolean.TRUE.equals(documentsComplete);
+
+  }
+
+  /**
+   * The credit score the decision table reads. A loan request without a score counts as the score
+   * 0, which the table rejects: a value which is missing leads to the path which commits to nothing.
+   *
+   * @return The score from 0 to 1000.
+   */
+  @SyncWithBPMS
+  public int getScore() {
+
+    return (creditScore == null) ? 0 : creditScore;
+
+  }
+
+  /**
+   * The amount in euro the decision table reads. A decision table compares numbers, and the
+   * smallest step of the amounts in its ranges is one cent, which a double holds exactly enough
+   * to tell 99,999.99 from 100,000.00.
+   *
+   * @return The amount, 0 if there is none.
+   */
+  @SyncWithBPMS
+  public double getAmountInEuro() {
+
+    return (amount == null) ? 0 : amount.doubleValue();
 
   }
 

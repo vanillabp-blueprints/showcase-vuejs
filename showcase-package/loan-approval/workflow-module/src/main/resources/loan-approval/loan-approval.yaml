@@ -36,8 +36,14 @@ vanillabp:
           # The multi-instance task "Check document" loops over the documents which nobody checked
           # yet. A list is neither a boolean nor a text, so the value is declared: the engine counts
           # the entries to know how many tasks it opens, and hands each task one of them.
+          #
+          # The decision table "Determine risk class" reads the score and the amount in euro. A
+          # decision table is about numbers, so both are declared: the amount in euro is a double
+          # which tells 99,999.99 from 100,000.00, and the score is a whole number.
           declared-aggregate-values:
             - documentsToCheck
+            - score
+            - amountInEuro
           # The tasks "Check document" are open at the same time and each of them is completed by a
           # transaction of its own. A task writes its own row (the draft and the decision), never a
           # column the others write. The documents of the loan request are written once per round,

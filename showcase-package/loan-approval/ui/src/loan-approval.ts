@@ -72,6 +72,7 @@ export const DETAILS = {
   status: 'status',
   advisor: 'advisor',
   promisedAnswerDate: 'promisedAnswerDate',
+  riskClass: 'riskClass',
 } as const;
 
 /**

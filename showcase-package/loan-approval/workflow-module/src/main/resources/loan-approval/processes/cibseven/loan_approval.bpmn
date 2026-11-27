@@ -20,7 +20,7 @@
       <bpmn:outgoing>F04</bpmn:outgoing>
       <bpmn:errorEventDefinition id="Event_DocumentsMissing_def" errorRef="Err_DocumentsMissing" />
     </bpmn:boundaryEvent>
-    <!-- The rest of the process comes with the steps which need it. For now the process ends after the credit check. -->
+    <!-- The rest of the process comes with the steps which need it. For now the process ends after the risk class. -->
     <bpmn:sendTask id="Task_RequestCreditCheck" name="Request credit check" camunda:expression="${requestCreditCheck}">
       <bpmn:incoming>F11</bpmn:incoming>
       <bpmn:outgoing>F12</bpmn:outgoing>
@@ -31,8 +31,41 @@
       <bpmn:outgoing>F13</bpmn:outgoing>
       <bpmn:messageEventDefinition id="Event_CreditCheckFinished_def" messageRef="Msg_CreditCheckFinished" />
     </bpmn:intermediateCatchEvent>
-    <bpmn:endEvent id="End_Temporary">
+    <!-- The decision table of 5.3 decides. The next task hands the class to the application, which keeps it on the aggregate. -->
+    <bpmn:businessRuleTask id="Task_DetermineRiskClass" name="Determine risk class" camunda:decisionRef="risk_class" camunda:decisionRefBinding="deployment" camunda:mapDecisionResult="singleEntry" camunda:resultVariable="riskClass">
+      <bpmn:documentation>Decision table 5.3, risk_class.dmn. The score and the amount come from the aggregate, the class goes to the variable riskClass.</bpmn:documentation>
       <bpmn:incoming>F13</bpmn:incoming>
+      <bpmn:outgoing>F14</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="Task_RecordRiskClass" name="Record risk class" camunda:expression="${recordRiskClass}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="riskClass">${riskClass}</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>F14</bpmn:incoming>
+      <bpmn:outgoing>F14R</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <!-- A class the table did not give leads to the path which commits to nothing: reject. -->
+    <bpmn:exclusiveGateway id="Gw_RiskClass" name="Risk class?" default="F17">
+      <bpmn:incoming>F14R</bpmn:incoming>
+      <bpmn:outgoing>F15</bpmn:outgoing>
+      <bpmn:outgoing>F16</bpmn:outgoing>
+      <bpmn:outgoing>F17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gw_J1">
+      <bpmn:incoming>F15</bpmn:incoming>
+      <bpmn:outgoing>F25</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <!-- The rest of the process comes with the steps which need it. The low risk path ends here for now. -->
+    <bpmn:endEvent id="End_Temporary">
+      <bpmn:incoming>F25</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_RiskAssessmentTemporary">
+      <bpmn:incoming>F16</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_RejectionTemporary">
+      <bpmn:incoming>F17</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="End_DocumentsMissingTemporary">
       <bpmn:incoming>F04</bpmn:incoming>
@@ -42,7 +75,17 @@
     <bpmn:sequenceFlow id="F04" sourceRef="Event_DocumentsMissing" targetRef="End_DocumentsMissingTemporary" />
     <bpmn:sequenceFlow id="F11" sourceRef="Call_CheckDocuments" targetRef="Task_RequestCreditCheck" />
     <bpmn:sequenceFlow id="F12" sourceRef="Task_RequestCreditCheck" targetRef="Event_CreditCheckFinished" />
-    <bpmn:sequenceFlow id="F13" sourceRef="Event_CreditCheckFinished" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F13" sourceRef="Event_CreditCheckFinished" targetRef="Task_DetermineRiskClass" />
+    <bpmn:sequenceFlow id="F14" sourceRef="Task_DetermineRiskClass" targetRef="Task_RecordRiskClass" />
+    <bpmn:sequenceFlow id="F14R" sourceRef="Task_RecordRiskClass" targetRef="Gw_RiskClass" />
+    <bpmn:sequenceFlow id="F15" name="low" sourceRef="Gw_RiskClass" targetRef="Gw_J1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${riskClass == "LOW"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F16" name="medium or high" sourceRef="Gw_RiskClass" targetRef="End_RiskAssessmentTemporary">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${riskClass == "MEDIUM" || riskClass == "HIGH"}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="End_RejectionTemporary" />
+    <bpmn:sequenceFlow id="F25" sourceRef="Gw_J1" targetRef="End_Temporary" />
   </bpmn:process>
   <bpmn:message id="Msg_CreditCheckFinished" name="Credit check finished" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
@@ -66,8 +109,29 @@
           <dc:Bounds x="288" y="462" width="75" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DetermineRiskClass_di" bpmnElement="Task_DetermineRiskClass">
+        <dc:Bounds x="760" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordRiskClass_di" bpmnElement="Task_RecordRiskClass">
+        <dc:Bounds x="900" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_RiskClass_di" bpmnElement="Gw_RiskClass" isMarkerVisible="true">
+        <dc:Bounds x="1040" y="375" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1037" y="351" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_J1_di" bpmnElement="Gw_J1" isMarkerVisible="true">
+        <dc:Bounds x="1150" y="375" width="50" height="50" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
-        <dc:Bounds x="772" y="382" width="36" height="36" />
+        <dc:Bounds x="1252" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_RiskAssessmentTemporary_di" bpmnElement="End_RiskAssessmentTemporary">
+        <dc:Bounds x="1047" y="490" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_RejectionTemporary_di" bpmnElement="End_RejectionTemporary">
+        <dc:Bounds x="1047" y="280" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RequestCreditCheck_di" bpmnElement="Task_RequestCreditCheck">
         <dc:Bounds x="520" y="360" width="100" height="80" />
@@ -103,7 +167,31 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F13_di" bpmnElement="F13">
         <di:waypoint x="708" y="400" />
-        <di:waypoint x="772" y="400" />
+        <di:waypoint x="760" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F14_di" bpmnElement="F14">
+        <di:waypoint x="860" y="400" />
+        <di:waypoint x="900" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F14R_di" bpmnElement="F14R">
+        <di:waypoint x="1000" y="400" />
+        <di:waypoint x="1040" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F15_di" bpmnElement="F15">
+        <di:waypoint x="1090" y="400" />
+        <di:waypoint x="1150" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F16_di" bpmnElement="F16">
+        <di:waypoint x="1065" y="425" />
+        <di:waypoint x="1065" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17">
+        <di:waypoint x="1065" y="375" />
+        <di:waypoint x="1065" y="316" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F25_di" bpmnElement="F25">
+        <di:waypoint x="1200" y="400" />
+        <di:waypoint x="1252" y="400" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
