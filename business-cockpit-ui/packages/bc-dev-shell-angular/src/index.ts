@@ -1,1 +1,3 @@
-export * from './generated/official-gui-api/index.js';
+export { startDevShell, type DevShellProps } from './startDevShell.js';
+export type { PartComponent } from './hostElements.js';
+export { parseAddress, addressOf } from '@acme/bc-module-host';

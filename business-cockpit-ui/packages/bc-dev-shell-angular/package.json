@@ -12,13 +12,28 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "generate": "openapi-ts -f ../../scripts/openapi-ts-dev-shell-client.config.mjs",
-    "build": "npm run generate && tsc -p ."
+    "build": "npm run generate && ngc -p ."
   },
   "dependencies": {
     "@acme/bc-module-kit": "0.1.0-SNAPSHOT",
-    "@acme/bc-theme": "0.1.0-SNAPSHOT"
+    "@acme/bc-theme": "0.1.0-SNAPSHOT",
+    "@acme/bc-module-host": "0.1.0-SNAPSHOT"
   },
   "peerDependencies": {
-    "@angular/core": "^20.0.0"
+    "@angular/core": "^20.0.0",
+    "@angular/common": "^20.0.0",
+    "@angular/platform-browser": "^20.0.0"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "2.9.8",
+    "@angular/build": "20.3.43",
+    "@angular/common": "20.3.35",
+    "@angular/compiler": "20.3.35",
+    "@angular/compiler-cli": "20.3.35",
+    "@angular/core": "20.3.35",
+    "@angular/platform-browser": "20.3.35",
+    "rxjs": "7.8.2",
+    "tslib": "2.8.1",
+    "vite": "^8.3.8"
   }
 }

@@ -1,0 +1,122 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const reviewFormFile = fileURLToPath(new URL('../test-app/module/review-form.ts', import.meta.url));
+// The drop-down is searchable, so it is a combobox whose entries open in a list.
+const choose = async (page: Page, label: string, entry: string) => {
+  await page.getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: entry, exact: true }).click();
+};
+const heading = (page: Page) => page.getByTestId('form-heading');
+
+test('DS-003 the dev shell shows the user task the simulator reports, not sample data', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(heading(page)).toHaveText('Review: Review the contract');
+  await expect(page.getByTestId('form-amount')).toHaveText('Amount 120');
+});
+
+test('DS-003 the drop-down lists the user tasks of the simulator, newest first, in blocks of 20', async ({ page }) => {
+  await page.goto('/tasks');
+  await page.getByRole('combobox', { name: 'User task' }).click();
+  // The language select has options too, so only the list of the drop-down counts.
+  const options = page.getByRole('listbox', { name: 'User task' }).getByRole('option');
+  await expect(options.nth(0)).toHaveText('Approve the contract');
+  await expect(options.nth(1)).toHaveText('Review the contract');
+  await expect(options).toHaveCount(20);
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(options).toHaveCount(22);
+  await expect(page.getByRole('button', { name: 'More' })).toBeHidden();
+});
+
+test('DS-004 the dev shell switches between user tasks, and between user tasks and cases', async ({ page }) => {
+  await page.goto('/tasks');
+  await choose(page, 'User task', 'Review the contract');
+  await expect(page).toHaveURL(/\/tasks\/task-review$/);
+  await expect(heading(page)).toHaveText('Review: Review the contract');
+
+  await choose(page, 'User task', 'Approve the contract');
+  await expect(page).toHaveURL(/\/tasks\/task-approve$/);
+  await expect(heading(page)).toHaveText('Approve: Approve the contract');
+
+  await page.getByRole('link', { name: 'Cases' }).click();
+  await expect(page).toHaveURL(/\/workflows$/);
+  await choose(page, 'Case', 'Contract 4711');
+  await expect(page).toHaveURL(/\/workflows\/case-1$/);
+  await expect(heading(page)).toHaveText('Case: Contract 4711');
+});
+
+test('DS-004 a user task without a form of the module gets a note, not a blank page', async ({ page }) => {
+  await page.goto('/tasks/task-filler-1');
+  await expect(page.getByRole('status')).toContainText('has no form for this user task');
+});
+
+test('DS-002 the component is drawn in a web component with a shadow root, imported from its source file', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  const host = page.locator('test-module-review--review-document--form');
+  await expect(host).toHaveCount(1);
+  expect(await host.evaluate((element) => element.shadowRoot?.mode)).toBe('open');
+  expect(await page.evaluate(() => import('/module/review-form.ts').then((module) => typeof module.ReviewForm))).toBe('function');
+});
+
+test.describe.serial('hot module replacement', () => {
+  let original: string;
+  test.beforeAll(() => {
+    original = readFileSync(reviewFormFile, 'utf8');
+  });
+  test.afterAll(() => writeFileSync(reviewFormFile, original));
+
+  test('DS-002 the dev server swaps the component while the developer types, without reloading the page', async ({ page }) => {
+    await page.goto('/tasks/task-review');
+    await expect(heading(page)).toHaveText('Review: Review the contract');
+    await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
+
+    writeFileSync(reviewFormFile, original.replace('Review: {', 'Reviewing: {'));
+
+    await expect(heading(page)).toHaveText('Reviewing: Review the contract');
+    expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  });
+});
+
+test('DS-005 the page of a user task has the header and the areas of the cockpit, and the theme of the design system', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto('/tasks/task-filler-20');
+  await expect(page.locator('header.dev-shell-bar').getByRole('link', { name: 'User tasks' })).toBeVisible();
+  const taskPage = page.getByTestId('task-page');
+  const body = taskPage.locator('[data-area="body"] > test-module-review--areas--body');
+  const information = taskPage.locator('.column [data-area="information"] > test-module-review--areas--information');
+  const actions = taskPage.locator('.column [data-area="actions"] > test-module-review--areas--actions');
+  await expect(body).toHaveCount(1);
+  await expect(information).toHaveCount(1);
+  await expect(actions).toHaveCount(1);
+  const [bodyBox, informationBox, actionsBox] = await Promise.all([body, information, actions].map((part) => part.boundingBox()));
+  expect(bodyBox!.x).toBeLessThan(informationBox!.x);
+  expect(informationBox!.y).toBeLessThan(actionsBox!.y);
+  expect(await taskPage.evaluate((element) => [getComputedStyle(element).display, getComputedStyle(element.querySelector('.body')!).overflowY, element.getBoundingClientRect().height])).toEqual(['flex', 'auto', 800 - 64]);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand-amber').trim())).toBe('#FFC000');
+  // The header is as high as the app bar of the cockpit and has a border below it.
+  expect(await page.locator('header.dev-shell-bar').evaluate((element) => [element.getBoundingClientRect().height, getComputedStyle(element).borderBottomWidth])).toEqual([64, '1px']);
+});
+
+test('DS-005 the page of a case has the same header and areas', async ({ page }) => {
+  await page.goto('/workflows/case-1');
+  await expect(page.locator('header.dev-shell-bar')).toBeVisible();
+  await expect(page.getByTestId('case-page').locator('[data-area="all"] > test-module-review--case--page')).toHaveCount(1);
+});
+
+test('DS-006 a toast of showNotification is shown in its level, and a sticky one stays until it is clicked away', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('notify').click();
+  await page.getByTestId('notify-sticky').click();
+  const saved = page.locator('.dev-shell-toast', { hasText: 'Saved' });
+  const sticky = page.locator('.dev-shell-toast', { hasText: 'Look here' });
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveAttribute('data-level', 'success');
+  await expect(sticky).toHaveAttribute('data-level', 'warning');
+  await page.clock.fastForward(10_000);
+  await expect(saved).toHaveCount(0);
+  await expect(sticky).toBeVisible();
+  await sticky.getByText('Look here').click();
+  await expect(sticky).toHaveCount(0);
+});

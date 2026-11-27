@@ -87,3 +87,9 @@ Default taken: claim, unclaim, assign and unassign show an info toast and resolv
 Which users and groups does the TypeScript simulator offer the dev shell?
 
 Default taken: `john` (ADMIN, RISK_ASSESSMENT), `jane` (RISK_ASSESSMENT), `joe` (ADMIN), as in the dev shell simulator of VanillaBP; the JWT secret is plain text in `e2e/simulator/src/simulator.ts`. `createSimulator(users)` takes other users.
+
+## Q-DRAFT-ANGULAR-DEV-SERVER (S71d)
+
+Which Vite plugin compiles Angular in the dev server of the Angular dev shell, so that the dev server swaps a component while typing?
+
+Default taken: `@analogjs/vite-plugin-angular` 2.9.8 with `liveReload: true` (AOT compile, Angular's component HMR), on Vite 8 and Angular 20.3. The newest Analog (3.0.0) was less than two weeks old. The shell source is compiled in `full` mode by the test app (alias to `src/index.ts`), the published `dist` is built by `ngc` in `partial` mode. Another plugin or `ng serve` changes `test-app/vite.config.ts` only.

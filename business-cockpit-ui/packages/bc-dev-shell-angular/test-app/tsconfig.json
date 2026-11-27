@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "outDir": "../dist-test-app" },
+  "include": ["../src", "."],
+  "exclude": ["vite.config.ts"],
+  "angularCompilerOptions": { "compilationMode": "full", "strictTemplates": true }
+}
