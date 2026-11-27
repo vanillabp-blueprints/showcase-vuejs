@@ -33,7 +33,7 @@ The full list is in `INTERVIEW.md`. These are the answers that shape the cockpit
 - 36 items are marked "not chosen" in `CHECKLIST.md`, because an interview answer rules them out: the avatars (PKG-058, BE-021, BE-022, BE-023, BE-029, NAV-023 to NAV-026), the dashboard (NAV-005, NAV-033, BE-030), the hosting `behind` (PKG-003, PKG-004, PKG-005 for `embedded`; PKG-012, PKG-013, PKG-060, AUTH-001 for `in-front`), the sub-lists (NAV-007, NAV-018), the page extension point (NAV-017, EXT-017), the live mode (ACT-014, LIVE-008, LIVE-009), the state markers (TL-027, WL-011), and PKG-038, BE-009, BE-015, BE-026, NAV-008, TL-026, TF-036, COL-014.
 - Two items are the wishes of the customer: CUST-001 (the theme switch in the menu) and CUST-002 (the primary filters of the task list).
 - Partial proofs, stated openly (the notes of `plan/S76.md` say more):
-  - PKG-036 and PKG-037: the download of the types library from the npm registry was never run, because the package is not published; the build uses `-Dbc-types.local`.
+  - PKG-036 and PKG-037: the build of the backend downloads the types library from no registry; it uses `-Dbc-types.local`. The package itself installs from the local Verdaccio (story S83).
   - PKG-011: the local Maven server writes no `maven-metadata.xml`.
   - BE-012: the compose file is validated by the check and was started by hand.
   - BE-018, BE-019, PKG-061: proven by README and file checks, not by running behaviour.
@@ -77,7 +77,7 @@ The cockpit library is `io.vanillabp.businesscockpit` as a snapshot, taken from 
 
 ## What is not available yet, or could not be finished
 
-- The download of the types library from npm and the publishing of the jars and packages were not run. Repositories are local only: a local file repository for Maven (`Q-MAVEN-REPOSITORY`) and a local registry for npm; no company repository is named.
+- The publishing of the jars to a company repository was not run, and nothing is published to npmjs.org. Repositories are local only: a local file repository for Maven (`Q-MAVEN-REPOSITORY`) and a local registry for npm, a Verdaccio from `docker-compose.yaml` in `business-cockpit-ui` (story S83; `npm run publish:npm`); no company repository is named.
 - The full end-to-end suite and the live test are slow and measure heap and frames; run them on a quiet machine.
 - Nothing else of the checklist was left out.
 
@@ -87,7 +87,7 @@ Tell me which of these you want; I did none of them.
 
 1. A build pipeline (CI pipeline) for both repositories, in the CI your organisation uses: build, unit tests, end-to-end tests, the nginx image and the jars.
 2. A coverage report over the unit tests and the end-to-end tests, with a limit the build checks.
-3. Publishing the UI jar, the types jar and the npm packages to the repositories of `Q-MAVEN-REPOSITORY` and `Q-NPM-SCOPE` (the scripts exist: `npm run publish:jars`, `npm publish --workspace <package>`).
+3. Publishing the UI jar, the types jar and the npm packages to the repositories of `Q-MAVEN-REPOSITORY` and `Q-NPM-SCOPE` (the scripts exist: `npm run publish:jars`; `npm run publish:npm` publishes into the local Verdaccio, and the same packages go to npmjs.org with `npm publish --workspace <package>` once you name the registry).
 4. Updating the dependencies automatically, with Renovate or Dependabot (`renovate.json` exists and is tested; it needs to be switched on in your repository host).
 5. Moving to the release version of the cockpit library once 1.0.0 is out (see "Version of the Cockpit library").
 

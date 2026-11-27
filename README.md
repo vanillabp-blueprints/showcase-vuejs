@@ -270,10 +270,23 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
 
 8. Develop the user interface with hot reload instead of the nginx image: stop the container (`docker rm -f business-cockpit-ui`), start the backend with the profiles `local,ui-dev-server` (after `. ./local-ports.sh`), run `npm run dev` in `business-cockpit-ui` (the dev server listens on 0.0.0.0; its hot reload connects to port 5173 + `$HOST_PORTOFFSET`), and open http://localhost:8080 (outside: 8080 + offset).
 
-9. Stop everything. Press `Ctrl+C` in the terminals of the backend and of the application, then:
+9. Publish the npm packages into a local registry (optional; needed only to try them the way a consumer installs them). A Verdaccio runs from the compose file of the UI repository on port 4873 and passes every other package through from npmjs.org. Inside the dev container, 4873 is not published to the host yet. Once the devcontainer publishes it (`-p 34873:4873` in the `runArgs` of `.devcontainer/devcontainer.json`), the registry is at `http://localhost:<4873 + HOST_PORTOFFSET>` (34873 with the offset 30000) from outside. The packages must be built (step 1):
+
+   ```sh
+   cd $WS/business-cockpit-ui
+   cp -n .npmrc.example .npmrc   # Git ignores .npmrc; the publish script logs in as admin itself
+   docker compose up -d
+   timeout 120 bash -c 'until curl -sf http://localhost:4873/-/ping >/dev/null; do sleep 3; done'
+   npm run publish:npm
+   ```
+
+   A project that uses the packages has the same two lines in its own `.npmrc` (`.npmrc.example`). Publishing the same version again fails, because the registry keeps a version for good; bump it with `npm run set-version <version>`, run `npm run unpublish:npm`, or empty the registry with `docker compose down -v`. Nothing goes to npmjs.org.
+
+10. Stop everything. Press `Ctrl+C` in the terminals of the backend and of the application, then:
 
    ```sh
    docker rm -f business-cockpit-ui
+   (cd $WS/business-cockpit-ui && docker compose down -v)
    cd $WS/business-cockpit-backend
    docker compose down
    ```

@@ -1,0 +1,4 @@
+@acme:registry=http://localhost:4873/
+# The line for the token, as decided in Q-NPM-SCOPE. Verdaccio 7 answers 401 to every request that carries a token
+# it did not issue (reads included), so it stays off. `npm run publish:npm` logs in as admin/admin by itself.
+# //localhost:4873/:_authToken=fake

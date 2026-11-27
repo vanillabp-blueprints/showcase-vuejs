@@ -26,6 +26,8 @@
     "test:modules": "node --test e2e/modules/test/*.test.mjs",
     "set-version": "node scripts/set-version.mjs",
     "publish:jars": "node jars/publish-jars.mjs",
+    "publish:npm": "node scripts/publish-npm.mjs",
+    "unpublish:npm": "node scripts/publish-npm.mjs --unpublish",
     "local:maven-repository": "node jars/local-maven-repository.mjs"
   },
   "devDependencies": {

@@ -10,3 +10,4 @@ e2e/live/blueprints
 dist-test-app
 dist-app-angular
 dist-app-angular-build
+.npmrc

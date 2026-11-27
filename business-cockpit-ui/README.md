@@ -17,8 +17,33 @@ To run the whole cockpit and try it by hand, see the section "Trying it by hand"
 `npm run publish:jars` uploads the jars (the UI jar, the OpenAPI and types jars) into a Maven repository:
 `MAVEN_REPOSITORY_URL`, `MAVEN_REPOSITORY_USERNAME` and `MAVEN_REPOSITORY_PASSWORD` name it (no user means
 no credentials). `npm run local:maven-repository` starts a small one on `http://127.0.0.1:8082/` for a
-developer's machine. The npm packages of the types library and the module kit are published with
-`npm publish --workspace <package>` after `npm run set-version`.
+developer's machine.
+
+### The npm packages, into a local Verdaccio
+
+The npm packages (`@acme/bc-types`, `bc-module-kit`, `bc-module-host`, `bc-theme` and the three dev shells)
+are published into a local registry, a Verdaccio. `@acme/bc-ui` is private and is never published. Nothing goes to npmjs.org.
+
+1. `cp -n .npmrc.example .npmrc`. The file holds `@acme:registry=http://localhost:4873/` and the line
+   `//localhost:4873/:_authToken=fake` as a comment; Git ignores `.npmrc`. Verdaccio 7 answers 401 to every request,
+   reads included, that carries a token it did not issue, so the `fake` line stays off. The publish script logs in
+   as `admin` (password `admin`) and uses the token Verdaccio gives it. For the same reason a token line for
+   `//localhost:4873/` in your user `~/.npmrc` makes every install from the registry fail with E401.
+2. `docker compose up -d` starts Verdaccio (`docker-compose.yaml`; `docker/verdaccio/Dockerfile` adds the plugin `verdaccio-auth-memory` to
+   `verdaccio/verdaccio:7.1.0`; config in `docker/verdaccio/config.yaml`) on port 4873. Wait until `curl -sf http://localhost:4873/-/ping` answers.
+   The storage is a named volume, so `docker compose down -v` empties the registry.
+3. `npm run build`, then `npm run publish:npm`. The script publishes every public workspace package in
+   dependency order, with the versions as they are (`NPM_REGISTRY_URL` names another registry).
+4. A project that installs them has the two lines of `.npmrc.example` in its own `.npmrc`. Packages that are
+   not `@acme` or `@vanillabp` come through from npmjs.org.
+
+The registry keeps a published version for good: publishing the same version again fails with a message that names the way out.
+Bump the version (`npm run set-version <version>`), or remove the versions with `npm run unpublish:npm`
+(`npm unpublish <name>@<version> --registry http://localhost:4873`), or empty the registry with `docker compose down -v`.
+
+Inside the dev container, port 4873 is not forwarded to the host yet. When the devcontainer publishes it
+(`-p 34873:4873` in the `runArgs` of `.devcontainer/devcontainer.json`), the registry is reachable from outside at
+4873 + `$HOST_PORTOFFSET`, for example `http://localhost:34873` with the offset 30000. Publishing to npmjs.org stays an offered next step (`HANDOVER.md`).
 
 The backend repository `business-cockpit-backend` takes the UI jar as a dependency, so build this
 repository first.
