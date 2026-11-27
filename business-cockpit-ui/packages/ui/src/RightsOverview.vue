@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { User } from './generated/official-gui-api';
 import { rightsOfUser, type RightsOfUser } from './rightsOfUser';
 import { givenByTheOrganisation, type RightRow } from './rightsTables';
@@ -16,15 +16,85 @@ watch(isOpen, async (opened) => {
   if (opened && !rights.value) rights.value = await rightsOfUser();
 });
 
+const name = useTemplateRef<HTMLElement>('name');
+const card = ref<{ $el: HTMLElement }>();
+
+const closeDelayInMilliseconds = 150;
+let closing: ReturnType<typeof setTimeout> | undefined;
+const open = () => {
+  clearTimeout(closing);
+  isOpen.value = true;
+};
+const closeSoon = () => {
+  clearTimeout(closing);
+  closing = setTimeout(() => (isOpen.value = false), closeDelayInMilliseconds);
+};
+
+// A tap sends mouse and focus events as well; they would open what the tap toggles, so a touch decides alone.
+// Returning the focus to the name after Escape must not open the overview again either.
+let isTouching = false;
+let isReturningFocus = false;
+const openUnlessDecidedElsewhere = () => {
+  if (!isTouching && !isReturningFocus) open();
+};
+const closeSoonUnlessTouching = () => {
+  if (!isTouching) closeSoon();
+};
+const toggleOnTouch = (event: PointerEvent) => {
+  if (event.pointerType !== 'touch') return;
+  isTouching = true;
+  isOpen.value = !isOpen.value;
+};
+const forgetTouch = () => setTimeout(() => (isTouching = false), 500);
+
+const isInsideOverview = (target: EventTarget | null) => target instanceof Node && !!card.value?.$el.contains(target);
+const closeWhenFocusLeavesBoth = ({ relatedTarget }: FocusEvent) => {
+  if (relatedTarget !== name.value && !isInsideOverview(relatedTarget)) isOpen.value = false;
+};
+const moveFocusIntoOverview = async (event: KeyboardEvent) => {
+  if (!isOpen.value) return;
+  event.preventDefault();
+  await nextTick();
+  card.value?.$el.focus();
+};
+const closeAndFocusName = () => {
+  isOpen.value = false;
+  isReturningFocus = true;
+  name.value?.focus({ preventScroll: true });
+  isReturningFocus = false;
+};
+
 const kindOf = (row: RightRow): string => (row.kind === 'role' ? texts().kindRole : texts().kindRight);
 const givenByOf = (row: RightRow): string => (row.givenBy === givenByTheOrganisation ? texts().givenByOrganisation : row.givenBy);
 </script>
 
 <template>
-  <span class="name" data-testid="user-short-name">
+  <span
+    ref="name"
+    class="name"
+    tabindex="0"
+    data-testid="user-short-name"
+    @mouseenter="openUnlessDecidedElsewhere"
+    @mouseleave="closeSoonUnlessTouching"
+    @focus="openUnlessDecidedElsewhere"
+    @focusout="closeWhenFocusLeavesBoth"
+    @pointerdown.passive="toggleOnTouch"
+    @pointerup.passive="forgetTouch"
+    @keydown.tab.exact="moveFocusIntoOverview"
+    @keydown.esc="closeAndFocusName"
+  >
     {{ shortFormOf(props.user) }}
-    <v-menu v-model="isOpen" activator="parent" open-on-hover :open-on-click="false" location="bottom end" :close-delay="150">
-      <v-card class="overview" data-testid="rights-overview">
+    <v-menu v-model="isOpen" activator="parent" :open-on-click="false" location="bottom end">
+      <v-card
+        ref="card"
+        class="overview"
+        tabindex="-1"
+        data-testid="rights-overview"
+        @mouseenter="open"
+        @mouseleave="closeSoon"
+        @focusout="closeWhenFocusLeavesBoth"
+        @keydown.esc.stop="closeAndFocusName"
+      >
         <div class="head">
           <UserBadge :user="props.user" test-id="rights-badge" />
           <h2>{{ texts().rightsTitle }}</h2>

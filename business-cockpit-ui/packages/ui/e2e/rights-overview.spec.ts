@@ -181,3 +181,58 @@ test('NAV-030 the names stay as they are, the title, the sentence, the columns a
     ['Orders.View', 'Recht', 'User'],
   ]);
 });
+
+test('NAV-035 the overview opens when the name gets the focus, the focus moves into it, Escape closes it and returns the focus', async ({ page }) => {
+  await open(page, orders);
+  await page.getByTestId('user-short-name').focus();
+  await expect(overview(page).locator('table')).toBeVisible();
+
+  await page.keyboard.press('Tab');
+  await expect(overview(page)).toBeFocused();
+  await expect(overview(page)).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(overview(page)).toBeHidden();
+  await expect(page.getByTestId('user-short-name')).toBeFocused();
+});
+
+test('NAV-035 the overview closes when the focus leaves both the name and the overview', async ({ page }) => {
+  await open(page, orders);
+  await page.getByTestId('user-short-name').focus();
+  await expect(overview(page).locator('table')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(overview(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(overview(page)).toBeHidden();
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('NAV-035 a tap on the name opens and closes the overview and a tap outside closes it', async ({ page }) => {
+    await open(page, orders);
+    await page.getByTestId('user-short-name').tap();
+    await expect(overview(page).locator('table')).toBeVisible();
+    await page.getByTestId('user-short-name').tap();
+    await expect(overview(page)).toBeHidden();
+    await page.getByTestId('user-short-name').tap();
+    await expect(overview(page).locator('table')).toBeVisible();
+    await page.touchscreen.tap(5, 300);
+    await expect(overview(page)).toBeHidden();
+  });
+});
+
+test('NAV-036 a group of the organisation has its row in every module with an entry for it, one without an entry stands in a first table', async ({ page }) => {
+  await open(page, {
+    givenByOrganisation: ['Clerks', 'Visitors'],
+    modules: [
+      { workflowModuleId: 'billing', entries: [{ group: 'Clerks', givenByOrganisation: true, targets: ['Billing.Read'] }] },
+      { workflowModuleId: 'orders', entries: [{ group: 'Clerks', givenByOrganisation: true, targets: ['Orders.View'] }] },
+    ],
+  });
+  await page.getByTestId('user-short-name').hover();
+  await expect(overview(page).locator('table')).toHaveCount(3);
+  expect(await rowsOf(page, 0)).toEqual([['Visitors', 'Role', 'Organisation']]);
+  expect(await rowsOf(page, 1)).toEqual([['Clerks', 'Role', 'Organisation'], ['Billing.Read', 'Right', 'Clerks']]);
+  expect(await rowsOf(page, 2)).toEqual([['Clerks', 'Role', 'Organisation'], ['Orders.View', 'Right', 'Clerks']]);
+});
