@@ -27,7 +27,7 @@ export type Change = { method: string; path: string; query: Record<string, strin
 export const answerTheCockpit = async (page: Page | BrowserContext, tasks: object[]) => {
   const changes: Change[] = [];
   const searched: string[] = [];
-  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: route.request().method() === 'PUT' ? 204 : 404 }));
   await page.route('**/gui/api/v1/app/info', (route) =>
     route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0', additionalProperties: { languages: 'en,de,fr,es' } } }));
   await page.route('**/gui/api/v1/app/current-user', (route) => route.fulfill({ json: clara }));

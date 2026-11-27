@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, task } from './cockpitAnswers';
 
 type Configuration = { globalAllViaMedium?: Record<string, boolean>; perWorkflow?: Record<string, { none?: boolean; allViaMedium?: Record<string, boolean> }> };

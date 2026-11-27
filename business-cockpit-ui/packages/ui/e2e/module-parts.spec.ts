@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit } from './cockpitAnswers';
 import { moduleIds, serveTheModules } from './modulesServed';
 
@@ -141,7 +142,8 @@ test('EXT-035 a visual entry loads when its web component is about to be shown, 
   expect(afterDrawing).not.toContain(visualFileOf('react-module', 'HeaderElements'));
 });
 
-test('EXT-036 EXT-037 a web component not defined in time shows a note naming the module, the entry and the component, and the console says the same', async ({ page }) => {
+test('EXT-036 EXT-037 a web component not defined in time shows a note naming the module, the entry and the component, and the console says the same', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/never-defined" within 10 seconds/);
   test.setTimeout(40_000);
   const messages: string[] = [];
   page.on('console', (message) => messages.push(message.text()));
@@ -196,7 +198,8 @@ test('EXT-037 a visual entry shows its own loading state, and a failed load of i
   await expect(page.getByTestId('part-loading')).toHaveCount(0);
 });
 
-test('EXT-037 an element which cannot be created shows a note naming the module and the web component', async ({ page }) => {
+test('EXT-037 an element which cannot be created shows a note naming the module and the web component', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/cannot be created/);
   await page.addInitScript(() => {
     const create = Document.prototype.createElement;
     Document.prototype.createElement = function (name: string, ...rest: [ElementCreationOptions?]) {

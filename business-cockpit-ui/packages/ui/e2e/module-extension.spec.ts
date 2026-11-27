@@ -1,4 +1,5 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit } from './cockpitAnswers';
 import { registryEntryOf, serveTheModules } from './modulesServed';
 

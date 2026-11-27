@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { THEME_TOKENS } from '@acme/bc-types';
 import { answerTheCockpit } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';

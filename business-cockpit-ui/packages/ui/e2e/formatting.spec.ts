@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { dateFormatterOf, numberFormatterOf } from '../src/formatting';
 
 const clara = { id: 'clara.clerk', display: 'Clara Clerk', groups: [] };

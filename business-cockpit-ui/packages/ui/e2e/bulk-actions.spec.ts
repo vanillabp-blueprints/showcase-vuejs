@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
 
 const ended = { endedAt: '2026-01-02T08:00:00Z' };

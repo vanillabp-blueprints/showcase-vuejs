@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { defaultUsers } from '../../../e2e/simulator/src/simulator.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+// One test rewrites the source of the module to see the hot reload, so the tests of this file must not run side by side.
+test.describe.configure({ mode: 'default' });
 
 const memorySettingsFile = fileURLToPath(new URL('../../bc-module-host/src/devShell/memorySettings.ts', import.meta.url));
 const reviewFormFile = fileURLToPath(new URL('../test-app/module/ReviewForm.vue', import.meta.url));
@@ -165,7 +169,7 @@ test('DS-010 the dev server forwards /official-api and /dev-shell to the simulat
   expect(modules.ok()).toBe(true);
   expect(await modules.json()).toHaveProperty('modules');
   const users = await request.get('/dev-shell/user/all');
-  expect((await users.json()).map((user: { id: string }) => user.id)).toEqual(['john', 'jane', 'joe']);
+  expect((await users.json()).map((user: { id: string }) => user.id)).toEqual(defaultUsers.map((user) => user.id));
   const fromModule = await request.get('/wm/test-module/greeting');
   expect(await fromModule.text()).toBe('hello from the workflow module');
 });
@@ -190,7 +194,7 @@ test('DS-011 the part gets the user of the simulator as currentUser, with the gr
   await page.goto('/tasks/task-review');
   await expect(page.getByTestId('form-user')).toHaveText('User nobody');
   await chooseUser(page, 'john');
-  await expect(page.getByTestId('form-user')).toHaveText('User john groups ADMIN,RISK_ASSESSMENT');
+  await expect(page.getByTestId('form-user')).toHaveText('User john groups ADMIN,RISK_ASSESSMENT,CUSTOMER_SERVICE');
 });
 
 const chooseUser = async (page: import('@playwright/test').Page, name: string) => {
@@ -203,7 +207,7 @@ const subjectOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1],
 test('DS-012 the dev shell offers the users of the simulator', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await page.locator('.dev-shell-user').click();
-  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', 'john', 'jane', 'joe']);
+  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', ...defaultUsers.map((user) => user.id)]);
 });
 
 test('DS-012 picking a user sets a real JWT cookie, switching changes it, deselecting removes it', async ({ page }) => {
@@ -321,7 +325,7 @@ test('DS-022 the start page leads to each part and each extension point, and off
   await expect(startLink(page, 'Columns of the lists')).toHaveAttribute('href', '/columns');
   await expect(startLink(page, 'Header')).toBeVisible();
   await page.locator('.dev-shell-user').click();
-  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', 'john', 'jane', 'joe']);
+  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', ...defaultUsers.map((user) => user.id)]);
 });
 
 test('DS-022 the page of a part has the id of the user task or the case in its address', async ({ page }) => {

@@ -81,8 +81,8 @@
       ]
     },
     {
-      "name": "kc-admin-api",
-      "description": "Lets the token of the directory client reach the admin API of Keycloak",
+      "name": "roles",
+      "description": "The roles of the user in the token, which the admin REST API of Keycloak reads from the token of the directory client",
       "protocol": "openid-connect",
       "attributes": {
         "include.in.token.scope": "false",
@@ -90,13 +90,50 @@
       },
       "protocolMappers": [
         {
-          "name": "admin-api-audience",
+          "name": "client roles",
           "protocol": "openid-connect",
-          "protocolMapper": "oidc-audience-mapper",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
           "consentRequired": false,
           "config": {
-            "included.client.audience": "realm-management",
-            "id.token.claim": "false",
+            "multivalued": "true",
+            "user.attribute": "foo",
+            "access.token.claim": "true",
+            "claim.name": "resource_access.${client_id}.roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "user.attribute": "foo",
+            "access.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    },
+    {
+      "name": "kc-admin-api",
+      "description": "Grants access to the Keycloak Admin REST API by adding its required audience to the token",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "admin-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-admin-api-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "lightweight.claim": "true",
+            "introspection.token.claim": "true",
             "access.token.claim": "true"
           }
         }
@@ -142,6 +179,7 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
       "defaultClientScopes": [
+        "roles",
         "kc-admin-api"
       ],
       "optionalClientScopes": []
@@ -149,12 +187,52 @@
   ],
   "groups": [
     {
-      "name": "clerks",
-      "path": "/clerks"
+      "name": "ADMIN",
+      "path": "/ADMIN"
+    },
+    {
+      "name": "CUSTOMER_SERVICE",
+      "path": "/CUSTOMER_SERVICE"
+    },
+    {
+      "name": "LOAN_APPROVAL",
+      "path": "/LOAN_APPROVAL"
+    },
+    {
+      "name": "LOAN_APPROVAL_APPROVE_LOAN",
+      "path": "/LOAN_APPROVAL_APPROVE_LOAN"
+    },
+    {
+      "name": "LOAN_APPROVAL_ASSESS_RISK",
+      "path": "/LOAN_APPROVAL_ASSESS_RISK"
+    },
+    {
+      "name": "LOAN_APPROVAL_CALL_CUSTOMER",
+      "path": "/LOAN_APPROVAL_CALL_CUSTOMER"
+    },
+    {
+      "name": "LOAN_APPROVAL_CHANGE_ADVISOR",
+      "path": "/LOAN_APPROVAL_CHANGE_ADVISOR"
+    },
+    {
+      "name": "LOAN_APPROVAL_REQUEST_LOAN",
+      "path": "/LOAN_APPROVAL_REQUEST_LOAN"
+    },
+    {
+      "name": "LOAN_APPROVAL_USERS",
+      "path": "/LOAN_APPROVAL_USERS"
     },
     {
       "name": "LOAN_OFFICERS",
       "path": "/LOAN_OFFICERS"
+    },
+    {
+      "name": "RISK_ASSESSMENT",
+      "path": "/RISK_ASSESSMENT"
+    },
+    {
+      "name": "clerks",
+      "path": "/clerks"
     }
   ],
   "users": [
@@ -167,6 +245,193 @@
           "view-users"
         ]
       }
+    },
+    {
+      "username": "john",
+      "enabled": true,
+      "email": "john@doe.com",
+      "emailVerified": true,
+      "firstName": "John",
+      "lastName": "Doe",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "john",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/ADMIN",
+        "/RISK_ASSESSMENT",
+        "/CUSTOMER_SERVICE"
+      ]
+    },
+    {
+      "username": "jane",
+      "enabled": true,
+      "email": "jane@doe.com",
+      "emailVerified": true,
+      "firstName": "Jane",
+      "lastName": "Doe",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "jane",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/RISK_ASSESSMENT",
+        "/LOAN_OFFICERS",
+        "/LOAN_APPROVAL"
+      ]
+    },
+    {
+      "username": "joe",
+      "enabled": true,
+      "email": "joe@doe.com",
+      "emailVerified": true,
+      "firstName": "Joe",
+      "lastName": "Doe",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "joe",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/ADMIN"
+      ]
+    },
+    {
+      "username": "mary",
+      "enabled": true,
+      "email": "mary@doe.com",
+      "emailVerified": true,
+      "firstName": "Mary",
+      "lastName": "Doe",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "mary",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_USERS"
+      ]
+    },
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@example.com",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Advisor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "alice",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_REQUEST_LOAN",
+        "/LOAN_APPROVAL_CALL_CUSTOMER"
+      ]
+    },
+    {
+      "username": "erin",
+      "enabled": true,
+      "email": "erin@example.com",
+      "emailVerified": true,
+      "firstName": "Erin",
+      "lastName": "Advisor",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "erin",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_REQUEST_LOAN",
+        "/LOAN_APPROVAL_CALL_CUSTOMER"
+      ]
+    },
+    {
+      "username": "lea",
+      "enabled": true,
+      "email": "lea@example.com",
+      "emailVerified": true,
+      "firstName": "Lea",
+      "lastName": "Lead",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "lea",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_CHANGE_ADVISOR"
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@example.com",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Risk",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "bob",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_ASSESS_RISK"
+      ]
+    },
+    {
+      "username": "carol",
+      "enabled": true,
+      "email": "carol@example.com",
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Risk",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "carol",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_ASSESS_RISK",
+        "/LOAN_APPROVAL_APPROVE_LOAN"
+      ]
+    },
+    {
+      "username": "dave",
+      "enabled": true,
+      "email": "dave@example.com",
+      "emailVerified": true,
+      "firstName": "Dave",
+      "lastName": "Approver",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dave",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_APPROVAL_APPROVE_LOAN"
+      ]
     },
     {
       "username": "clerk",

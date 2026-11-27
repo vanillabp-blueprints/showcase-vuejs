@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, rowsOf, task } from './cockpitAnswers';
 import { moduleIds, serveTheModules } from './modulesServed';
 
@@ -112,4 +113,33 @@ test('EXT-029 one page shows parts of a React and an Angular module in a Vue coc
   expect(texts.sort()).toEqual(['Onboarding open', 'Start ride']);
   const cockpit = await page.evaluate(() => ({ vue: !!document.querySelector('[data-v-app]') }));
   expect(cockpit.vue).toBe(true);
+});
+
+test('EXT-054 an answer of the registry which is no list of modules is reported with a clear message, and the cockpit still works', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/The registry of the workflow modules did not answer with a list of modules/);
+  await answerTheCockpit(page, [task('a')]);
+  await page.route('**/gui/api/v1/workflow-module', (route) => route.fulfill({ json: { unexpected: true } }));
+  const errors: string[] = [];
+  page.on('console', (message) => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text()); });
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect.poll(() => errors).toEqual([expect.stringContaining('did not answer with a list of modules')]);
+});
+
+test('EXT-055 a request for the registry which the browser breaks off by leaving the page is no console error', async ({ page }) => {
+  await answerTheCockpit(page, [task('a')]);
+  let asked = 0;
+  let leftBehind = () => {};
+  // The first page never gets an answer; the browser breaks its request off when the page is left.
+  await page.route('**/gui/api/v1/workflow-module', async (route) => {
+    asked += 1;
+    if (asked === 1) await new Promise<void>((done) => { leftBehind = done; });
+    else await route.fulfill({ json: { modules: [] } });
+  });
+  await page.goto('/tasks');
+  await expect.poll(() => asked).toBe(1);
+  await page.goto('/tasks/a');
+  await expect.poll(() => asked).toBe(2);
+  await page.waitForTimeout(300);
+  leftBehind();
 });

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, berta, clara, rowOfTask, rowsOf, task } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
 import { names } from '../../../e2e/modules/vue-module/src/names.js';
@@ -360,7 +361,8 @@ for (const [what, pattern] of [['the data entry', dataEntry], ['the visual entry
   });
 }
 
-test('TF-026 a web component not defined in time shows a note naming module, entry and web component', async ({ page }) => {
+test('TF-026 a web component not defined in time shows a note naming module, entry and web component', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/ApproveLoanForm does not define the web component .* within 10 seconds/);
   test.setTimeout(40_000);
   await answerTasks(page, [loanTask('t1')]);
   await page.route(loanEntry, (route) => route.fulfill({ body: 'export {};', contentType: 'text/javascript' }));

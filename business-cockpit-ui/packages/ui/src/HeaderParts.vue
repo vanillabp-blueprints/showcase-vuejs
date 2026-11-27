@@ -65,7 +65,10 @@ const askAgain = (workflowModuleId: string) => {
 let stopListening = () => {};
 onMounted(async () => {
   stopListening = onNewBuildOfModule(askAgain);
-  await registerTheModules().catch((error: Error) => console.error(error.message));
+  // The browser breaks off a request when the page is left, which is no failure of the registry.
+  let leaving = false;
+  addEventListener('pagehide', () => { leaving = true; });
+  await registerTheModules().catch((error: Error) => { if (!leaving) console.error(error.message); });
   moduleHost.registeredIds().forEach((workflowModuleId) => void askModule(workflowModuleId));
 });
 onBeforeUnmount(() => {

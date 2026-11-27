@@ -22,6 +22,11 @@ export const createSettingsService = (
   const cache = new Map<string, Promise<unknown>>();
   const waitingWrites = new Map<string, ReturnType<typeof setTimeout>>();
 
+  // The value stays in the cache for this visit; a write the server refused is a warning, not an uncaught error.
+  const write = (key: string, value: unknown): void => {
+    endpoints.write(key, value).catch((failure: unknown) => console.warn(`The setting ${key} was not saved:`, failure));
+  };
+
   const get = async (key: string): Promise<unknown> => {
     refuseKeyWithDot(key);
     if (!cache.has(key)) cache.set(key, endpoints.read(key));
@@ -31,7 +36,7 @@ export const createSettingsService = (
   const set = (key: string, value: unknown): void => {
     refuseKeyWithDot(key);
     cache.set(key, Promise.resolve(value));
-    void endpoints.write(key, value);
+    write(key, value);
   };
 
   // A change which comes often, like a column width while dragging, is written when it has stopped.
@@ -41,7 +46,7 @@ export const createSettingsService = (
     clearTimeout(waitingWrites.get(key));
     waitingWrites.set(key, setTimeout(() => {
       waitingWrites.delete(key);
-      void endpoints.write(key, value);
+      write(key, value);
     }, quietMilliseconds));
   };
 

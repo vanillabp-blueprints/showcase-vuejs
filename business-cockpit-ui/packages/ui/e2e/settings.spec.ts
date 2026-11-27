@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createSettingsService, settingKeyOf, type SettingsEndpoints } from '../src/settingsService';
 
@@ -76,4 +76,27 @@ test('SET-006 a change that comes often is written once, when it has stopped', a
   expect(await service.get(key)).toBe(140);
   expect(calls.written).toEqual([]);
   await expect.poll(() => calls.written).toEqual([[key, 140]]);
+});
+
+test('SET-007 a refused write keeps the value in the cache and is no uncaught error', async () => {
+  const lost: unknown[] = [];
+  const collect = (reason: unknown) => lost.push(reason);
+  process.on('unhandledRejection', collect);
+  try {
+    const service = createSettingsService({ read: async () => undefined, write: async () => { throw { message: '', status: 404 }; } }, 10);
+    const warn = console.warn;
+    console.warn = () => undefined;
+    try {
+      service.set('bc:a', 1);
+      service.setWhileChanging('bc:b', 2);
+      await new Promise((done) => setTimeout(done, 100));
+    } finally {
+      console.warn = warn;
+    }
+    expect(lost).toEqual([]);
+    expect(await service.get('bc:a')).toBe(1);
+    expect(await service.get('bc:b')).toBe(2);
+  } finally {
+    process.off('unhandledRejection', collect);
+  }
 });

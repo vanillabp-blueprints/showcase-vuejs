@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, berta, clara, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
 
 // The cockpit refuses every change of tasks with one status; later routes win over the shared answers.

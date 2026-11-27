@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, clara } from './cockpitAnswers';
 import { registryEntryOf, serveTheModules } from './modulesServed';
 
@@ -59,7 +60,8 @@ test('EXT-048 after a new build with new names the next part comes from it witho
   expect(await page.evaluate(() => (window as unknown as { stillTheSamePage?: boolean }).stillTheSamePage)).toBe(true);
 });
 
-test('EXT-049 a new build which answers with a name an earlier build defined loads nothing, shows a note with a reload button and writes to the console', async ({ page }) => {
+test('EXT-049 a new build which answers with a name an earlier build defined loads nothing, shows a note with a reload button and writes to the console', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/defined by an earlier build/);
   const messages: string[] = [];
   page.on('console', (message) => messages.push(message.text()));
   const requested: string[] = [];
@@ -143,7 +145,8 @@ test('EXT-051 a module without a manifest has no parts and its manifest is not a
   expect(manifestReads).toHaveLength(1);
 });
 
-test('EXT-052 a module whose data entry exports no function of the expected name is loaded, shows nothing and the console names the module', async ({ page }) => {
+test('EXT-052 a module whose data entry exports no function of the expected name is loaded, shows nothing and the console names the module', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/exports no function/);
   const messages: string[] = [];
   page.on('console', (message) => message.type() === 'error' && messages.push(message.text()));
   const { open } = await openTheCockpit(page);
@@ -158,7 +161,8 @@ test('EXT-052 a module whose data entry exports no function of the expected name
   expect(messages.some((text) => text.includes('react-module'))).toBe(true);
 });
 
-test('EXT-053 two modules of the registry with the same prefix cause a warning in the console which names both', async ({ page }) => {
+test('EXT-053 two modules of the registry with the same prefix cause a warning in the console which names both', async ({ page, expectConsoleError }) => {
+  expectConsoleError(/same prefix/);
   const warnings: string[] = [];
   page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
   const { open } = await openTheCockpit(page);

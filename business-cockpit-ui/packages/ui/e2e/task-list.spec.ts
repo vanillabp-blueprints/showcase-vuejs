@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const clara = { id: 'clara.clerk', display: 'Clara Clerk', displayShort: 'C. Clerk', email: 'clara@acme.test', groups: [] };
 const berta = { id: 'berta.boss', display: 'Berta Boss', displayShort: 'B. Boss', email: 'berta@acme.test' };
@@ -324,10 +325,11 @@ test('TL-005 the primary filter last chosen is used again, the header counts kee
   const again = await answerTheCockpit(page, [task('t1')], [], { settings: { 'bc:primaryFilter:all-tasks': 'ClosedTasksOnly' } });
   await page.reload();
   await expect(statusLineOf(page).getByRole('button', { name: /^Closed/ })).toHaveAttribute('aria-pressed', 'true');
-  expect(modesOf(again.all)).toEqual(['ClosedTasksOnly']);
-  const toggleModes = again.counts.flatMap(({ filters }) => filters.filter(({ key, mode }) => key === 'toggle' && mode !== 'InProgress').map(({ mode }) => mode));
-  expect(toggleModes.length).toBeGreaterThan(0);
-  expect(new Set(toggleModes)).toEqual(new Set(['OpenTasksWithoutFollowUp']));
+  // The button is pressed from the saved setting before the list and the counts are asked, so wait for the requests.
+  await expect.poll(() => modesOf(again.all)).toEqual(['ClosedTasksOnly']);
+  const toggleModesOf = () => again.counts.flatMap(({ filters }) => filters.filter(({ key, mode }) => key === 'toggle' && mode !== 'InProgress').map(({ mode }) => mode));
+  await expect.poll(() => toggleModesOf().length).toBeGreaterThan(0);
+  expect(new Set(toggleModesOf())).toEqual(new Set(['OpenTasksWithoutFollowUp']));
 });
 
 test('TL-006 the status line shows a legend for new, changed and removed rows and for completed, cancelled and suspended rows', async ({ page }) => {

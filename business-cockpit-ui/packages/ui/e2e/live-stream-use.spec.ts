@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { readdirSync, readFileSync } from 'node:fs';
 import { answerTheCockpit, clara, rowOfTask, rowsOf, task } from './cockpitAnswers';
 import { answerTheUpdates } from './updateStream';

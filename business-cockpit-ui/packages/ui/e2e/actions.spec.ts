@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
 
 const isBold = (row: ReturnType<typeof rowsOf>) => row.evaluate((element) => Number(getComputedStyle(element).fontWeight) >= 600);

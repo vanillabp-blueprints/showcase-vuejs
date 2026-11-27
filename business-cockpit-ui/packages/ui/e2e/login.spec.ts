@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 const loginOfTheBackend = '/oauth2/authorization/keycloak';
 const clerk = { id: 'clerk', display: 'Clara Clerk', groups: [{ id: 'clerks', display: 'Clerks' }] };

@@ -25,7 +25,10 @@ const register = ({ id, uri }: WorkflowModule): void => {
 let registered: Promise<void> | undefined;
 
 export const registerTheModules = (): Promise<void> => {
-  registered ??= modulesApi.getWorkflowModules().then(({ modules }) => modules.forEach(register));
+  registered ??= modulesApi.getWorkflowModules().then((answer) => {
+    if (!Array.isArray(answer?.modules)) throw new Error('The registry of the workflow modules did not answer with a list of modules.');
+    answer.modules.forEach(register);
+  });
   return registered;
 };
 

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { type CDPSession, type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { rowsOf } from './cockpitAnswers';
 import { pagesAsked, type Listed } from './pagesAnswered';
 import { jumpTo, openList, wrapperOf } from './wheelCheck';

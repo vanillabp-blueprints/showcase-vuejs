@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
 
 test('TL-029 the tools stand in a toolbar above the rows, always shown, those on the selection disabled without one', async ({ page }) => {

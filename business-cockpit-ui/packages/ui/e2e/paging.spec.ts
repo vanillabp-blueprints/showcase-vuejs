@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { rowsOf } from './cockpitAnswers';
 import { answerPagesOf, pageSize, pagesAsked, rowHeight, scrollToRow } from './pagesAnswered';
 

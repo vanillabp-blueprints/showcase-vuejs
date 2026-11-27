@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, clara, task } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
 import { names } from '../../../e2e/modules/vue-module/src/names.js';
@@ -124,14 +125,12 @@ test('TF-013 the link from a task to its case opens the case page of the cockpit
   await expect(page.getByText('Loan of Ada')).toBeVisible();
 });
 
-test('NAV-004 a case page opened by its address in a new browser shows the case', async ({ browser }) => {
-  const context = await browser.newContext();
-  const page = await context.newPage();
+test('NAV-004 a case page opened by its address in a new browser shows the case', async ({ page }) => {
+  // Every test starts in a fresh context, with nothing of an earlier visit.
   await answerCases(page, [loanCase('w1')]);
   await page.goto('/workflows/w1');
   await expect(page).toHaveURL(/\/workflows\/w1$/);
   await expect(page.getByText('Loan of Ada')).toBeVisible();
-  await context.close();
 });
 
 const caseRequest = /\/gui\/api\/v1\/workflow\/w1(\?.*)?$/;

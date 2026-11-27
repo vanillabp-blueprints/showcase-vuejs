@@ -58,7 +58,7 @@ class ALoginAtKeycloakTest {
 
     private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.0.4").withReplicaSet();
 
-    private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.0.7")
+    private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
         .withCopyFileToContainer(
             MountableFile.forHostPath(Path.of("..", "keycloak", "realm.json").toAbsolutePath()),
             "/opt/keycloak/data/import/realm.json")

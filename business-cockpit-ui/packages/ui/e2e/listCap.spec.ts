@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { rowsOf } from './cockpitAnswers';
 import { answerPagesOf, pagesAsked, rowHeight } from './pagesAnswered';
 import { jumpTo, openList, wheelForTenSeconds, wrapperOf } from './wheelCheck';

@@ -51,10 +51,25 @@ const loginCookieName = 'bc';
 // The secret is in plain text: the token has the right shape, it protects nothing.
 const secretOfToken = 'dev-shell-simulator-secret';
 
+/**
+ * The users of the dev shell. keycloak/realm.json of the backend offers the same users, groups and passwords
+ * (the password equals the id), and a test compares both. They include the users which the blueprints name in their
+ * dev-shell-simulator.yaml files; a user of two blueprints has the groups of both.
+ */
 export const defaultUsers: PretendUser[] = [
-  { id: 'john', email: 'john@example.com', firstName: 'John', lastName: 'Doe', groups: ['ADMIN', 'RISK_ASSESSMENT'] },
-  { id: 'jane', email: 'jane@example.com', firstName: 'Jane', lastName: 'Doe', groups: ['RISK_ASSESSMENT'] },
-  { id: 'joe', email: 'joe@example.com', firstName: 'Joe', lastName: 'Doe', groups: ['ADMIN'] },
+  { id: 'john', email: 'john@doe.com', firstName: 'John', lastName: 'Doe', groups: ['ADMIN', 'RISK_ASSESSMENT', 'CUSTOMER_SERVICE'] },
+  { id: 'jane', email: 'jane@doe.com', firstName: 'Jane', lastName: 'Doe', groups: ['RISK_ASSESSMENT', 'LOAN_OFFICERS', 'LOAN_APPROVAL'] },
+  { id: 'joe', email: 'joe@doe.com', firstName: 'Joe', lastName: 'Doe', groups: ['ADMIN'] },
+  { id: 'mary', email: 'mary@doe.com', firstName: 'Mary', lastName: 'Doe', groups: ['LOAN_APPROVAL_USERS'] },
+  { id: 'alice', email: 'alice@example.com', firstName: 'Alice', lastName: 'Advisor', groups: ['LOAN_APPROVAL_REQUEST_LOAN', 'LOAN_APPROVAL_CALL_CUSTOMER'] },
+  { id: 'erin', email: 'erin@example.com', firstName: 'Erin', lastName: 'Advisor', groups: ['LOAN_APPROVAL_REQUEST_LOAN', 'LOAN_APPROVAL_CALL_CUSTOMER'] },
+  { id: 'lea', email: 'lea@example.com', firstName: 'Lea', lastName: 'Lead', groups: ['LOAN_APPROVAL_CHANGE_ADVISOR'] },
+  { id: 'bob', email: 'bob@example.com', firstName: 'Bob', lastName: 'Risk', groups: ['LOAN_APPROVAL_ASSESS_RISK'] },
+  { id: 'carol', email: 'carol@example.com', firstName: 'Carol', lastName: 'Risk', groups: ['LOAN_APPROVAL_ASSESS_RISK', 'LOAN_APPROVAL_APPROVE_LOAN'] },
+  { id: 'dave', email: 'dave@example.com', firstName: 'Dave', lastName: 'Approver', groups: ['LOAN_APPROVAL_APPROVE_LOAN'] },
+  { id: 'clerk', email: 'clerk@acme.example', firstName: 'Clara', lastName: 'Clerk', groups: ['clerks'] },
+  { id: 'officer', email: 'officer@acme.example', firstName: 'Olga', lastName: 'Officer', groups: ['LOAN_OFFICERS'] },
+  { id: 'visitor', email: 'visitor@acme.example', firstName: 'Victor', lastName: 'Visitor', groups: [] },
 ];
 
 const base64Url = (value: string) => Buffer.from(value).toString('base64url');

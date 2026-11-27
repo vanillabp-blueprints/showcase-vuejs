@@ -22,32 +22,6 @@ Answer: open
 
 ## Local services and test users
 
-### Q-DRAFT-KEYCLOAK-VERSION
-
-Which Keycloak image runs locally and in the tests?
-
-Story: S06
-Default taken: `quay.io/keycloak/keycloak:26.0.7`, named in docker-compose.yaml and in the login test. Change both together.
-Answer: open
-
-### Q-DRAFT-TEST-USER-VISITOR
-
-Which second user of the local realm proves that a user in no group sees nothing?
-
-Story: S16
-Default taken: `visitor` with password `visitor`, no group, in `keycloak/realm.json`. It is for local use only, like `clerk`.
-Answer: open
-
-### Q-DRAFT-SIMULATOR-USERS
-
-Which users and groups does the TypeScript simulator offer the dev shell?
-
-Story: S69
-Default taken: `john` (ADMIN, RISK_ASSESSMENT), `jane` (RISK_ASSESSMENT), `joe` (ADMIN), as in the dev shell simulator of VanillaBP; the JWT secret is plain text in `e2e/simulator/src/simulator.ts`. `createSimulator(users)` takes other users.
-Answer: open
-
-## Lists, settings and theme
-
 ### Q-DRAFT-PRIMARY-FILTER-PER-LIST
 
 Is the primary filter last chosen kept once, or once per list?
@@ -156,14 +130,6 @@ Shall workflow modules draw cells of the lists themselves, as the interview answ
 
 Story: S77
 Default taken: no. The skill does not generate this yet, so modules bring columns whose values the cockpit draws. A wish for later; it needs a decision on the data entry and a story of its own.
-Answer: open
-
-### Q-DRAFT-LOAN-OFFICER-USER
-
-Which test user shows the header button of the blueprint `cockpit-header-extension-application`?
-
-Story: S77
-Default taken: `officer` with password `officer` in the group `LOAN_OFFICERS`, in `keycloak/realm.json`, for local use only, like `clerk`.
 Answer: open
 
 ### Q-DRAFT-BLUEPRINT-SNAPSHOTS

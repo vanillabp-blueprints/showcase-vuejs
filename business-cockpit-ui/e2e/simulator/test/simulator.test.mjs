@@ -178,8 +178,8 @@ test('PKG-054 the groups of a user are completed by the group hierarchies of the
 });
 
 test('DS-012 the simulator offers its users and a pick sets the login cookie with a signed token', async () => {
-  assert.deepEqual(await (await call('/dev-shell/user/all/id')).json(), ['john', 'jane', 'joe', 'anna', 'ben', 'insider']);
-  assert.equal((await (await call('/dev-shell/user/all')).json())[0].groups.join(), 'ADMIN,RISK_ASSESSMENT');
+  assert.deepEqual(await (await call('/dev-shell/user/all/id')).json(), [...defaultUsers.map((user) => user.id), 'anna', 'ben', 'insider']);
+  assert.equal((await (await call('/dev-shell/user/all')).json())[0].groups.join(), 'ADMIN,RISK_ASSESSMENT,CUSTOMER_SERVICE');
   const picked = await call('/dev-shell/user/jane', { method: 'POST' });
   const cookie = cookieOf(picked);
   assert.match(cookie, /^bc=[\w-]+\.[\w-]+\.[\w-]+$/);
@@ -197,7 +197,7 @@ test('DS-011 current-user answers the user of the cookie with the groups, and ig
   const cookie = cookieOf(await call('/dev-shell/user/john', { method: 'POST' }));
   const user = await (await call(guiApi + '/app/current-user', { headers: { cookie } })).json();
   assert.equal(user.id, 'john');
-  assert.deepEqual(user.groups.map((group) => group.id), ['ADMIN', 'RISK_ASSESSMENT']);
+  assert.deepEqual(user.groups.map((group) => group.id), ['ADMIN', 'RISK_ASSESSMENT', 'CUSTOMER_SERVICE']);
   const forgedPayload = Buffer.from(JSON.stringify({ sub: 'mallory', groups: ['ADMIN'] })).toString('base64url');
   const forged = await call(guiApi + '/app/current-user', { headers: { cookie: `bc=e30.${forgedPayload}.bad` } });
   assert.doesNotMatch(await forged.text(), /mallory/);

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { answerTheCockpit, clara, rowsOf, task } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
 
@@ -59,7 +60,8 @@ const refusedNames = [
   ['not the prefix of its module', 'other-module-part'],
 ];
 for (const [why, name] of refusedNames) {
-  test(`EXT-044 a name which is ${why} is refused with a note and a console message, and nothing is loaded`, async ({ page }) => {
+  test(`EXT-044 a name which is ${why} is refused with a note and a console message, and nothing is loaded`, async ({ page, expectConsoleError }) => {
+  expectConsoleError(/is no valid name|does not start with/);
     const messages: string[] = [];
     page.on('console', (message) => messages.push(message.text()));
     const { open, asked } = await openTheCockpit(page);

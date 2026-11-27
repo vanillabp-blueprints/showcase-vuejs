@@ -54,7 +54,8 @@ export default defineConfig({
   projects: live ? [{ name: 'live', testDir: 'e2e/live/test', use: { ...devices['Desktop Chrome'] } }] : [...ordinaryProjects, ...measuringProjects, firefox],
   // The tests answer every request of the GUI API themselves, so no backend is needed.
   webServer: live ? [] : [
-    { command: 'npm run dev', url: address, reuseExistingServer: true },
+    // The tests reach the dev server directly, not through the port forward of a dev container, so its hot reload socket must not move by HOST_PORTOFFSET.
+    { command: 'npm run dev', url: address, reuseExistingServer: true, env: { HOST_PORTOFFSET: '0' } },
     { command: 'node packages/bc-dev-shell-vue/test-app/simulator.ts', url: 'http://127.0.0.1:8082/official-api/gui/api/v1/usertask/task-filler-20', reuseExistingServer: true },
     { command: 'node e2e/compare/app/simulator.ts', url: 'http://127.0.0.1:8084/official-api/gui/api/v1/usertask/onboarding-welcome', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app', url: 'http://127.0.0.1:5175', reuseExistingServer: true },

@@ -1,10 +1,11 @@
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
+import { hotReloadPortOf } from './hotReloadPort.ts';
 
 // The backend names this address, so the dev server must not move to another port.
 const devServerPort = 5173;
 // In a dev container the browser outside reaches the dev server at this port plus HOST_PORTOFFSET.
-const outsidePort = devServerPort + Number(process.env.HOST_PORTOFFSET ?? 0);
+const outsidePort = hotReloadPortOf(devServerPort, process.env);
 
 export default defineConfig({
   plugins: [vue()],
