@@ -7,7 +7,7 @@ Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output �
 
 | Story | Duration | # Messages | Input tokens | Cache write | Cache read | Output tokens | Est. cost USD |
 |-------|----------|------------|--------------|-------------|------------|---------------|---------------|
-| Main agent: interview, plan, steering (S00 to S18) | n/a (whole session so far) | 87 | 178 | 224,950 | 14,865,343 | 48,711 | 2.87 |
+| Main agent: interview, plan, steering (whole session) | 1112 min 33 s | 272 | 548 | 540,285 | 78,584,033 | 170,318 | 11.72 |
 | S01 | 3 min 50 s | 21 | 42 | 98,070 | 1,642,256 | 18,400 | 0.59 |
 | S02 | 3 min 9 s | 19 | 38 | 59,360 | 1,310,514 | 14,047 | 0.42 |
 | S03 | 1 min 57 s | 17 | 34 | 50,094 | 1,045,220 | 12,843 | 0.36 |
