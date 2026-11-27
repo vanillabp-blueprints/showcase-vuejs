@@ -1,0 +1,29 @@
+# The real systems. The addresses come from the environment of the deployment.
+core-banking:
+  client:
+    base-url: ${CORE_BANKING_URL}
+    read-timeout: 5s
+credit-agency:
+  client:
+    base-url: ${CREDIT_AGENCY_URL}
+    read-timeout: 5s
+partner-bank:
+  client:
+    base-url: ${PARTNER_BANK_URL}
+    read-timeout: 5s
+e-signature:
+  client:
+    base-url: ${E_SIGNATURE_URL}
+    read-timeout: 5s
+correspondence:
+  client:
+    base-url: ${CORRESPONDENCE_URL}
+    read-timeout: 5s
+vanillabp:
+  cockpit:
+    rest:
+      base-url: ${BUSINESS_COCKPIT_URL}
+      authentication:
+        basic: true
+        username: ${BUSINESS_COCKPIT_USERNAME}
+        password: ${BUSINESS_COCKPIT_PASSWORD}

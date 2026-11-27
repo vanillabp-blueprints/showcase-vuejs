@@ -233,6 +233,30 @@
     {
       "name": "clerks",
       "path": "/clerks"
+    },
+    {
+      "name": "ADVISORS",
+      "path": "/ADVISORS"
+    },
+    {
+      "name": "TEAM_LEADS",
+      "path": "/TEAM_LEADS"
+    },
+    {
+      "name": "BACK_OFFICE",
+      "path": "/BACK_OFFICE"
+    },
+    {
+      "name": "RISK_TEAM",
+      "path": "/RISK_TEAM"
+    },
+    {
+      "name": "APPROVERS",
+      "path": "/APPROVERS"
+    },
+    {
+      "name": "RISK_MANAGERS",
+      "path": "/RISK_MANAGERS"
     }
   ],
   "users": [
@@ -249,21 +273,16 @@
     {
       "username": "john",
       "enabled": true,
-      "email": "john@doe.com",
+      "email": "john@example.com",
       "emailVerified": true,
       "firstName": "John",
-      "lastName": "Doe",
+      "lastName": "Jaeger",
       "credentials": [
         {
           "type": "password",
           "value": "john",
           "temporary": false
         }
-      ],
-      "groups": [
-        "/ADMIN",
-        "/RISK_ASSESSMENT",
-        "/CUSTOMER_SERVICE"
       ]
     },
     {
@@ -328,7 +347,7 @@
       "email": "alice@example.com",
       "emailVerified": true,
       "firstName": "Alice",
-      "lastName": "Advisor",
+      "lastName": "Adler",
       "credentials": [
         {
           "type": "password",
@@ -337,8 +356,7 @@
         }
       ],
       "groups": [
-        "/LOAN_APPROVAL_REQUEST_LOAN",
-        "/LOAN_APPROVAL_CALL_CUSTOMER"
+        "/ADVISORS"
       ]
     },
     {
@@ -347,7 +365,7 @@
       "email": "erin@example.com",
       "emailVerified": true,
       "firstName": "Erin",
-      "lastName": "Advisor",
+      "lastName": "Engel",
       "credentials": [
         {
           "type": "password",
@@ -356,8 +374,7 @@
         }
       ],
       "groups": [
-        "/LOAN_APPROVAL_REQUEST_LOAN",
-        "/LOAN_APPROVAL_CALL_CUSTOMER"
+        "/ADVISORS"
       ]
     },
     {
@@ -366,7 +383,7 @@
       "email": "lea@example.com",
       "emailVerified": true,
       "firstName": "Lea",
-      "lastName": "Lead",
+      "lastName": "Lang",
       "credentials": [
         {
           "type": "password",
@@ -375,7 +392,7 @@
         }
       ],
       "groups": [
-        "/LOAN_APPROVAL_CHANGE_ADVISOR"
+        "/TEAM_LEADS"
       ]
     },
     {
@@ -384,7 +401,7 @@
       "email": "bob@example.com",
       "emailVerified": true,
       "firstName": "Bob",
-      "lastName": "Risk",
+      "lastName": "Berger",
       "credentials": [
         {
           "type": "password",
@@ -393,7 +410,7 @@
         }
       ],
       "groups": [
-        "/LOAN_APPROVAL_ASSESS_RISK"
+        "/RISK_TEAM"
       ]
     },
     {
@@ -402,7 +419,7 @@
       "email": "carol@example.com",
       "emailVerified": true,
       "firstName": "Carol",
-      "lastName": "Risk",
+      "lastName": "Cerny",
       "credentials": [
         {
           "type": "password",
@@ -411,8 +428,8 @@
         }
       ],
       "groups": [
-        "/LOAN_APPROVAL_ASSESS_RISK",
-        "/LOAN_APPROVAL_APPROVE_LOAN"
+        "/RISK_TEAM",
+        "/APPROVERS"
       ]
     },
     {
@@ -421,7 +438,7 @@
       "email": "dave@example.com",
       "emailVerified": true,
       "firstName": "Dave",
-      "lastName": "Approver",
+      "lastName": "Doppler",
       "credentials": [
         {
           "type": "password",
@@ -430,7 +447,7 @@
         }
       ],
       "groups": [
-        "/LOAN_APPROVAL_APPROVE_LOAN"
+        "/APPROVERS"
       ]
     },
     {
@@ -482,6 +499,42 @@
           "value": "visitor",
           "temporary": false
         }
+      ]
+    },
+    {
+      "username": "frank",
+      "enabled": true,
+      "email": "frank@example.com",
+      "emailVerified": true,
+      "firstName": "Frank",
+      "lastName": "Fink",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "frank",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/BACK_OFFICE"
+      ]
+    },
+    {
+      "username": "grace",
+      "enabled": true,
+      "email": "grace@example.com",
+      "emailVerified": true,
+      "firstName": "Grace",
+      "lastName": "Gruber",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "grace",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/RISK_MANAGERS"
       ]
     }
   ]

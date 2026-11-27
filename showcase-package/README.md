@@ -1,3 +1,108 @@
+# The loan service
+
+One Spring Boot service with two workflow modules, `loan-approval` and `loan-maintenance`, which
+report to the Business Cockpit of the bank. The business input is in `requirements/`, `bpmn/`,
+`openapi/` and `skills/`; `plan/` says how the service is built, story by story.
+
+Where the service stands: the layout, the two modules with their access groups, the application
+with the profiles of the four process engines, the simulator, the process drivers and the dev
+shells exist, and the application registers both modules at the cockpit. The processes come with
+the next stories.
+
+## What you need
+
+Java 25, Maven, Node 24 and Docker. The tests start the cockpit stack themselves (see below), so a
+plain `mvn verify` is enough to prove the service.
+
+## Start the cockpit and its stack
+
+The cockpit is in the folders `business-cockpit-backend` and `business-cockpit-ui` of this
+repository. In a dev container, the browser outside reaches a port at its number plus
+`$HOST_PORTOFFSET`.
+
+1. Keycloak (`8180`), MongoDB (`27017`) and Mailpit (`8025`):
+
+   ```bash
+   cd business-cockpit-backend
+   . ./local-ports.sh && docker compose up -d
+   ```
+
+   The realm `business-cockpit` is imported on the first start of an empty Keycloak. After a
+   change of `keycloak/realm.json`, run `docker compose down` and start again.
+2. The cockpit on `http://localhost:8080`:
+
+   ```bash
+   mvn -o spring-boot:run -pl application -Dspring-boot.run.profiles=local
+   ```
+
+3. The local npm registry for the packages of the cockpit (`@acme/*`), once:
+
+   ```bash
+   cd business-cockpit-ui
+   cp -n .npmrc.example .npmrc
+   docker compose up -d --build
+   npm run build && npm run publish:npm
+   ```
+
+   Verdaccio 7 answers 401 to a token it did not issue. If your user `~/.npmrc` has the line
+   `//localhost:4873/:_authToken=fake`, get a token of the registry and hand the install a
+   configuration with it:
+
+   ```bash
+   curl -s -X PUT -H 'content-type: application/json' -d '{"name":"admin","password":"admin"}' \
+     http://localhost:4873/-/user/org.couchdb.user:admin
+   # write the token as //localhost:4873/:_authToken=<token> into a file, then:
+   npm install --userconfig <that file>
+   ```
+
+## Start the service
+
+```bash
+mvn verify -Pcamunda7                 # builds and tests everything
+java -jar application/target/showcase-application.jar   # port 8090, profile local
+```
+
+The profile `local` points every surrounding system at the simulator on port 8079 and reports to
+the cockpit at `http://localhost:8080` (user `bpms-api`, password `local-bpms-api-password`).
+Start the simulator with `mvn -pl simulator/application spring-boot:run`. The process engine is a
+Maven profile: `-Pcamunda7` (the default), `-Pcamunda8`, `-Poperaton` or `-Pcibseven`; the build
+and the tests run on Camunda 7, the others are configured for a manual test. The process drivers
+join the application with the profile `test-driver` next to the engine
+(`-Pcamunda7,test-driver`) and the property `process-driver.enabled=true`.
+
+## Log in to the cockpit
+
+Open `http://localhost:8080` (from outside `http://localhost:<8080 + $HOST_PORTOFFSET>`). The
+password of every user is the name of the user.
+
+| User    | Groups                   | Sees the modules                |
+|---------|--------------------------|---------------------------------|
+| `alice` | `ADVISORS`               | `loan-approval`                 |
+| `erin`  | `ADVISORS`               | `loan-approval`                 |
+| `lea`   | `TEAM_LEADS`             | `loan-approval`                 |
+| `frank` | `BACK_OFFICE`            | `loan-approval`                 |
+| `bob`   | `RISK_TEAM`              | `loan-approval`, `loan-maintenance` |
+| `carol` | `RISK_TEAM`, `APPROVERS` | `loan-approval`, `loan-maintenance` |
+| `dave`  | `APPROVERS`              | `loan-approval`                 |
+| `grace` | `RISK_MANAGERS`          | `loan-approval`, `loan-maintenance` |
+| `john`  | none                     | nothing                         |
+
+## The dev shells
+
+Each workflow module has the parts for the cockpit in an npm project, with the dev shell which
+stands in for the cockpit while somebody works on them. Start the simulator, the application with
+the profile `test-driver`, then:
+
+```bash
+cd loan-approval/ui && npm install && npm run start          # http://127.0.0.1:5175
+cd loan-maintenance/ui && npm install && npm run start       # http://127.0.0.1:5176
+```
+
+The dev shell page "Process driver" brings a new case to a state of its process. `npm test` runs
+the tests of the parts.
+
+---
+
 # Showcase package: loans and overdrafts
 
 This package is a complete job for a coding agent. It describes one service of a fictional retail

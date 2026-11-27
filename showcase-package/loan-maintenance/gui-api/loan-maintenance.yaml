@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Loan maintenance
+  description: |
+    The API of the workflow module 'loan-maintenance'. A person in a browser, a form of the module and the
+    process driver use it. The build generates the interface 'LoanMaintenanceApi' for the controller of the
+    workflow module (module 'server') and a client for the process driver (module 'client') from this file.
+    The paths of the tasks and the case pages come with the stories which bring them.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8090
+tags:
+  - name: loan-maintenance
+    description: Operating the workflow module 'loan-maintenance'
+paths:
+  /loan-maintenance/api/status:
+    get:
+      tags:
+        - loan-maintenance
+      operationId: status
+      summary: Tells that the module is up and who it is
+      responses:
+        '200':
+          description: The module answers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModuleStatus'
+components:
+  schemas:
+    ModuleStatus:
+      type: object
+      required:
+        - moduleId
+      properties:
+        moduleId:
+          type: string
+          description: The id of the workflow module, as the cockpit knows it

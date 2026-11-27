@@ -1,0 +1,43 @@
+# Every system around the application is the simulator, started with
+#
+#   mvn -pl simulator/application spring-boot:run
+#
+# It answers on one port and plays each system below a path of its own. The adapters are the
+# same as in the profile 'real'. Only these addresses differ.
+core-banking:
+  client:
+    base-url: http://localhost:8079/core-banking
+    read-timeout: 5s
+credit-agency:
+  client:
+    base-url: http://localhost:8079/credit-agency
+    read-timeout: 5s
+partner-bank:
+  client:
+    base-url: http://localhost:8079/partner-bank
+    read-timeout: 5s
+e-signature:
+  client:
+    base-url: http://localhost:8079/e-signature
+    read-timeout: 5s
+correspondence:
+  client:
+    base-url: http://localhost:8079/correspondence
+    read-timeout: 5s
+# The process drivers (Maven profile test-driver) call the modules in this application.
+loan-approval-gui-api:
+  client:
+    base-url: http://localhost:8090
+loan-maintenance-gui-api:
+  client:
+    base-url: http://localhost:8090
+vanillabp:
+  cockpit:
+    rest:
+      # The Business Cockpit, the one which runs on its own (see the README). The account is the
+      # one of 'bpms-api' in its application-local.yaml.
+      base-url: http://localhost:8080
+      authentication:
+        basic: true
+        username: bpms-api
+        password: local-bpms-api-password

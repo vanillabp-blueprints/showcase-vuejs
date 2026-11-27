@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: Test API of the simulator
+  version: 1.0.0
+  description: The test API of the simulator. It prepares what a simulated system knows and makes a system
+    act. It knows nothing about loans or workflows. Which steps a test needs, and in which order, only
+    the process drivers and the tests know. The calls come with the business steps which need them. Every
+    action is a GET, so a person can use it in a browser as well.
+servers:
+- url: http://localhost:8079
+tags:
+- name: Status
+  description: Whether the simulator runs
+paths:
+  /simulator/test-api/status:
+    get:
+      tags:
+      - Status
+      operationId: status
+      summary: Says that the simulator runs
+      description: A test asks this before it starts, and skips when nobody answers.
+      responses:
+        '200':
+          description: Always 'running'
+          content:
+            text/plain:
+              schema:
+                type: string
+components: {}
