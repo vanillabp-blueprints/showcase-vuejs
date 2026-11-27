@@ -1,20 +1,27 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue';
 import { VApp, VAppBar, VAutocomplete, VBtn, VMain, VSelect } from 'vuetify/components';
 import { createPageBus, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused } from '@acme/bc-module-host';
-import type { BcPageParts, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
+import type { BcPageParts, ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
 import { AREA_ALL } from '@acme/bc-module-kit';
-import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadChosenUserId, loadCurrentUser, loadUsers, loadBlockOfWorkflows, loadUserTask, loadWorkflow, type BlockOf } from './devShellClients.js';
+import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadChosenUserId, loadCurrentUser, loadUsers, loadBlockOfWorkflows, loadUserTask, loadWorkflow, loadWorkflowModules, type BlockOf } from './devShellClients.js';
 import { createPartElement, useStyleOfModule } from './hostElements.js';
 import { languagesOfCockpit } from './languages.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { createShellActions } from './shellActions.js';
 import { installShellStyle } from './shellStyle.js';
-import { addressOf, kindsOfAddress, parseAddress, type EntryKind } from './shellAddress.js';
+import { addressOf, isEntryKind, pagesOfHeader, parseAddress, type EntryKind, type PageKind } from './shellAddress.js';
+import { ColumnsPage } from './ColumnsPage.js';
+import { StartPage } from './StartPage.js';
+import { whyPagesAreRefused, type DevShellPage } from './devShellPages.js';
+import { createMemorySettings } from './memorySettings.js';
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
 
 // The id which the simulator takes for "sign out".
 const NO_USER = '---';
+
+const settingOfLanguage = 'bc:language';
+const settingOfModule = 'bc:workflowModule';
 
 const AREAS_OF_PAGE = ['body', 'information', 'actions'];
 
@@ -46,14 +53,27 @@ export const DevShellApp = defineComponent({
     header: { type: Function as PropType<HeaderFunction>, default: undefined },
     /** The style text of the module's components, which each part writes into its shadow root. */
     style: { type: String, default: '' },
+    /** The data entry of the module which returns the columns of a user task row, shown on the page of the columns. */
+    userTaskListColumns: { type: Function as PropType<ColumnsOfUserTaskFunction>, default: undefined },
+    /** The data entry of the module which returns the columns of a case row, shown on the page of the columns. */
+    workflowListColumns: { type: Function as PropType<ColumnsOfWorkflowFunction>, default: undefined },
+    /** Pages only the dev shell shows, each with an `id`, a title per language and a component. */
+    devShellPages: { type: Array as PropType<DevShellPage[]>, default: () => [] },
     /** The language the dev shell starts in; the developer chooses another one in the header. */
     language: { type: String, default: 'en' },
   },
   setup(props) {
+    // A list the dev shell cannot work with stops it before anything is drawn.
+    const refusal = whyPagesAreRefused(props.devShellPages);
+    if (refusal !== undefined) return () => h('p', { class: 'dev-shell-refusal', role: 'alert' }, refusal);
+
     connectToSimulator(props.simulatorAddress);
     installShellStyle();
     useStyleOfModule(props.style);
+    const settings = createMemorySettings();
     const language = ref(props.language);
+    const moduleIds = ref<string[]>([]);
+    const chosenModuleId = ref(props.workflowModuleId);
     const address = ref(parseAddress(location.pathname));
     const entries = ref<EntryOfList[]>([]);
     const hasMore = ref(false);
@@ -67,7 +87,7 @@ export const DevShellApp = defineComponent({
     const chosenUserId = ref(NO_USER);
     const currentUser = ref<GuiApiData>();
     const pageBus = createPageBus();
-    const kind = (): EntryKind => address.value.kind;
+    const kind = (): PageKind => address.value.kind;
 
     const goTo = (path: string) => {
       history.pushState({}, '', path);
@@ -87,6 +107,7 @@ export const DevShellApp = defineComponent({
 
     const loadBlock = async (): Promise<BlockOf<EntryOfList>> =>
       kind() === 'tasks' ? loadBlockOfUserTasks(nextPage.value) : loadBlockOfWorkflows(nextPage.value);
+    const entryKind = (): EntryKind => kind() as EntryKind;
     const loadMore = async () => {
       const block = await loadBlock();
       entries.value = [...entries.value, ...block.entries];
@@ -98,6 +119,7 @@ export const DevShellApp = defineComponent({
       while (searched && hasMore.value) await loadMore();
     };
     const startList = async () => {
+      if (!isEntryKind(kind())) return;
       entries.value = [];
       nextPage.value = 0;
       await loadMore();
@@ -112,7 +134,7 @@ export const DevShellApp = defineComponent({
     const drawPart = async () => {
       clearAreas();
       const { id } = address.value;
-      if (id === undefined || !page.value) return;
+      if (id === undefined || !page.value || !isEntryKind(kind())) return;
       const isTask = kind() === 'tasks';
       const data = isTask ? await loadUserTask(id) : await loadWorkflow(id);
       const parts = isTask ? props.userTaskForm?.(data) : props.workflowPage?.(data);
@@ -166,22 +188,37 @@ export const DevShellApp = defineComponent({
       currentUser.value = await loadCurrentUser();
     };
 
+    const refreshModules = async () => {
+      moduleIds.value = (await loadWorkflowModules()).map(({ id }) => id).sort();
+    };
+
+    const chooseModule = (id: string) => {
+      chosenModuleId.value = id;
+      settings.set(settingOfModule, id);
+    };
+
     const switchUser = async (userId: string) => {
       await chooseUser(userId);
       currentUser.value = await loadCurrentUser();
       chosenUserId.value = currentUser.value?.id ?? NO_USER;
       [...drawn, ...drawnInHeader].forEach((element) => Object.assign(element, { currentUser: currentUser.value }));
-      await drawHeader();
+      await Promise.all([drawHeader(), refreshModules()]);
     };
 
     // A part which stays on the page while the developer chooses another language gets it.
-    watch(language, (changed) => [...drawn, ...drawnInHeader].forEach((element) => Object.assign(element, { language: changed })));
+    watch(language, (changed) => {
+      settings.set(settingOfLanguage, changed);
+      [...drawn, ...drawnInHeader].forEach((element) => Object.assign(element, { language: changed }));
+    });
 
     watch(() => address.value.kind, startList, { immediate: true });
     watch(() => address.value.id, drawPart, { flush: 'post' });
     onMounted(async () => {
+      const [savedLanguage, savedModule] = await Promise.all([settings.get(settingOfLanguage), settings.get(settingOfModule)]);
+      if (typeof savedLanguage === 'string') language.value = savedLanguage;
+      if (typeof savedModule === 'string') chosenModuleId.value = savedModule;
       await refreshUser();
-      await Promise.all([drawPart(), drawHeader()]);
+      await Promise.all([drawPart(), drawHeader(), refreshModules()]);
     });
 
     const pageClass = () => (kind() === 'tasks' ? 'task-page' : 'case-page');
@@ -191,23 +228,23 @@ export const DevShellApp = defineComponent({
       h(VAppBar, { flat: true, border: true }, () => [
         h('span', { class: 'dev-shell-title' }, `Dev shell of ${props.workflowModuleId}`),
         h('div', { class: 'dev-shell-header-controls' }, [
-          ...kindsOfAddress.map(({ kind: shown, label, path }) =>
+          ...pagesOfHeader.map(({ kind: shown, label, path }) =>
             h(VBtn, { href: path, variant: 'text', 'aria-current': kind() === shown ? 'page' : undefined, onClick: (event: Event) => { event.preventDefault(); goTo(path); } }, () => label)),
-          h(
+          isEntryKind(kind()) ? h(
             VAutocomplete,
             {
               class: 'dev-shell-entry',
-              label: kind() === 'tasks' ? 'User task' : 'Case',
+              label: entryKind() === 'tasks' ? 'User task' : 'Case',
               items: entries.value.map((entry) => ({ value: entry.id, title: entry.title[language.value] ?? entry.title.en ?? entry.id })),
               modelValue: address.value.id ?? null,
               density: 'compact',
               hideDetails: true,
               clearable: true,
-              'onUpdate:modelValue': (chosen: string | null) => goTo(addressOf(kind(), chosen ?? '')),
+              'onUpdate:modelValue': (chosen: string | null) => goTo(addressOf(entryKind(), chosen ?? '')),
               'onUpdate:search': searchFor,
             },
             { 'append-item': () => (hasMore.value ? h(VBtn, { variant: 'text', block: true, onClick: loadMore }, () => 'More') : undefined) },
-          ),
+          ) : undefined,
         ]),
         h('div', { ref: headerPlace, class: 'dev-shell-header-parts' }),
         h('div', { style: { flex: 1 } }),
@@ -231,16 +268,33 @@ export const DevShellApp = defineComponent({
         }),
       ]);
 
+    const pageOfPart = () =>
+      h('div', { ref: page, class: pageClass(), 'data-testid': kind() === 'tasks' ? 'task-page' : 'case-page' }, [
+        note.value ? h('p', { class: 'dev-shell-note', role: 'status' }, note.value) : undefined,
+        areaBox('all'),
+        areaBox('body'),
+        h('div', { class: 'column' }, [areaBox('information'), areaBox('actions')]),
+      ]);
+
+    // The pages only the dev shell shows are drawn by the dev shell itself, in no shadow root.
+    const pageOfDevShell = () => {
+      const { kind: shown, id } = address.value;
+      if (shown === 'start') {
+        return h(StartPage, { workflowModuleId: chosenModuleId.value, moduleIds: moduleIds.value, language: language.value, devShellPages: props.devShellPages, goTo, onChooseModule: chooseModule });
+      }
+      if (shown === 'columns') {
+        return h(ColumnsPage, { workflowModuleId: chosenModuleId.value, language: language.value, userTaskListColumns: props.userTaskListColumns, workflowListColumns: props.workflowListColumns });
+      }
+      const devShellPage = props.devShellPages.find((candidate) => candidate.id === id);
+      return devShellPage === undefined
+        ? h('p', { role: 'status' }, `There is no dev shell page "${id}".`)
+        : h(devShellPage.component, { currentUser: currentUser.value, language: language.value });
+    };
+
     return () =>
       h(VApp, null, () => [
         header(),
-        h(VMain, null, () =>
-          h('div', { ref: page, class: pageClass(), 'data-testid': kind() === 'tasks' ? 'task-page' : 'case-page' }, [
-            note.value ? h('p', { class: 'dev-shell-note', role: 'status' }, note.value) : undefined,
-            areaBox('all'),
-            areaBox('body'),
-            h('div', { class: 'column' }, [areaBox('information'), areaBox('actions')]),
-          ])),
+        h(VMain, null, () => (isEntryKind(kind()) ? pageOfPart() : h('div', { class: 'dev-shell-page' }, [pageOfDevShell()]))),
         h(DevShellOverlays),
       ]);
   },

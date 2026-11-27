@@ -24,3 +24,8 @@ createServer((request, response) => {
   const found = request.url === '/wm/test-module/greeting';
   response.writeHead(found ? 200 : 404, { 'content-type': 'text/plain' }).end(found ? 'hello from the workflow module' : 'not found');
 }).listen(8083, '127.0.0.1');
+
+// The workflow modules the start page lists: one for everybody, two for users in a group.
+for (const [id, accessibleToGroups] of [['test-module', []], ['risk-module', ['RISK_ASSESSMENT']], ['admin-module', ['ADMIN']]] as const) {
+  await fetch(`http://127.0.0.1:8082/bpms/api/v1_1/workflow-module/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uri: `/wm/${id}`, accessibleToGroups }) });
+}

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+const memorySettingsFile = fileURLToPath(new URL('../src/memorySettings.ts', import.meta.url));
 const reviewFormFile = fileURLToPath(new URL('../test-app/module/ReviewForm.vue', import.meta.url));
 // The drop-down is searchable, so it is a combobox whose entries open in a list.
 const choose = async (page: import('@playwright/test').Page, label: string, entry: string) => {
@@ -296,4 +297,131 @@ test('DS-021 the drop-down loads its entries in blocks of 20 and sorts them by c
     { pageSize: 20, pageNumber: 0, sort: 'createdAt', sortAscending: false },
     { pageSize: 20, pageNumber: 1, sort: 'createdAt', sortAscending: false },
   ]);
+});
+
+const startLink = (page: import('@playwright/test').Page, name: string) => page.locator('main').getByRole('link', { name, exact: true });
+const modulesOfStart = (page: import('@playwright/test').Page) => page.locator('main .dev-shell-modules li');
+
+test('DS-022 the start page leads to each part and each extension point, and offers the choice of the user with "no user"', async ({ page }) => {
+  await page.goto('/');
+  await expect(startLink(page, 'User tasks')).toHaveAttribute('href', '/tasks');
+  await expect(startLink(page, 'Cases')).toHaveAttribute('href', '/workflows');
+  await expect(startLink(page, 'Columns of the lists')).toHaveAttribute('href', '/columns');
+  await expect(startLink(page, 'Header')).toBeVisible();
+  await page.locator('.dev-shell-user').click();
+  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', 'john', 'jane', 'joe']);
+});
+
+test('DS-022 the page of a part has the id of the user task or the case in its address', async ({ page }) => {
+  await page.goto('/');
+  await startLink(page, 'User tasks').click();
+  await choose(page, 'User task', 'Review the contract');
+  await expect(page).toHaveURL(/\/tasks\/task-review$/);
+  await page.goto('/workflows/case-1');
+  await expect(heading(page)).toHaveText('Case: Contract 4711');
+});
+
+test('DS-023 the settings service of the dev shell keeps the settings in memory only, and calls no settings endpoint', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+  await page.goto('/tasks/task-review');
+  await page.locator('.dev-shell-language').click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
+  await expect(page.getByTestId('form-language')).toHaveText('Language de');
+  const kept = await page.evaluate(async (file) => {
+    const { createMemorySettings } = await import('/@fs' + file);
+    const settings = createMemorySettings();
+    settings.set('bc:something', { a: 1 });
+    return [await settings.get('bc:something'), await settings.get('bc:unknown')];
+  }, memorySettingsFile);
+  expect(kept).toEqual([{ a: 1 }, undefined]);
+  expect(requested.filter((path) => /^\/(official-api|dev-shell|gui)\/.*setting/i.test(path))).toEqual([]);
+  // Memory only: after a reload nothing is left.
+  await page.reload();
+  await expect(page.getByTestId('form-language')).toHaveText('Language en');
+});
+
+test('DS-024 the start page lists the workflow modules the chosen user sees, and asks again after every change of the user', async ({ page }) => {
+  await page.goto('/');
+  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await chooseUser(page, 'john');
+  await expect(modulesOfStart(page)).toHaveText(['admin-module', 'risk-module', 'test-module']);
+  await chooseUser(page, 'jane');
+  await expect(modulesOfStart(page)).toHaveText(['risk-module', 'test-module']);
+  await chooseUser(page, 'joe');
+  await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
+  await chooseUser(page, 'No user');
+  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+});
+
+test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto('/');
+  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
+  expect(asked).toContain('/official-api/gui/api/v1/workflow-module');
+});
+
+test('DS-024 a user who sees no module is told so instead of an empty list', async ({ page }) => {
+  await page.route('**/official-api/gui/api/v1/workflow-module', (route) => route.fulfill({ json: { modules: [] } }));
+  await page.goto('/');
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await expect(modulesOfStart(page)).toHaveCount(0);
+});
+
+test('DS-025 the start page lists the pages of devShellPages with their title in the chosen language, and the route draws the component with user and language', async ({ page }) => {
+  await page.goto('/');
+  await expect(startLink(page, 'Reset the data')).toHaveAttribute('href', '/dev-shell-pages/reset-data');
+  await page.locator('.dev-shell-language').click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
+  await expect(startLink(page, 'Daten zurücksetzen')).toBeVisible();
+  // A language the page has no title for falls back to the first language of the cockpit.
+  await page.locator('.dev-shell-language').click();
+  await page.getByRole('option', { name: 'Français' }).click();
+  await expect(startLink(page, 'Reset the data')).toBeVisible();
+
+  await chooseUser(page, 'jane');
+  await startLink(page, 'Reset the data').click();
+  await expect(page).toHaveURL(/\/dev-shell-pages\/reset-data$/);
+  await expect(page.getByTestId('reset-user')).toHaveText('User jane');
+  await expect(page.getByTestId('reset-language')).toHaveText('Language fr');
+  await page.locator('.dev-shell-language').click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
+  await expect(page.getByTestId('reset-language')).toHaveText('Language de');
+  // Drawn by the dev shell itself, in no shadow root.
+  expect(await page.getByTestId('reset-user').evaluate((element) => element.getRootNode() instanceof ShadowRoot)).toBe(false);
+});
+
+test('DS-025 an id twice or not a short name stops the dev shell with a note naming the id', async ({ page }) => {
+  await page.goto('/refused.html');
+  const note = page.getByRole('alert');
+  await expect(note).toContainText('reset-data');
+  await expect(note).toContainText('twice');
+  await expect(note).toContainText('Not A Name');
+  await expect(page.locator('header.v-app-bar')).toHaveCount(0);
+});
+
+test('DS-026 the columns page shows each column of the first block with its title, path and value drawn by its type', async ({ page }) => {
+  await page.goto('/');
+  await startLink(page, 'Columns of the lists').click();
+  await expect(page).toHaveURL(/\/columns$/);
+  const tasks = page.getByTestId('columns-of-user-tasks');
+  await expect(tasks.locator('th')).toContainText(['Amount', 'Created', 'Customer']);
+  await expect(tasks.locator('th').nth(1)).toContainText('details.amount');
+  const reviewRow = tasks.locator('tr', { hasText: 'Review the contract' });
+  await expect(reviewRow.locator('td').nth(1)).toHaveText('120');
+  await expect(reviewRow.locator('td').nth(2)).toHaveText('1/2/2026');
+  const cases = page.getByTestId('columns-of-workflows');
+  await expect(cases.locator('tr', { hasText: 'Contract 4711' }).locator('td').nth(1)).toHaveText('Contract 4711');
+});
+
+test('DS-026 a path without a value shows a marked empty cell, and a task without columns says so', async ({ page }) => {
+  await page.goto('/columns');
+  const tasks = page.getByTestId('columns-of-user-tasks');
+  await expect(tasks.locator('tr', { hasText: 'Review the contract' }).locator('td.dev-shell-empty-cell')).toHaveCount(1);
+  await expect(tasks.locator('tr', { hasText: 'Review the contract' }).locator('td.dev-shell-empty-cell')).toHaveAttribute('title', 'No value at details.custmer');
+  await expect(tasks.locator('tr', { hasText: /Filler 1(?!\d)/ })).toContainText('no columns');
+  await page.locator('.dev-shell-language').click();
+  await page.getByRole('option', { name: 'Deutsch' }).click();
+  await expect(tasks.locator('th')).toContainText(['Betrag', 'Erstellt', 'Kunde']);
 });

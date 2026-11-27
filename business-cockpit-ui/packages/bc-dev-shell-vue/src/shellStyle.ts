@@ -7,6 +7,8 @@ const shellStyle = `
 .area.all, .area.body { flex: 1; }
 .column { display: flex; flex-direction: column; width: 24rem; max-width: 40%; }
 .area.information { flex: 1; }
+.dev-shell-page { padding: var(--space-4); }
+.dev-shell-empty-cell { background: var(--bc-row-ended); text-align: center; }
 .dev-shell-note { margin: 0; }
 .dev-shell-header-controls { display: flex; align-items: center; gap: var(--space-3); margin-left: var(--space-4); }
 .dev-shell-entry { width: 16rem; }
