@@ -8,6 +8,8 @@ export type OpenDialog = {
   element: HTMLElement;
   // Called with what the dialog closed with; the request of `cockpit.openDialog` answers with it.
   close: (result: unknown) => void;
+  // Ends the answers to the requests of the web component and its following of the language.
+  stopAnswering: () => void;
 };
 
 export const overlays = reactive<{ toasts: Toast[]; dialog?: OpenDialog }>({ toasts: [] });

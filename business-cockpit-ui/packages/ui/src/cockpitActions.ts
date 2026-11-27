@@ -41,7 +41,8 @@ const navigationActions = (): Actions => ({
 });
 
 // What the part which asked has to know to open a dialog of its own module.
-export type DialogOpener = (element: HTMLElement, dialog: BcElementRef, data: unknown) => Promise<HTMLElement>;
+export type OpenedDialog = { element: HTMLElement; stopAnswering: () => void };
+export type DialogOpener = (asker: HTMLElement, dialog: BcElementRef, data: unknown) => Promise<OpenedDialog>;
 
 const overlayActions = (openDialogOf: DialogOpener): Actions => ({
   'cockpit.showNotification': (notification) => showToast(notification as unknown as BcNotification),
@@ -49,8 +50,8 @@ const overlayActions = (openDialogOf: DialogOpener): Actions => ({
     // The request is answered when the dialog closes, not when it opens.
     let close: (result: unknown) => void = () => {};
     const closed = new Promise<unknown>((resolve) => (close = resolve));
-    const dialog = await openDialogOf(asker, { element, entry } as BcElementRef, data);
-    overlays.dialog = { element: dialog, close };
+    const { element: dialog, stopAnswering } = await openDialogOf(asker, { element, entry } as BcElementRef, data);
+    overlays.dialog = { element: dialog, close, stopAnswering };
     return closed;
   },
   'cockpit.closeDialog': ({ result }) => {
@@ -60,6 +61,7 @@ const overlayActions = (openDialogOf: DialogOpener): Actions => ({
     // The answer goes out first; the web component leaves the page in a later task.
     setTimeout(() => {
       open.element.remove();
+      open.stopAnswering();
       if (overlays.dialog === open) overlays.dialog = undefined;
     });
   },
