@@ -9,18 +9,16 @@ Est. cost = (input × 2.00 + cache write × 2.50 + cache read × 0.10 + output �
 
 | | Value |
 |---|---|
-| Total estimated cost | 75.65 USD (84 story rows 63.93 + main agent 11.72) |
-| Sub-agent working time, all 84 stories added up | 976 min (16 h 16 min) |
-| Wall-clock time of the whole session | 1112 min 33 s (18 h 33 min); includes waiting for sub-agents and idle time, so it is not the sum of the rows |
-| API messages | 2,919 (sub-agents 2,647 + main 272) |
-| Input / cache write / cache read / output tokens | 5,942 / 9,057,305 / 326,937,242 / 1,947,327 |
-| Average per story | 0.76 USD, 11.6 min |
-
-The story rows run one after another, so the story times add up to the sub-agent time. The main agent row covers the whole session and overlaps the story rows in time. Its cost is separate and is added once.
+| Total estimated cost | 89.26 USD (92 story rows 74.70 + main agent 14.56) |
+| Sub-agent working time, all 92 rows added up | 1225 min (20 h 25 min) |
+| Wall-clock time of the whole session | 1434 min 40 s (23 h 54 min); includes waiting for sub-agents and idle time, so it is not the sum of the rows |
+| API messages | 3,457 (sub-agents 3,090 + main 367) |
+| Input / cache write / cache read / output tokens | 7,054 / 10,686,135 / 387,050,331 / 2,278,812 |
+| Average per story | 0.81 USD, 13.3 min |
 
 | Story | Duration | # Messages | Input tokens | Cache write | Cache read | Output tokens | Est. cost USD |
 |-------|----------|------------|--------------|-------------|------------|---------------|---------------|
-| Main agent: interview, plan, steering (whole session) | 1112 min 33 s | 272 | 548 | 540,285 | 78,584,033 | 170,318 | 11.72 |
+| Main agent: interview, plan, steering (whole session) | 1434 min 40 s | 367 | 740 | 687,501 | 94,285,755 | 238,494 | 14.56 |
 | S01 | 3 min 50 s | 21 | 42 | 98,070 | 1,642,256 | 18,400 | 0.59 |
 | S02 | 3 min 9 s | 19 | 38 | 59,360 | 1,310,514 | 14,047 | 0.42 |
 | S03 | 1 min 57 s | 17 | 34 | 50,094 | 1,045,220 | 12,843 | 0.36 |
