@@ -20,7 +20,7 @@ import { maxListEntries } from './maxListEntries';
 import { createPageLoader } from './pageLoader';
 import { fetchRowsPage, fetchRowsPageShifted, pageSize, type TaskScreen } from './taskListFetch';
 import { isUnread, stateOf } from './taskRowLook';
-import { chunksOf, countOfMarked, fitToPages, mergeLiveWindow, type RowMark } from './liveRows';
+import { chunksOf, countOfMarked, fitToPages, mergeLiveWindow, type ReportedChange, type RowMark } from './liveRows';
 import { UI_URI_TYPE_EXTERNAL, USER_TASK_LIST, WORKFLOW_LIST } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
 import { addressOfTask } from './taskAddress';
@@ -35,7 +35,7 @@ import { drawnRowsOf, pageOfRow, rowHeight, visibleRowsOf, windowOf } from './ta
 import { withoutFirstReload } from './reloadOfStream';
 import { whenServerReportsChange, whenTasksChange } from './taskChangeListeners';
 import { openStreamNumber } from './updates';
-import type { UserTaskEvent } from './generated/cockpit-gui-api';
+import { whenServerReportsCaseChange } from './openCaseChanges';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, texts } from './wording';
 
@@ -119,25 +119,39 @@ const loader = createPageLoader<UserTask>({
   onFailure: () => { loadFailed.value = true; },
 });
 
+// A page which leaves the window keeps its removed rows, with their places, so the page is whole again when it returns.
+type KeptRow = { row: UserTask; place: number };
+let keptRemoved: Record<number, KeptRow[]> = {};
+const removedOf = (rows: UserTask[]): KeptRow[] =>
+  rows.flatMap((row, place) => (marks.value[row.id] === 'removed' ? [{ row, place }] : []));
+
 const dropFarPages = () => {
   const wanted = windowPages();
+  const dropped = Object.entries(loader.held()).filter(([number]) => !wanted.includes(Number(number)));
+  dropped.forEach(([number, rows]) => { if (removedOf(rows).length > 0) keptRemoved[Number(number)] = removedOf(rows); });
   loader.hold(Object.fromEntries(Object.entries(loader.held()).filter(([number]) => wanted.includes(Number(number)))));
 };
 
 // Rows marked as removed above a page still take their place, so the page starts that many rows earlier on the server.
 const removedAbove = (number: number): number =>
-  Object.entries(loader.held()).filter(([held]) => Number(held) < number).flatMap(([, rows]) => rows)
-    .filter((row) => marks.value[row.id] === 'removed').length;
+  Object.entries(loader.held()).filter(([held]) => Number(held) < number).reduce((sum, [, rows]) => sum + removedOf(rows).length, 0)
+  + Object.entries(keptRemoved).filter(([kept]) => Number(kept) < number).reduce((sum, [, kept]) => sum + kept.length, 0);
+
+// The server does not return the removed rows of a page, so the page asks for that many rows less and puts them back.
+const withKeptRows = (number: number, rows: UserTask[]): UserTask[] =>
+  (keptRemoved[number] ?? []).reduce((whole, { row, place }) => whole.toSpliced(place, 0, row), rows);
 
 // Asks the server for one page of the current look and holds it if it is still in the window.
 const loadPage = async (number: number) => {
   const current = look;
   if (!current) return;
-  const answer = await fetchRowsPageShifted(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp, removedAbove(number));
+  const answer = await fetchRowsPageShifted(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp, removedAbove(number), pageSize - (keptRemoved[number]?.length ?? 0));
   if (current !== look) return;
   current.timestamp ??= answer.serverTimestamp;
   total.value = answer.totalElements + countOfMarked(marks.value, 'removed');
-  if (windowPages().includes(number)) loader.hold({ ...loader.held(), [number]: cutPageAtLimit(answer.rows, number, pageSize, maxListEntries) });
+  if (!windowPages().includes(number)) return;
+  loader.hold({ ...loader.held(), [number]: cutPageAtLimit(withKeptRows(number, answer.rows), number, pageSize, maxListEntries) });
+  delete keptRemoved[number];
 };
 
 const whenScrolled = () => {
@@ -169,6 +183,7 @@ const startLook = (screen: ListScreen, filter: PrimaryFilter, queries: SearchQue
   look = { screen, filter, queries, sorted, number: ++looks };
   loader.reset();
   marks.value = {};
+  keptRemoved = {};
   if (atTop) {
     total.value = 0;
     const wrapper = area();
@@ -318,12 +333,12 @@ onBeforeUnmount(stopHearing);
 
 // What the server reports shows in the rows at once: the pages of the window are read again with the timestamp
 // of the look, so rows come, change and go where the list puts them, and each change leaves its mark.
-const showLiveChanges = async (reported: UserTaskEvent[], stream: number) => {
+const showLiveChanges = async (reported: (ReportedChange & { type: string })[], stream: number) => {
   const events = readsReload(reported, stream);
   if (events.length === 0) return;
   const current = look;
   const numbers = Object.keys(loader.held()).map(Number).sort((first, second) => first - second);
-  if (isCaseList.value || !current || numbers.length === 0) return;
+  if (!current || numbers.length === 0) return;
   const answers = await Promise.all(numbers.map((number) =>
     fetchRowsPage(current.screen, current.filter, current.queries, current.sorted, number, current.timestamp))).catch(() => undefined);
   if (!answers || current !== look) return;
@@ -333,14 +348,16 @@ const showLiveChanges = async (reported: UserTaskEvent[], stream: number) => {
     numbers.length,
     pageSize,
   );
-  total.value = answers[0].totalElements + countOfMarked(merged.marks, 'removed');
-  marks.value = merged.marks;
+  const keptMarks = Object.fromEntries(Object.values(keptRemoved).flat().map(({ row }) => [row.id, 'removed' as const]));
+  marks.value = { ...merged.marks, ...keptMarks };
+  total.value = answers[0].totalElements + countOfMarked(marks.value, 'removed');
   loader.hold({ ...loader.held(), ...chunksOf(merged.rows, pageSize, numbers[0]) });
 };
 // The user has seen the changes: the list is looked at again from a new timestamp, which drops the marks and the ended rows.
 const acknowledge = () => { reload.value++; };
-const stopHearingServer = whenServerReportsChange((events, stream) => void showLiveChanges(events, stream));
-onBeforeUnmount(stopHearingServer);
+const stopHearingServer = whenServerReportsChange((events, stream) => { if (!isCaseList.value) void showLiveChanges(events, stream); });
+const stopHearingCases = whenServerReportsCaseChange((events, stream) => { if (isCaseList.value) void showLiveChanges(events, stream); });
+onBeforeUnmount(() => { stopHearingServer(); stopHearingCases(); });
 
 // An action shows its effect in the rows as soon as the server has accepted it.
 const act = async (call: () => Promise<void>, showEffect: () => void, affected: UserTask[], unclaiming = false) => {

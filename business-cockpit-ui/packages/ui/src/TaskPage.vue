@@ -14,6 +14,8 @@ import { pageBus, setUpPart } from './partElements';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
 import { openTaskOf, readTask } from './taskActions';
 import { whenServerReportsChange } from './taskChangeListeners';
+import { withoutFirstReload } from './reloadOfStream';
+import { openStreamNumber } from './updates';
 import { texts } from './wording';
 
 const props = defineProps<{ id: string }>();
@@ -103,9 +105,12 @@ const nameOfUser = (userId: string): string => {
 
 // The server reports a change of the open task. The toast comes from the event alone; the task is read again,
 // without marking it as read once more.
-const stopHearing = whenServerReportsChange(async (events) => {
+// A RELOAD of a stream which connected again may hide a change, so the page is read again; the first RELOAD of the stream open at the start is not.
+const readsReload = withoutFirstReload(openStreamNumber());
+const stopHearing = whenServerReportsChange(async (reported, stream) => {
   const id = props.id;
-  const changes = events.filter((event) => event.id === id && event.type === 'UPDATE');
+  const events = readsReload(reported, stream);
+  const changes = events.filter((event) => (event.id === id && event.type === 'UPDATE') || event.type === 'RELOAD');
   if (changes.length === 0 || state.value !== 'drawn') return;
   const other = changes.find((event) => isChangeOfOther(event, signedInUser.value?.id));
   if (other) showToast({ level: 'info', sticky: true, text: texts().taskChangedBy.replace('{user}', nameOfUser(other.initiator ?? '')) });

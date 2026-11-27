@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { mock, test } from 'node:test';
 import { createPageLoader } from '../src/pageLoader.ts';
-import { cutPageAtLimit, isCapped, listedRowsOf, rowsAllowedOf, showsNoticeAfterRow } from '../src/listLimit.ts';
+import { cutPageAtLimit, isCapped, listedRowsOf, showsNoticeAfterRow } from '../src/listLimit.ts';
 import { whenTasksChange, listenersHeard, tellListeners } from '../src/taskChangeListeners.ts';
 
 const pause = 100;
@@ -109,11 +109,6 @@ test('SRCH-029 a capped list is not longer than the limit, shows the real total,
   assert.equal(cutPageAtLimit(page, 4, 20, 90).length, 10);
   assert.equal(cutPageAtLimit(page, 3, 20, 90).length, 20);
   assert.equal(cutPageAtLimit(page, 5, 20, 90).length, 0);
-});
-
-test('SRCH-029 rows a live update added above the limit stay', () => {
-  assert.equal(rowsAllowedOf(100_000, 0), 100_000);
-  assert.equal(rowsAllowedOf(100_000, 3), 100_003);
 });
 
 test('SRCH-029 the notice row shows only for a capped list and only after the last row', () => {

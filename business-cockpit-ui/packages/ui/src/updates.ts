@@ -56,7 +56,7 @@ const listenToOneStream = async (onUpdateOfKind: (kind: string) => void): Promis
     onSseEvent: ({ event, data }) => {
       if (!event || event === 'ping') return;
       if (event === 'UserTask') tellServerListeners((data as unknown as UserTaskUpdate[]).map(({ event }) => event), streamNumber);
-      if (event === 'Workflow') tellCaseListeners((data as unknown as WorkflowUpdate[]).map(({ event }) => event));
+      if (event === 'Workflow') tellCaseListeners((data as unknown as WorkflowUpdate[]).map(({ event }) => event), streamNumber);
       onUpdateOfKind(event);
     },
   });

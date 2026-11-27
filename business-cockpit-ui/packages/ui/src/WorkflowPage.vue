@@ -2,6 +2,8 @@
 import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { BcPageParts, BcWorkflow, DrawnAreas } from '@acme/bc-module-host';
 import { whenServerReportsCaseChange } from './openCaseChanges';
+import { withoutFirstReload } from './reloadOfStream';
+import { openStreamNumber } from './updates';
 import { signedInUser } from './currentUser';
 import { isChangeOfOther } from './liveRows';
 import { showToast } from './cockpitOverlays';
@@ -82,9 +84,12 @@ watch(() => props.id, show, { immediate: true });
 watch(openWorkflow, (workflow) => drawn.forEach((element) => Object.assign(element, { workflow })));
 
 // The server reports a change of the open case: it is read again, and the user hears of a change by somebody else.
-const stopHearing = whenServerReportsCaseChange(async (events) => {
+// A RELOAD of a stream which connected again may hide a change, so the page is read again; the first RELOAD of the stream open at the start is not.
+const readsReload = withoutFirstReload(openStreamNumber());
+const stopHearing = whenServerReportsCaseChange(async (reported, stream) => {
   const id = props.id;
-  const changes = events.filter((event) => event.id === id && event.type === 'UPDATE');
+  const events = readsReload(reported, stream);
+  const changes = events.filter((event) => (event.id === id && event.type === 'UPDATE') || event.type === 'RELOAD');
   if (changes.length === 0 || state.value !== 'drawn') return;
   const workflow = await readWorkflow(id).catch(() => undefined);
   if (!workflow || id !== props.id) return;

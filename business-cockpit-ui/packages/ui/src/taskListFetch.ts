@@ -49,14 +49,15 @@ export const fetchRowsPageShifted = async (
   pageNumber: number,
   initialTimestamp: string | undefined,
   shift: number,
+  count = pageSize,
 ): Promise<PageOfRows> => {
   const start = pageNumber * pageSize - shift;
   const firstPage = Math.floor(start / pageSize);
   const offset = start - firstPage * pageSize;
   const fetchPage = (number: number) => fetchRowsPage(screen, mode, searchQueries, sort, number, initialTimestamp);
-  if (offset === 0) return fetchPage(firstPage);
+  if (offset === 0 && count === pageSize) return fetchPage(firstPage);
   const [above, below] = await Promise.all([fetchPage(firstPage), fetchPage(firstPage + 1)]);
-  return { ...above, rows: [...above.rows, ...below.rows].slice(offset, offset + pageSize) };
+  return { ...above, rows: [...above.rows, ...below.rows].slice(offset, offset + count) };
 };
 
 export const maxSuggestions = 20;

@@ -23,6 +23,9 @@ export const answerTheUpdates = async (page: Page) => {
     connectedAt,
     refuseNext: (...next: ('lost' | number)[]) => refusals.push(...next),
     deliverPing: () => deliverBody('event: ping\ndata: {"id":"1","name":"ping"}\n\n'),
+    deliverCases: (events: Event[]) => deliverBody(`event: Workflow\ndata: ${JSON.stringify(events.map(({ id, type, ...who }) =>
+      ({ event: { id, name: 'Workflow', type: type ?? 'UPDATE', ...who }, source: 'Workflow', timestamp: 1, workflowModuleId: 'orders' })))}\n\n`),
+    deliverReload: (kind: 'UserTask' | 'Workflow') => deliverBody(`event: ${kind}\ndata: ${JSON.stringify([{ event: { id: '', name: kind, type: 'RELOAD' }, source: kind, timestamp: 1 }])}\n\n`),
     deliver: (events: Event[]) => deliverBody(`event: UserTask\ndata: ${JSON.stringify(events.map(({ id, type, ...who }) =>
       ({ event: { id, name: 'UserTask', type: type ?? 'UPDATE', ...who }, source: 'UserTask', timestamp: 1, workflowModuleId: 'orders' })))}\n\n`),
   };

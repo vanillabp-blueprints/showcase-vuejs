@@ -1,4 +1,7 @@
 import type { UserTaskEvent } from './generated/cockpit-gui-api';
+
+// What a list needs of an event of a task or of a case.
+export type ReportedChange = Pick<UserTaskEvent, 'id' | 'initiator' | 'initiatorKind'>;
 import type { UserTask } from './generated/official-gui-api';
 
 export type RowMark = 'new' | 'updated' | 'removed';
@@ -13,13 +16,13 @@ export const isChangeOfOther = (event: WhoChanged, userId: string | undefined): 
   event.initiatorKind === 'USER' && event.initiator !== userId;
 
 // A row is marked unless every change reported for it was the user's own, which the user expects.
-const isChangedByOthers = (id: string, events: UserTaskEvent[], userId: string | undefined): boolean =>
+const isChangedByOthers = (id: string, events: ReportedChange[], userId: string | undefined): boolean =>
   events.some((event) => event.id === id && !isChangeOfUser(event, userId));
 
 export type LiveWindow = {
   held: UserTask[];
   answered: UserTask[];
-  events: UserTaskEvent[];
+  events: ReportedChange[];
   marks: Record<string, RowMark>;
   userId: string | undefined;
 };
