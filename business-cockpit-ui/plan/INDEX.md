@@ -89,4 +89,4 @@ Started: 2026-11-26
 | S74 | The cockpit is released and deployed (2 of 2) | done | PKG-061, BE-018, BE-019, EXT-058 | `sh plan/checks/S74.sh` |
 | S75 | The wishes of the customer | done | CUST-001, CUST-002 | `sh plan/checks/S75.sh` |
 | S76 | Every checklist item has a passing test | done |  | `sh plan/checks/S76.sh` |
-| S77 | Run against a running cockpit | open |  | `sh plan/checks/S77.sh` |
+| S77 | Run against a running cockpit | done |  | `sh plan/checks/S77.sh` |

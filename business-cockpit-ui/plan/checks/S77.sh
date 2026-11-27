@@ -1,4 +1,38 @@
 #!/bin/sh
 set -e
-# TODO(first step of the story): the steps of "How you know it is done" in SKILL.md, run against the running backend.
-echo "check of S77 not written yet"; exit 1
+# Proves the run against a running cockpit: the simulator takes the reports as the real BPMS API does, the conformance modules
+# and the three blueprint applications pass against the running backend (EXT-040, EXT-058), the hand-over files are written,
+# the questions are moved, and nothing is left running.
+cd "$(dirname "$0")/../.."
+workspace=$(cd .. && pwd)
+
+echo "== the simulator and the real BPMS API take the same reports"
+node --test e2e/simulator/test/*.test.mjs
+
+echo "== the hand-over: the guide in the README of the workspace, linked from both repositories"
+grep -q "^## Trying it by hand" "$workspace/README.md" || { echo "the README of the workspace has no section 'Trying it by hand'"; exit 1; }
+for words in "docker compose up" "spring-boot:run" "docker run" "clerk" "officer" "visitor" "cockpit-user-task-application" "cockpit-workflow-details-application" "cockpit-header-extension-application" "docker compose down -v"; do
+  grep -q -- "$words" "$workspace/README.md" || { echo "the guide misses: $words"; exit 1; }
+done
+grep -q "Trying it by hand" ../business-cockpit-backend/README.md || { echo "the README of the backend does not link the guide"; exit 1; }
+grep -q "Trying it by hand" README.md || { echo "the README of the UI does not link the guide"; exit 1; }
+
+echo "== the overview for the user and the next steps"
+for words in "com.acme" "@acme" "0.9.0-SNAPSHOT" "Angular 22" "wish for later" "plain toasts" "adaptation" "Next steps" "CI pipeline" "coverage" "publishing" "Renovate"; do
+  grep -q -- "$words" HANDOVER.md || { echo "HANDOVER.md misses: $words"; exit 1; }
+done
+
+echo "== the open questions are with the user, the draft is gone"
+test ! -e plan/QUESTIONS-DRAFT.md || { echo "plan/QUESTIONS-DRAFT.md is still there"; exit 1; }
+grep -q "^Answer: open" plan/QUESTIONS.md || { echo "plan/QUESTIONS.md names no open question"; exit 1; }
+
+echo "== the conformance modules and the blueprint applications against the running backend (starts and stops docker compose, the backend, the nginx image, serve.mjs, the applications)"
+BC_LIVE=1 npx playwright test --project live
+
+echo "== nothing is left running"
+left=$(docker ps -q)
+[ -z "$left" ] || { echo "containers still run: $left"; exit 1; }
+for port in 8080 8081 8090 4173 8180 27017; do
+  if ss -ltn "sport = :$port" | grep -q LISTEN; then echo "port $port is still in use"; exit 1; fi
+done
+echo "S77 passes"

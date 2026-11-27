@@ -112,3 +112,36 @@ test('DS-011 current-user answers the user of the cookie with the groups, and ig
   const forged = await call(guiApi + '/app/current-user', { headers: { cookie: `bc=e30.${forgedPayload}.bad` } });
   assert.doesNotMatch(await forged.text(), /mallory/);
 });
+
+const reportedEvent = (more = {}) => ({
+  id: 'event-1', userTaskId: 'task-1', workflowId: 'case-1', timestamp: '2026-01-01T08:00:00Z', workflowModuleId: 'open-module',
+  bpmnProcessId: 'p', taskDefinition: 'd', uiUriType: 'ES_MODULES', uiUriPath: '/bc-manifest.json', title: { en: 'Reported' }, ...more,
+});
+const reportAtBpmsApi = (event) =>
+  call('/bpms/api/v1_1/usertask/created', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(event) });
+
+test('EXT-058 the BPMS API of the simulator refuses a user task without userTaskId, id or title, as the real one does', async () => {
+  for (const missing of ['userTaskId', 'id', 'title']) {
+    const answer = await reportAtBpmsApi({ ...reportedEvent(), [missing]: undefined });
+    assert.equal(answer.status, 400, missing);
+    assert.match(await answer.text(), new RegExp(`'${missing}' is missing`));
+  }
+});
+
+test('EXT-058 a user task reported at the BPMS API has the userTaskId as its id, the event id is another thing', async () => {
+  assert.equal((await reportAtBpmsApi(reportedEvent())).status, 200);
+  const one = await (await call('/official-api/gui/api/v1/usertask/task-1')).json();
+  assert.equal(one.id, 'task-1');
+  assert.equal((await call('/official-api/gui/api/v1/usertask/event-1')).status, 404);
+});
+
+test('EXT-058 the official GUI API answers one module by its id, and refuses it for a user outside its groups', async () => {
+  await registerModule('late-module', ['late-group']);
+  await call('/dev-shell/user/outsider?groups=others', { method: 'PUT' });
+  assert.equal((await call(guiApi + '/workflow-module/late-module')).status, 404);
+  await call('/dev-shell/user/insider?groups=late-group', { method: 'PUT' });
+  const answer = await call(guiApi + '/workflow-module/late-module');
+  assert.equal(answer.status, 200);
+  assert.deepEqual(await answer.json(), { id: 'late-module', version: 1, uri: '/wm/late-module' });
+  assert.equal((await call(guiApi + '/workflow-module/never-registered')).status, 404);
+});

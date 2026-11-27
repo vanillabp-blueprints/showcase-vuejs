@@ -151,6 +151,10 @@
     {
       "name": "clerks",
       "path": "/clerks"
+    },
+    {
+      "name": "LOAN_OFFICERS",
+      "path": "/LOAN_OFFICERS"
     }
   ],
   "users": [
@@ -180,6 +184,24 @@
       ],
       "groups": [
         "/clerks"
+      ]
+    },
+    {
+      "username": "officer",
+      "enabled": true,
+      "email": "officer@acme.example",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Officer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "officer",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/LOAN_OFFICERS"
       ]
     },
     {

@@ -152,7 +152,10 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
   // The event a workflow module sends when it creates a user task; the cockpit keeps it as a user task of the lists.
   const takeUserTaskCreated = async (request: IncomingMessage, response: ServerResponse) => {
     const event = await readJsonBody(request);
-    const id = String(event.id);
+    // The real BPMS API names the user task by `userTaskId`; `id` is the id of the event, and a report needs both and a title.
+    const missing = ['userTaskId', 'id', 'title'].find((name) => event[name] === undefined || event[name] === null);
+    if (missing) return answerJson(response, 400, { error: `The request is not valid: '${missing}' is missing.` });
+    const id = String(event.userTaskId);
     const timestamp = String(event.timestamp ?? new Date().toISOString());
     const workflowModuleId = String(event.workflowModuleId);
     const strings = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
@@ -201,6 +204,13 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
       .filter((module) => module.accessibleToGroups.length === 0 || module.accessibleToGroups.some((group) => user.groups.includes(group)))
       .map((module) => ({ id: module.id, version: 1, uri: module.uri })),
   });
+
+  // A module a user may not see is unknown to that user, as in the real cockpit.
+  const answerOfOneModule = (response: ServerResponse, id: string, user: ChosenUser) => {
+    const module = workflowModulesOfUser(user).modules.find((visible) => visible.id === id);
+    if (module) answerJson(response, 200, module);
+    else answerJson(response, 404, { error: 'unknown module ' + id });
+  };
 
   // The user is the one of the login cookie; a request without it gets the user chosen with the groups in the address.
   const userOf = (request: IncomingMessage): ChosenUser => {
@@ -309,6 +319,8 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     if (method === 'GET' && officialPath?.startsWith('/usertask/')) return answerOfOne(response, userTasks, decodeURIComponent(officialPath.slice('/usertask/'.length)));
     if (method === 'GET' && officialPath?.startsWith('/workflow/')) return answerOfOne(response, workflows, decodeURIComponent(officialPath.slice('/workflow/'.length)));
     if (method === 'POST' && moduleIdMatch) return registerWorkflowModule(request, response, moduleIdMatch[1]);
+    const oneModuleMatch = officialPath?.match(/^\/workflow-module\/([^/]+)$/);
+    if (method === 'GET' && oneModuleMatch) return answerOfOneModule(response, decodeURIComponent(oneModuleMatch[1]), userOf(request));
     if (method === 'GET' && officialPath === '/workflow-module') return answerJson(response, 200, workflowModulesOfUser(userOf(request)));
     if (method === 'GET' && officialPath === '/app/current-user') return answerOfCurrentUser(request, response);
     if (method === 'GET' && path.startsWith(devShellUserPath)) return answerOfUsersCall(request, response, path);

@@ -3,6 +3,8 @@
 The application of the Business Cockpit on the `business-cockpit` library, in two modules: `types`
 and `application`.
 
+To run the whole cockpit with the user interface and demo data from the blueprint applications, see the section "Trying it by hand" of the [`README.md` of the workspace](../README.md#trying-it-by-hand).
+
 ## Starting it
 
 1. `docker compose up` starts MongoDB as a single-node replica set with the database and the user

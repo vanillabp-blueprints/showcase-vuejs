@@ -18,7 +18,8 @@ export const setUpTheConformanceData = async (request: APIRequestContext): Promi
   for (const { moduleId, userTaskId } of userTaskPages) {
     await post(request, `/bpms/api/v1_1/workflow-module/${moduleId}`, { uri: `/wm/${moduleId}/`, accessibleToGroups: [TEST_GROUP] });
     await post(request, '/bpms/api/v1_1/usertask/created', {
-      id: userTaskId,
+      id: `reported-${userTaskId}`,
+      userTaskId,
       workflowId: `ride-${userTaskId}`,
       timestamp: '2026-01-01T08:00:00Z',
       workflowModuleId: moduleId,
