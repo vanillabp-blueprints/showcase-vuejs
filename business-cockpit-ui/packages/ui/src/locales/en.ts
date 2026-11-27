@@ -101,4 +101,11 @@ export const en: Texts = {
   kindRight: 'Right',
   givenByOrganisation: 'Organisation',
   noRightsKnown: 'No roles or rights are known.',
+  notificationsIntro: 'Choose on which channel you are told about the tasks you could take.',
+  notificationsAllCases: 'All cases',
+  notificationsFollowAll: 'As for all cases',
+  notificationsKind: 'Kind of case',
+  notificationsWhere: 'Where the channels reach you',
+  notificationsNotLoaded: 'The notification settings could not be loaded.',
+  notificationsNotStored: 'The value was not stored.',
 };

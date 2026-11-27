@@ -16,8 +16,11 @@ export const screens: Screen[] = [
 
 export const screenOf = (name: ScreenName): Screen => screens.find((screen) => screen.name === name)!;
 
-// The paths of the other languages are aliases of the path of the first language; the same word in two languages is one path.
+// A mail sent before the backend named the paths of the interview carries the path of the library.
+const pathsOfOlderMails: Partial<Record<ScreenName, string[]>> = { task: ['/task/:id'] };
+
+// The paths of the other languages are routes of their own; the same word in two languages is one path.
 export const otherPathsOf = (name: ScreenName): string[] => {
   const { en, ...others } = screenOf(name).paths;
-  return [...new Set(Object.values(others))].filter((path) => path !== en);
+  return [...new Set([...Object.values(others), ...(pathsOfOlderMails[name] ?? [])])].filter((path) => path !== en);
 };

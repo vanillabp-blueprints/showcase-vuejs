@@ -92,4 +92,11 @@ export const es: Partial<Texts> = {
   caseChangedBy: '{user} ha cambiado este caso.',
   taskChangedBy: '{user} ha cambiado esta tarea.',
   giveBack: 'Devolver',
+  notificationsIntro: 'Elija por qué canal se le informa de las tareas que podría asumir.',
+  notificationsAllCases: 'Todos los casos',
+  notificationsFollowAll: 'Como para todos los casos',
+  notificationsKind: 'Tipo de caso',
+  notificationsWhere: 'Dónde le alcanzan los canales',
+  notificationsNotLoaded: 'No se pudieron cargar los ajustes de las notificaciones.',
+  notificationsNotStored: 'No se guardó el valor.',
 };

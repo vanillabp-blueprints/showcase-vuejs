@@ -101,6 +101,13 @@ export type Texts = {
   kindRight: string;
   givenByOrganisation: string;
   noRightsKnown: string;
+  notificationsIntro: string;
+  notificationsAllCases: string;
+  notificationsFollowAll: string;
+  notificationsKind: string;
+  notificationsWhere: string;
+  notificationsNotLoaded: string;
+  notificationsNotStored: string;
 };
 
 export type TextKey = keyof Texts;

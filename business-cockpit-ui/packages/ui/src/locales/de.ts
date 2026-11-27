@@ -101,4 +101,11 @@ export const de: Partial<Texts> = {
   kindRight: 'Recht',
   givenByOrganisation: 'Organisation',
   noRightsKnown: 'Es sind keine Rollen oder Rechte bekannt.',
+  notificationsIntro: 'Wählen Sie, auf welchem Weg Sie über Aufgaben informiert werden, die Sie übernehmen könnten.',
+  notificationsAllCases: 'Alle Vorgänge',
+  notificationsFollowAll: 'Wie für alle Vorgänge',
+  notificationsKind: 'Art des Vorgangs',
+  notificationsWhere: 'Wo Sie über die Kanäle erreichbar sind',
+  notificationsNotLoaded: 'Die Einstellungen der Benachrichtigungen konnten nicht geladen werden.',
+  notificationsNotStored: 'Der Wert wurde nicht gespeichert.',
 };

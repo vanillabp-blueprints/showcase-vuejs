@@ -92,4 +92,11 @@ export const fr: Partial<Texts> = {
   caseChangedBy: '{user} a modifié ce dossier.',
   taskChangedBy: '{user} a modifié cette tâche.',
   giveBack: 'Rendre',
+  notificationsIntro: 'Choisissez par quel canal vous êtes informé des tâches que vous pourriez prendre.',
+  notificationsAllCases: 'Tous les dossiers',
+  notificationsFollowAll: 'Comme pour tous les dossiers',
+  notificationsKind: 'Type de dossier',
+  notificationsWhere: 'Où les canaux vous joignent',
+  notificationsNotLoaded: "Les réglages des notifications n'ont pas pu être chargés.",
+  notificationsNotStored: "La valeur n'a pas été enregistrée.",
 };

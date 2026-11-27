@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import NotificationSettings from './NotificationSettings.vue';
 import ScreenPlaceholder from './ScreenPlaceholder.vue';
 import TaskList from './TaskList.vue';
 import TaskPage from './TaskPage.vue';
@@ -16,7 +17,7 @@ const routesInEnglish: ScreenRoute[] = [
   { name: 'cases', path: '/workflows', component: TaskList, props: { screen: 'cases' }, meta: { screen: 'cases' } },
   { name: 'task', path: '/tasks/:id', component: TaskPage, props: true, meta: { screen: 'task' } },
   { name: 'workflow', path: '/workflows/:id', component: WorkflowPage, props: true, meta: { screen: 'workflow' } },
-  { name: 'notifications', path: '/notifications', component: ScreenPlaceholder, meta: { screen: 'notifications' } },
+  { name: 'notifications', path: '/notifications', component: NotificationSettings, meta: { screen: 'notifications' } },
 ];
 
 // A path of another language is a route of its own: the router takes an alias for the same location, and then

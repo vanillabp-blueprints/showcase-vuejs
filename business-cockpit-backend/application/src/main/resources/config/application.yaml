@@ -44,6 +44,17 @@ business-cockpit:
     smtp:
       enabled: true
       from: ${MAIL_FROM:cockpit@acme.example}
+    # The paths of the screens, as the interview names them.
+    task-path:
+      default: tasks
+      de: aufgabe
+      fr: tache
+      es: tarea
+    task-list-path:
+      default: tasks
+      de: aufgaben
+      fr: taches
+      es: tareas
   jwt:
     hmacSHA256-base64: ${COCKPIT_JWT_KEY}
   user-directory:
