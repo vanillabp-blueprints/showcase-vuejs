@@ -1,7 +1,7 @@
 import { defineComponent, h, type PropType } from 'vue';
 import { VSelect } from 'vuetify/components';
-import { addressOfDevShellPage } from './shellAddress.js';
-import { titleOfPage, type DevShellPage } from './devShellPages.js';
+import { addressOfDevShellPage, titleOfPage } from '@acme/bc-module-host';
+import type { DevShellPage } from './devShellPages.js';
 
 const FIRST_LANGUAGE = 'en';
 

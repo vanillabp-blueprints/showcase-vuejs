@@ -1,4 +1,6 @@
 #!/bin/sh
 set -e
-# TODO(first step of the story): run the dev-shell tests of DS-001, DS-002, DS-003, DS-004, DS-005, DS-006 for the react and angular shells. Until then this check fails.
-echo "check of S71b not written yet"; exit 1
+# The dev shell of React runs the tests of its ids, the dev shell of Vue still runs its own, and the neutral parts of the shells are tested.
+node --test packages/bc-module-host/test/*.test.mjs
+npx tsc -p packages/bc-dev-shell-react --noEmit
+npx playwright test --project dev-shell-react --project dev-shell-vue --grep "DS-00[1-6]"

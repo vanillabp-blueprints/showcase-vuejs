@@ -1,0 +1,19 @@
+import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+
+// The dev shell is used from its source, so the dev server swaps it as well as the module's components.
+const shellSource = fileURLToPath(new URL('../src/index.ts', import.meta.url));
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: { alias: { '@acme/bc-dev-shell-react': shellSource } },
+  server: {
+    host: '127.0.0.1',
+    port: 5176,
+    strictPort: true,
+    hmr: { clientPort: 5176 },
+    // The simulator (the one of the Vue dev shell tests) answers below /official-api and /dev-shell.
+    proxy: { '/official-api': 'http://127.0.0.1:8082', '/dev-shell': 'http://127.0.0.1:8082' },
+  },
+});

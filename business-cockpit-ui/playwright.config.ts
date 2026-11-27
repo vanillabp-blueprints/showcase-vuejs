@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const address = 'http://127.0.0.1:5173';
 const devShellVueAddress = 'http://127.0.0.1:5174';
+const devShellReactAddress = 'http://127.0.0.1:5176';
 
 export default defineConfig({
   testDir: 'packages/ui/e2e',
@@ -11,6 +12,8 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     // The dev shell of Vue, with a small module of its own, against the TypeScript simulator.
     { name: 'dev-shell-vue', testDir: 'packages/bc-dev-shell-vue/test', use: { ...devices['Desktop Chrome'], baseURL: devShellVueAddress } },
+    // The dev shell of React, with a small module of its own, against the same simulator.
+    { name: 'dev-shell-react', testDir: 'packages/bc-dev-shell-react/test', use: { ...devices['Desktop Chrome'], baseURL: devShellReactAddress } },
     // The cockpit and the dev shell show the same parts of the vue-module, and their chains of elements and styles are compared.
     { name: 'compare', testDir: 'e2e/compare/test', use: { ...devices['Desktop Chrome'] } },
     // Firefox limits the height of an element more than Chromium, so the end of a long list is proven there too.
@@ -23,5 +26,6 @@ export default defineConfig({
     { command: 'node e2e/compare/app/simulator.ts', url: 'http://127.0.0.1:8084/gui/api/v1/app/info', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app', url: 'http://127.0.0.1:5175', reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-vue/test-app', url: devShellVueAddress, reuseExistingServer: true },
+    { command: 'npx vite packages/bc-dev-shell-react/test-app', url: devShellReactAddress, reuseExistingServer: true },
   ],
 });

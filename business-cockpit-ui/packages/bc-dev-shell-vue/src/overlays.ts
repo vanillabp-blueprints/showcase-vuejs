@@ -1,14 +1,8 @@
 import { reactive } from 'vue';
-import type { BcNotification } from '@acme/bc-module-host';
+import type { BcNotification, OpenDialog } from '@acme/bc-module-host';
 
 // What lies above the page: the toasts and the one modal dialog a part asked for.
 export type Toast = BcNotification & { id: number };
-
-export type OpenDialog = {
-  element: HTMLElement;
-  // Called with what the dialog closed with; the request of `cockpit.openDialog` answers with it.
-  close: (result: unknown) => void;
-};
 
 export const overlays = reactive<{ toasts: Toast[]; dialog?: OpenDialog }>({ toasts: [] });
 

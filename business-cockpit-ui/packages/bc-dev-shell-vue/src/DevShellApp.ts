@@ -1,19 +1,15 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue';
 import { VApp, VAppBar, VAutocomplete, VBtn, VMain, VSelect } from 'vuetify/components';
-import { createPageBus, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused } from '@acme/bc-module-host';
-import type { BcPageParts, ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
-import { AREA_ALL } from '@acme/bc-module-kit';
+import { addressOf, areasOf, createMemorySettings, createPageBus, isEntryKind, languagesOfCockpit, pagesOfHeader, parseAddress, prefixWithHyphenOf, propertiesOfPart, whyNameIsRefused, whyPagesAreRefused, type EntryKind, type PageKind } from '@acme/bc-module-host';
+import type { ColumnsOfUserTaskFunction, ColumnsOfWorkflowFunction, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
 import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadChosenUserId, loadCurrentUser, loadUsers, loadBlockOfWorkflows, loadUserTask, loadWorkflow, loadWorkflowModules, type BlockOf } from './devShellClients.js';
 import { createPartElement, useStyleOfModule } from './hostElements.js';
-import { languagesOfCockpit } from './languages.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
 import { createShellActions } from './shellActions.js';
+import type { DevShellPage } from './devShellPages.js';
 import { installShellStyle } from './shellStyle.js';
-import { addressOf, isEntryKind, pagesOfHeader, parseAddress, type EntryKind, type PageKind } from './shellAddress.js';
 import { ColumnsPage } from './ColumnsPage.js';
 import { StartPage } from './StartPage.js';
-import { whyPagesAreRefused, type DevShellPage } from './devShellPages.js';
-import { createMemorySettings } from './memorySettings.js';
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
 
@@ -22,16 +18,6 @@ const NO_USER = '---';
 
 const settingOfLanguage = 'bc:language';
 const settingOfModule = 'bc:workflowModule';
-
-const AREAS_OF_PAGE = ['body', 'information', 'actions'];
-
-// The areas of the page as the cockpit picks them: the ones it knows, otherwise `all`.
-const areasOf = (parts: BcPageParts): { [area: string]: string } => {
-  if (typeof parts.element === 'string') return { [AREA_ALL]: parts.element };
-  const known = AREAS_OF_PAGE.filter((area) => Object.hasOwn(parts.element as object, area));
-  if (known.length > 0) return Object.fromEntries(known.map((area) => [area, (parts.element as Record<string, string>)[area]]));
-  return Object.hasOwn(parts.element as object, AREA_ALL) ? { [AREA_ALL]: (parts.element as Record<string, string>)[AREA_ALL] } : {};
-};
 
 /**
  * The dev shell: the page of a user task and the page of a case with the components of one

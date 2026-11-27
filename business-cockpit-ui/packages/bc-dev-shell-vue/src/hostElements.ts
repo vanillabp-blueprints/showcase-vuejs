@@ -1,7 +1,7 @@
 import { createApp, h, reactive, type App, type Component } from 'vue';
 import { defineBcElement } from '@acme/bc-module-kit';
 import { answerRequests } from '@acme/bc-module-host';
-import type { ShellActions } from './shellActions.js';
+import type { ShellActions } from '@acme/bc-module-host';
 
 const componentOfName = new Map<string, Component>();
 let styleOfModule = '';

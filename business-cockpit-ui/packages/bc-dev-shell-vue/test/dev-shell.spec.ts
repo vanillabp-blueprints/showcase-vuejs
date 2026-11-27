@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const memorySettingsFile = fileURLToPath(new URL('../src/memorySettings.ts', import.meta.url));
+const memorySettingsFile = fileURLToPath(new URL('../../bc-module-host/src/devShell/memorySettings.ts', import.meta.url));
 const reviewFormFile = fileURLToPath(new URL('../test-app/module/ReviewForm.vue', import.meta.url));
 // The drop-down is searchable, so it is a combobox whose entries open in a list.
 const choose = async (page: import('@playwright/test').Page, label: string, entry: string) => {

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as types from '@acme/bc-types';
 import * as kit from '@acme/bc-module-kit';
-import { BcHostError, createModuleHost } from '../src/index.ts';
+import { BcHostError, addressOf, areasOf, createModuleHost, createShellActions, parseAddress } from '../src/index.ts';
 
 const sourceOfHost = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/index.ts'), 'utf8');
 
@@ -384,4 +384,26 @@ test('EXT-056 every kind of part gets exactly its properties', async () => {
   assert.deepEqual(propertiesOfPart('dialog', context), { workflowModule: context.workflowModule, language: 'de', currentUser: context.currentUser, data: context.data });
   assert.deepEqual(propertiesOfPart('other', context), { workflowModule: context.workflowModule, language: 'de', currentUser: context.currentUser });
   assert.equal(propertiesOfPart('userTaskArea', { ...context, area: undefined }).area, 'all');
+});
+
+test('DS-005 the dev shells share the areas of the page and the address rules of the cockpit', () => {
+  assert.deepEqual(areasOf({ entry: 'E', element: 'a-b' }), { all: 'a-b' });
+  assert.deepEqual(areasOf({ entry: 'E', element: { all: 'x-a', body: 'x-b', other: 'x-c' } }), { body: 'x-b' });
+  assert.deepEqual(areasOf({ entry: 'E', element: { all: 'x-a' } }), { all: 'x-a' });
+  assert.deepEqual(parseAddress('/tasks/a%20b'), { kind: 'tasks', id: 'a b' });
+  assert.deepEqual(parseAddress('/nothing'), { kind: 'start' });
+  assert.equal(addressOf('workflows', 'a b'), '/workflows/a%20b');
+});
+
+test('DS-006 the neutral actions of a dev shell tell a toast for showNotification and refuse an unknown action by name', async () => {
+  const toasts = [];
+  const { byName, whenUnknown } = createShellActions({
+    workflowModuleId: 'm', components: {}, language: () => 'en', currentUser: () => undefined, pageActions: {}, goTo: () => {},
+    overlays: { showToast: (toast) => toasts.push(toast), dialog: () => undefined, setDialog: () => {} },
+    createPart: () => undefined, loadUserTask: async () => ({}), loadUserTasksOfWorkflow: async () => [],
+  });
+  byName['cockpit.showNotification']({ level: 'success', text: 'Saved' });
+  assert.deepEqual(toasts, [{ level: 'success', text: 'Saved' }]);
+  assert.throws(() => whenUnknown('cockpit.somethingElse', {}), { message: 'The dev shell does not do the action "cockpit.somethingElse".' });
+  assert.equal(toasts[1].level, 'warning');
 });

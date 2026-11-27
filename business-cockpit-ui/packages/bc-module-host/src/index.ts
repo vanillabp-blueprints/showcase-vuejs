@@ -356,3 +356,4 @@ export function createModuleHost(options: ModuleHostOptions = {}) {
     },
   };
 }
+export * from './devShell/index.ts';
