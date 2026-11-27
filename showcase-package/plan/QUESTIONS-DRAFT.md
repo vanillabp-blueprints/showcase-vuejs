@@ -56,34 +56,34 @@ Answer: open
 
 ## ASK-008 Who may request a loan, checked by the module?
 
-Story: S02
+Story: S02, changed in S03
 Date: 2026-11-27
-Default taken: only the header button is limited to `ADVISORS`. The endpoint `POST /loan-approval/api/loan-requests` does not check the group of the caller, because the cockpit forwards the request without handing the module a verified user. The form sends the user name of the advisor in the field `requestedBy`, and the module keeps it as the requester. The module does not trust it for rights.
-Why this default: requirement 11.6 limits the button, not the call. A check in the module needs the cockpit to pass the identity of the user on, which this job does not build.
+Default taken: the module checks it. `POST /loan-approval/api/loan-requests`, the lookup of a customer and every endpoint of the form "Call customer" answer 403 to everybody who is not a member of `ADVISORS`. The module asks the official GUI API of the cockpit who sent the request (`GET /app/current-user`, with the cookie of the request, which the library of the client hands on) and reads the groups from the answer. The user of the answer is the requester of the loan request, whatever the field `requestedBy` of the form says.
+Why this default: the open item of S02. A button which only the advisors see is no protection, because anybody can call the endpoint.
 Answer: open
 
-## ASK-009 The "Call customer" task exists without form and rules
+## ASK-009 The "Call customer" task: what is there and what comes later
 
-Story: S02
+Story: S02, changed in S03
 Date: 2026-11-27
-Default taken: the model copy has the user task `Task_CallCustomer` with the form key `callCustomer` and a task method which does nothing, followed by an end event without a name. The task has no title, no assignment, no due date and no form yet. The cockpit shows it under the name of the task in the model.
-Why this default: the story ends the process after the call and names the task without its rules. The rules of the task come with the next story.
+Default taken: S03 gave the task its title (en, de), the assignee (the advisor of the case), the candidate group `ADVISORS`, the due date (one day after the request), the notification `USER_CONFIG`, the columns and the form with **Save** and **Customer confirmed**. The buttons "Not reached" (S11) and "Customer withdraws" (S22), the title "Call ... again, attempt N" and the follow-up date come with the stories named. The column "risk class" of the task list comes with the risk class (S06). After "Customer confirmed" the process ends at its temporary end, and the case is ended in the cockpit; its status stays "Requested" until a later story changes it.
+Why this default: the story names exactly these parts.
 Answer: open
 
-## ASK-010 The module's UI is not served by the application yet
+## ASK-010 The UI of the modules is served by the application
 
-Story: S02
+Story: S02, changed in S03
 Date: 2026-11-27
-Default taken: the built parts (`bc-manifest.json` with `Header`, `StartForm` and `WorkflowList`) are produced by `npm run build` in `loan-approval/ui` and tested in a browser, and the dev shell shows them. The application does not serve them yet: `/loan-approval/bc-manifest.json` answers 404, so the real cockpit shows no button and no columns of this module until the UI jar is built and put into the application (blueprint `cockpit-user-task-application`).
-Why this default: the story asks for the parts in the dev shell. Packaging the UI as a jar is a delivery step of its own.
+Default taken: each module has a Maven module `ui` (`loan-approval/ui`, `loan-maintenance/ui`) which runs `npm run build` and packs `dist/micro-frontends` below `META-INF/resources/<module id>/` of a JAR. The application takes both JARs at runtime and Spring Boot serves them, so `/loan-approval/bc-manifest.json` answers 200 and the real cockpit loads it below `/wm/loan-approval/` (proven by `UserInterfaceIT`). `loan-maintenance` has no part yet, so its manifest has no entry. The Maven build needs Node.js and the installed packages of the cockpit (`node_modules`); `-Dui.skip=true` builds without them.
+Why this default: blueprint `cockpit-user-task-application` (the application serves the UI JAR) and the open item of S02. A manifest without entries is the answer of a module which brings nothing, and the cockpit does not have to treat a missing file as an error.
 Answer: open
 
 ## ASK-011 Who is the initiator of a report
 
-Story: S02
+Story: S02, changed in S03
 Date: 2026-11-27
-Default taken: `initiator-source` stays `system`, so every report of a loan request names the system as the initiator, also the first one which an advisor caused. The advisor who requested the loan is kept on the loan request (`requestedBy`, `requestedAt`).
-Why this default: the notification rule for the requester (the cockpit does not notify the person who caused a change) belongs to the tasks, and the initiator of each report needs the user of each action.
+Default taken: `initiator-source: by-application`. The aggregate keeps the user who caused the latest change (`lastActionBy`): the requester when the loan is requested, the advisor who completes "Call customer". Every report of the case and of a task names this user as its initiator, so the cockpit does not notify the requester about the call (AC-03).
+Why this default: AC-03 and the blueprint `cockpit-organizing-usertasks`.
 Answer: open
 
 ## ASK-012 The amount in the case list is a text per language
@@ -92,4 +92,36 @@ Story: S02
 Date: 2026-11-27
 Default taken: the amount and the status of a loan request go into the details of the case as `{en, de}` texts, such as "25,000.00 EUR" and "25.000,00 EUR", and the columns have the type `i18n`. A column of this kind sorts and filters by that text, not by the number.
 Why this default: requirement 4 says the cockpit shows amounts with a thousands separator in the language of the user, and the cockpit has no money column.
+Answer: open
+
+## ASK-013 Nobody is known without the address of the cockpit
+
+Story: S03
+Date: 2026-11-27
+Default taken: when the application does not set `spring.http.serviceclient.official-gui-api.base-url`, or the cockpit does not answer, the module knows nobody and answers 403 to every call which needs a group. The module does not let a call pass because it could not ask. `application-local.yaml` sets the address of the cockpit on 8080, and the dev shell tests point it at the simulator.
+Why this default: a rule that protects something must fail closed. The blueprint `cockpit-user-task-backend` lets a form complete without the check when no address is set, which is right for a check of convenience (who took the task), not for a check of rights.
+Answer: open
+
+## ASK-014 The process driver plays the user of the dev shell
+
+Story: S03
+Date: 2026-11-27
+Default taken: the driver calls the API of the module with the cookie of the user who works in the dev shell (or, in Java, with a cookie the caller names). The states `LOAN_REQUESTED` and `CALL_CUSTOMER_CONFIRMED` need an advisor, so the dev shell user has to be `alice` or `erin`. A state which needs another user, which later stories add, will log that user in at the simulated cockpit.
+Why this default: the module asks the cockpit who calls, and the driver does not log anybody in. The first state needs one advisor only.
+Answer: open
+
+## ASK-015 Any advisor may complete the call, also without taking it over in the cockpit
+
+Story: S03
+Date: 2026-11-27
+Default taken: the form answers for every member of `ADVISORS`. It does not ask the cockpit whether another user took the task over, so the answer 409 of the blueprint `cockpit-user-task-backend` is not given.
+Why this default: requirement 11.2 says any advisor may take the call over. The check whether somebody else took it needs the task list of the cockpit and gives the advisors a rule the requirement does not name.
+Answer: open
+
+## ASK-016 Only advisors read the form of "Call customer"
+
+Story: S03
+Date: 2026-11-27
+Default taken: the endpoints of the form, also the one which reads it, answer 403 to everybody who is not an advisor, also for a task which is done. Somebody who worked on a task and left the group reads it only when story S30 (people who worked on a task may read it later) is built.
+Why this default: S30 owns that rule.
 Answer: open

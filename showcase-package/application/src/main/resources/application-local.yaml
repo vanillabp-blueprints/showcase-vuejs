@@ -41,3 +41,11 @@ vanillabp:
         basic: true
         username: bpms-api
         password: local-bpms-api-password
+# The workflow modules ask the same cockpit who sent a request (the official GUI API), with the
+# cookie of the user's login, which the library hands on by itself. The address leaves out the path
+# of the API. Without the key a module knows nobody and refuses every call which needs a user.
+spring:
+  http:
+    serviceclient:
+      official-gui-api:
+        base-url: http://localhost:8080

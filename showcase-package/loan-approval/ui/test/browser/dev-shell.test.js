@@ -81,6 +81,8 @@ before(async () => {
     '-jar', applicationJar,
     `--server.port=${applicationPort}`,
     `--vanillabp.cockpit.rest.base-url=${simulator}`,
+    // The module asks the cockpit who sent a request, and the simulator is the cockpit here.
+    `--spring.http.serviceclient.official-gui-api.base-url=${simulator}/official-api`,
     `--core-banking.client.base-url=${simulator}/core-banking`,
     `--vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-approval`,
     `--vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-maintenance`,
@@ -133,6 +135,38 @@ async function fillIn(page, changes = {}) {
   await page.getByTestId('purpose').fill(values.purpose);
   await page.getByTestId('document-type').first().selectOption({ label: values.documentType });
   await page.getByTestId('archive-reference').first().fill(values.archiveReference);
+}
+
+/** Requests the loan 25,000.00 EUR over 60 months for Jane Roe through the module API, as the user of the page. */
+async function requestLoanAs(page, customerNumber = 'C-100001') {
+  const created = await page.request.post(`${devShell}/wm/loan-approval/api/loan-requests`, {
+    data: {
+      requestedBy: 'alice',
+      customerNumber,
+      amount: 25000,
+      termMonths: 60,
+      purpose: 'A new kitchen',
+      documents: [{ documentType: 'PROOF_OF_INCOME', archiveReference: 'ARC-1001' }],
+    },
+  });
+  assert.equal(created.status(), 201);
+  return (await created.json()).loanRequestNumber;
+}
+
+/** The id of the open task "Call customer", as soon as the BPMS has opened it. */
+async function callOf(page, loanRequestNumber) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const answer = await page.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${loanRequestNumber}/call-customer`);
+    if (answer.ok()) return (await answer.json()).taskId;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the loan request ${loanRequestNumber} has no open task "Call customer"`);
+}
+
+/** Opens the form of a task in the dev shell, the page a cockpit shows for the task. */
+async function openTask(page, taskId) {
+  await page.goto(`${devShell}/tasks/${taskId}`);
+  await page.getByTestId('call-customer').waitFor();
 }
 
 describe('the dev shell shows the button "Request a loan"', () => {
@@ -220,6 +254,107 @@ describe('the form "Request a loan" in the dev shell', () => {
     assert.equal(await page.getByTestId('cancel').textContent(), 'Abbrechen');
     await page.getByTestId('request').click();
     assert.equal(await page.getByTestId('problem-customerNumber').textContent(), 'Dieses Feld ist erforderlich.');
+    await page.close();
+  });
+});
+
+describe('the form of the task "Call customer" in the dev shell', () => {
+  it('AC-01 shows the case data to read and lets the advisor save a draft, which the next visit finds', async () => {
+    const page = await openAs('alice');
+    const number = await requestLoanAs(page);
+    const taskId = await callOf(page, number);
+
+    await openTask(page, taskId);
+
+    assert.equal(await page.getByTestId('loan-request').textContent(), number);
+    assert.equal(await page.getByTestId('customer-name').textContent(), 'Jane Roe');
+    assert.notEqual((await page.getByTestId('customer-phone').textContent()).trim(), '');
+    assert.equal(await page.getByTestId('amount').textContent(), '25,000.00 EUR');
+    assert.equal(await page.getByTestId('term').textContent(), '60 months');
+    assert.equal(await page.getByTestId('purpose').textContent(), 'A new kitchen');
+    assert.equal(await page.getByTestId('attempts').textContent(), '0');
+    assert.equal(await page.getByTestId('credit-check-consent').isChecked(), false);
+    assert.equal(await page.getByTestId('customer-confirmed').isDisabled(), true, 'the button needs the checkbox');
+
+    await page.getByTestId('credit-check-consent').check();
+    assert.equal(await page.getByTestId('customer-confirmed').isEnabled(), true);
+    await page.getByTestId('save').click();
+    await page.getByTestId('saved').waitFor();
+
+    await openTask(page, taskId);
+    await page.getByTestId('credit-check-consent').waitFor();
+    assert.equal(await page.getByTestId('credit-check-consent').isChecked(), true, 'the draft is back');
+    assert.ok(!(await caseOf(number)).endedAt, 'a draft does not complete anything');
+    await page.close();
+  });
+
+  it('AC-01 "Customer confirmed" completes the task and the process ends at its temporary end', async () => {
+    const page = await openAs('alice');
+    const number = await requestLoanAs(page);
+    await openTask(page, await callOf(page, number));
+
+    await page.getByTestId('credit-check-consent').check();
+    await page.getByTestId('customer-confirmed').click();
+
+    await page.getByTestId('completed').waitFor();
+    assert.equal(await page.getByTestId('customer-confirmed').isDisabled(), true);
+    await page.locator('.v-snackbar', { hasText: 'The call is recorded' }).waitFor();
+    let ended;
+    for (let attempt = 0; attempt < 60 && !ended; attempt += 1) {
+      ended = (await caseOf(number))?.endedAt;
+      if (!ended) await page.waitForTimeout(500);
+    }
+    assert.ok(ended, `the cockpit reports the end of the case ${number}`);
+    await page.close();
+  });
+
+  it('shows the form in German when the user chooses German', async () => {
+    const page = await openAs('alice');
+    const number = await requestLoanAs(page);
+    const taskId = await callOf(page, number);
+    await openTask(page, taskId);
+    // The dev shell keeps the language in memory only, so it is chosen after the task is open.
+    await page.locator('.dev-shell-language').click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+
+    await page.getByTestId('customer-confirmed').getByText('Kunde hat bestätigt').waitFor();
+    assert.equal(await page.getByTestId('amount').textContent(), '25.000,00 EUR');
+    assert.equal(await page.getByTestId('term').textContent(), '60 Monate');
+    assert.equal(await page.getByTestId('customer-confirmed').textContent(), 'Kunde hat bestätigt');
+    assert.equal(await page.getByTestId('save').textContent(), 'Speichern');
+    await page.close();
+  });
+
+  it('AC-01 a user who is no advisor gets no form data, only the note that this is for advisors', async () => {
+    const alice = await openAs('alice');
+    const taskId = await callOf(alice, await requestLoanAs(alice));
+    await alice.close();
+
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/tasks/${taskId}`);
+    await lea.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await lea.getByTestId('problem-notAllowed').textContent(), 'Only advisors work on this task.');
+    assert.equal(await lea.getByTestId('customer-name').count(), 0);
+    await lea.close();
+  });
+
+  it('AC-07 the module refuses a loan request of a user who is no advisor, whatever the form shows', async () => {
+    const john = await openAs('john');
+    const refused = await john.request.post(`${devShell}/wm/loan-approval/api/loan-requests`, {
+      data: { requestedBy: 'john', customerNumber: 'C-100001', amount: 25000, termMonths: 60, purpose: 'x', documents: [{ documentType: 'PROOF_OF_INCOME', archiveReference: 'A' }] },
+    });
+    assert.equal(refused.status(), 403);
+    await john.close();
+  });
+});
+
+describe('the columns of the task list in the dev shell', () => {
+  it('AC-01 name customer, amount, advisor and the promised answer date', async () => {
+    const page = await openAs('alice');
+    await page.goto(`${devShell}/columns`);
+    const titles = await page.getByTestId('columns-of-user-tasks').allTextContents();
+    const text = titles.join(' ');
+    for (const title of ['Customer', 'Amount', 'Advisor', 'Promised answer']) assert.ok(text.includes(title), `${title} in: ${text}`);
     await page.close();
   });
 });

@@ -1,0 +1,32 @@
+// Data entry UserTaskList: the columns this module adds to the task list of the cockpit. Plain
+// TypeScript, it imports no framework.
+//
+// The values come from the backend. Its @UserTaskDetailsProvider puts the customer, the amount, the
+// advisor and the promised answer date of a loan request into the 'details' of every task. The
+// cockpit reads them there by the path of the column. The amount is a text in both languages, so
+// the cockpit shows the one of the user ('i18n').
+
+import type { ColumnsOfUserTaskFunction, GuiApiData } from '@acme/bc-module-kit';
+import { BPMN_PROCESS_ID, DETAILS } from '@loan-approval';
+
+const column = (title: { en: string; de: string }, key: string, priority: number, width: string, type?: 'i18n') => ({
+  title,
+  path: `details.${key}`,
+  ...(type ? { type } : {}),
+  priority,
+  width,
+  show: true,
+  sortable: true,
+  filterable: true,
+  resizeable: true,
+});
+
+export const userTaskListColumns: ColumnsOfUserTaskFunction<GuiApiData> = (userTask) => {
+  if (userTask.bpmnProcessId !== BPMN_PROCESS_ID) return undefined;
+  return [
+    column({ en: 'Customer', de: 'Kunde' }, DETAILS.customer, 10, '14rem'),
+    column({ en: 'Amount', de: 'Betrag' }, DETAILS.amount, 20, '10rem', 'i18n'),
+    column({ en: 'Advisor', de: 'Berater' }, DETAILS.advisor, 30, '8rem'),
+    column({ en: 'Promised answer', de: 'Zugesagte Antwort' }, DETAILS.promisedAnswerDate, 40, '10rem'),
+  ];
+};

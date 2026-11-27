@@ -6,7 +6,10 @@ info:
     process driver use it. The build generates the interface 'LoanApprovalApi' for the controller of the
     workflow module (module 'server') and a client for the process driver (module 'client') from this file.
     The start form behind the button 'Request a loan' in the header of the cockpit calls the two
-    operations 'customerOf' and 'requestLoan'.
+    operations 'customerOf' and 'requestLoan'. The form of the user task 'Call customer' calls
+    'getCallCustomerForm', 'saveCallCustomerDraft' and 'completeCallCustomer'; 'openCallCustomer' names its
+    task. Who calls is the user
+    the Business Cockpit says is logged in: the module answers 403 to everybody else than an advisor.
   version: 1.0.0
 servers:
   - url: http://localhost:8090
@@ -76,8 +79,160 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Refusal'
+  /loan-approval/api/loan-requests/{loanRequestNumber}/call-customer:
+    get:
+      tags:
+        - loan-approval
+      operationId: openCallCustomer
+      summary: Names the open user task 'Call customer' of a loan request
+      description: >
+        The form of the task needs its id, which the BPMS gave it. The process driver asks for it,
+        and so does a link from a case page which has no task id at hand.
+      parameters:
+        - name: loanRequestNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The open task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenTask'
+        '403':
+          description: The user is no advisor
+        '404':
+          description: The loan request has no open task 'Call customer'
+  /loan-approval/api/loan-requests/{loanRequestNumber}/call-customer/{taskId}:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    get:
+      tags:
+        - loan-approval
+      operationId: getCallCustomerForm
+      summary: What the form of the user task 'Call customer' shows
+      description: The case data to read, and the draft somebody saved before.
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallCustomerForm'
+        '403':
+          description: The user is no advisor
+        '404':
+          description: The task is not open on this loan request
+    put:
+      tags:
+        - loan-approval
+      operationId: saveCallCustomerDraft
+      summary: Keeps what the form holds, without completing the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallCustomerInput'
+      responses:
+        '204':
+          description: The draft is kept with the task
+        '403':
+          description: The user is no advisor
+        '404':
+          description: The task is not open on this loan request
+    post:
+      tags:
+        - loan-approval
+      operationId: completeCallCustomer
+      summary: The customer confirmed. Completes the task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CallCustomerInput'
+      responses:
+        '204':
+          description: The task is completed
+        '400':
+          description: The customer did not agree to the credit check, so the task stays open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is no advisor
+        '404':
+          description: The task is not open on this loan request
 components:
   schemas:
+    CallCustomerForm:
+      type: object
+      required:
+        - loanRequestNumber
+        - customerName
+        - customerPreferredLanguage
+        - amount
+        - termMonths
+        - purpose
+        - promisedAnswerDate
+        - attempts
+        - creditCheckConsent
+      properties:
+        loanRequestNumber:
+          type: string
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        customerPreferredLanguage:
+          type: string
+          description: 'en or de'
+        amount:
+          type: number
+        termMonths:
+          type: integer
+        purpose:
+          type: string
+        promisedAnswerDate:
+          type: string
+          format: date
+        attempts:
+          type: integer
+          description: How often the advisor called before without reaching the customer
+        creditCheckConsent:
+          type: boolean
+          description: The draft of the checkbox 'Customer agrees to the credit check'
+    OpenTask:
+      type: object
+      required:
+        - taskId
+      properties:
+        taskId:
+          type: string
+          description: The id of the user task, as the cockpit knows it
+    CallCustomerInput:
+      type: object
+      required:
+        - creditCheckConsent
+      properties:
+        creditCheckConsent:
+          type: boolean
+          description: Whether the customer agrees to the credit check
     CustomerName:
       type: object
       required:

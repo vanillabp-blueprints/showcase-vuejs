@@ -20,9 +20,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.support.RestClientAdapter;
-import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
@@ -48,11 +45,8 @@ class RequestLoanIT extends ScenarioTest {
   @Autowired
   private Clock clock;
 
-  /** The API of the module, called as the form of the start button calls it. */
-  private final LoanApprovalApi module = HttpServiceProxyFactory
-      .builderFor(RestClientAdapter.create(RestClient.create("http://localhost:" + PORT)))
-      .build()
-      .createClient(LoanApprovalApi.class);
+  /** The API of the module, called as the form of the start button calls it: alice is logged in. */
+  private final LoanApprovalApi module = CockpitUsers.callingAs("alice", PORT);
 
   private static LoanRequest loanRequestOf(
       final String customerNumber,
@@ -226,6 +220,39 @@ class RequestLoanIT extends ScenarioTest {
     assertThat(CockpitCases.modulesSeenBy(cockpitOfTheTest, "john")).doesNotContain("loan-approval");
     assertThat(CockpitCases.modulesSeenBy(cockpitOfTheTest, "lea")).contains("loan-approval");
     assertThat(CockpitCases.modulesSeenBy(cockpitOfTheTest, "grace")).contains("loan-approval");
+
+  }
+
+  @Test
+  @DisplayName("AC-07 the module refuses a loan request from anybody who is not an advisor")
+  void onlyAdvisorsMayRequestALoan() {
+
+    final var before = loanRequests.count();
+    final var request = loanRequestOf("C-100001", "25000.00", 60);
+
+    for (final var user : new String[] { "john", "lea", "frank", "bob", "carol", "dave", "grace" }) {
+      assertThatThrownBy(() -> CockpitUsers.callingAs(user, PORT).requestLoan(request))
+          .as("request by %s", user)
+          .isInstanceOf(HttpClientErrorException.Forbidden.class);
+    }
+    assertThatThrownBy(() -> CockpitUsers.callingAs(null, PORT).requestLoan(request))
+        .as("request by nobody who is logged in")
+        .isInstanceOf(HttpClientErrorException.Forbidden.class);
+
+    assertThat(loanRequests.count()).isEqualTo(before);
+
+  }
+
+  @Test
+  @DisplayName("AC-07 the requester is the user the cockpit says is logged in, whatever the form says")
+  void requesterIsTheLoggedInUser() {
+
+    final var requested = CockpitUsers
+        .callingAs("erin", PORT)
+        .requestLoan(new LoanRequest("alice", "C-100001", new BigDecimal("25000.00"), 60, "Car",
+            List.of(new DocumentHandedIn(DocumentType.IDENTITY_DOCUMENT, "ARC-1001"))));
+
+    assertThat(awaitAggregate(loanRequests, requested.loanRequestNumber()).getRequestedBy()).isEqualTo("erin");
 
   }
 

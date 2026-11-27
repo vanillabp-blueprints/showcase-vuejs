@@ -127,3 +127,66 @@ export type StartFormTexts = (typeof startFormTexts)['en'];
  */
 export const startFormTextsOf = (language: string | undefined): StartFormTexts =>
   (startFormTexts[language as Language] ?? startFormTexts.en) as StartFormTexts;
+
+const callCustomerTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The loan request',
+    loanRequest: 'Loan request',
+    customer: 'Customer',
+    phone: 'Phone',
+    preferredLanguage: 'Preferred language',
+    amount: 'Amount',
+    term: 'Term',
+    months: 'months',
+    purpose: 'Purpose',
+    promisedAnswerDate: 'Answer promised by',
+    attempts: 'Earlier attempts',
+    languages: { en: 'English', de: 'German' } as Record<string, string>,
+    consent: 'Customer agrees to the credit check',
+    save: 'Save',
+    confirmed: 'Customer confirmed',
+    saved: 'The draft is saved.',
+    completedNotification: 'The call is recorded. The loan request goes on.',
+    completed: 'This task is completed.',
+    consentMissing: 'The credit check needs the consent of the customer.',
+    notAllowed: 'Only advisors work on this task.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Der Kreditantrag',
+    loanRequest: 'Kreditantrag',
+    customer: 'Kunde',
+    phone: 'Telefon',
+    preferredLanguage: 'Bevorzugte Sprache',
+    amount: 'Betrag',
+    term: 'Laufzeit',
+    months: 'Monate',
+    purpose: 'Verwendungszweck',
+    promisedAnswerDate: 'Antwort zugesagt bis',
+    attempts: 'Frühere Versuche',
+    languages: { en: 'Englisch', de: 'Deutsch' } as Record<string, string>,
+    consent: 'Der Kunde stimmt der Bonitätsprüfung zu',
+    save: 'Speichern',
+    confirmed: 'Kunde hat bestätigt',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Der Anruf ist festgehalten. Der Kreditantrag geht weiter.',
+    completed: 'Diese Aufgabe ist erledigt.',
+    consentMissing: 'Die Bonitätsprüfung braucht die Zustimmung des Kunden.',
+    notAllowed: 'Nur Berater bearbeiten diese Aufgabe.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type CallCustomerTexts = (typeof callCustomerTexts)['en'];
+
+/**
+ * The texts of the form "Call customer" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const callCustomerTextsOf = (language: string | undefined): CallCustomerTexts =>
+  (callCustomerTexts[language as Language] ?? callCustomerTexts.en) as CallCustomerTexts;

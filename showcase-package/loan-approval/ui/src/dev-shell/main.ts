@@ -1,8 +1,11 @@
 import { DevShellApp, devShellVuetify } from '@acme/bc-dev-shell-vue';
 import { createApp, h } from 'vue';
+import CallCustomerForm from '@call-customer/CallCustomerForm.vue';
 import { header } from '@data/header';
+import { userTaskForm } from '@data/user-task-form';
+import { userTaskListColumns } from '@data/user-task-list';
 import { workflowListColumns } from '@data/workflow-list';
-import { START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
+import { CALL_CUSTOMER_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
 import { STYLE } from '@shared';
 import RequestLoanButton from '@start-form/RequestLoanButton.vue';
 import RequestLoanForm from '@start-form/RequestLoanForm.vue';
@@ -14,6 +17,7 @@ import { devShellPages } from './devShellPages';
 const components = {
   [START_FORM_ELEMENTS.button]: RequestLoanButton,
   [START_FORM_ELEMENTS.form]: RequestLoanForm,
+  [CALL_CUSTOMER_ELEMENT]: CallCustomerForm,
 };
 
 createApp({
@@ -22,6 +26,8 @@ createApp({
       workflowModuleId: WORKFLOW_MODULE_ID,
       components,
       header,
+      userTaskForm,
+      userTaskListColumns,
       style: STYLE,
       workflowListColumns,
       devShellPages,

@@ -11,9 +11,10 @@
 // goes into each shadow root. A block in a component would have to go into the <head> of the
 // cockpit's page, where it does not reach a shadow root.
 //
-// The start form is the one visual entry. Vue goes into a chunk of its own next to it.
-// The data entry Header never imports it. `npm run check:entries --data-entry Header` proves that
-// afterwards. Header is not one of the four entries the kit names, so the name is written here.
+// The start form and the form of "Call customer" are the visual entries. Vue goes into a chunk of
+// its own next to them. The data entries never import a form. `npm run check:entries` proves that
+// afterwards, and `--data-entry Header` names Header, which is not one of the four entries the kit
+// knows.
 //
 // Vue keeps the name of its chunk from build to build, so a browser takes it from its cache after
 // a new build of the module. FRAMEWORK below says how.
@@ -28,7 +29,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { compileScript, parse } from 'vue/compiler-sfc';
-import { createManifest, WORKFLOW_LIST } from '@acme/bc-module-kit';
+import { createManifest, USER_TASK_FORM, USER_TASK_LIST, WORKFLOW_LIST } from '@acme/bc-module-kit';
 
 const projectDir = resolve(import.meta.dirname, '..');
 const outdir = resolve(process.argv[2] ?? join(projectDir, 'dist', 'micro-frontends'));
@@ -48,6 +49,9 @@ const buildTime = new Date(Number.parseInt(BUILD_ID, 36));
 const entries = {
   Header: 'src/data/header.ts',
   StartForm: 'src/start-form/start-form.ts',
+  CallCustomerForm: 'src/call-customer/call-customer-form.ts',
+  [USER_TASK_FORM]: 'src/data/user-task-form.ts',
+  [USER_TASK_LIST]: 'src/data/user-task-list.ts',
   [WORKFLOW_LIST]: 'src/data/workflow-list.ts',
 };
 

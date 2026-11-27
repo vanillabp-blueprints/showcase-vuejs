@@ -70,6 +70,17 @@
       <optional>true</optional>
     </dependency>
     <!--
+      The clients of the official GUI API of the cockpit, generated from its OpenAPI file. The
+      module asks the cockpit who sent a request: the cockpit checks the login, and the module
+      needs no key and no user directory. The library hands the cookie of the request on to the
+      cockpit. The tests read with the same clients what the cockpit the simulator plays was told.
+    -->
+    <dependency>
+      <groupId>io.vanillabp.businesscockpit</groupId>
+      <artifactId>official-gui-api-spring-boot-client</artifactId>
+      <version>${businesscockpit.version}</version>
+    </dependency>
+    <!--
       The tests run the module with a database, a BPMS adapter, a cockpit adapter and the REST
       adapters of its ports. The adapters talk to the simulator, which the build starts. Nothing
       is mocked.
@@ -109,16 +120,6 @@
       <groupId>com.acme.bank</groupId>
       <artifactId>loan-approval-gui-api-client</artifactId>
       <version>${project.version}</version>
-      <scope>test</scope>
-    </dependency>
-    <!--
-      The clients of the official GUI API of the cockpit, generated from its OpenAPI file. The
-      tests read with them what the cockpit the simulator plays was told.
-    -->
-    <dependency>
-      <groupId>io.vanillabp.businesscockpit</groupId>
-      <artifactId>official-gui-api-spring-boot-client</artifactId>
-      <version>${businesscockpit.version}</version>
       <scope>test</scope>
     </dependency>
     <!--
@@ -191,6 +192,24 @@
                 <useResponseEntity>false</useResponseEntity>
               </configOptions>
             </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!--
+        Rewrites the compiled entities so that the persistence layer can load a single attribute
+        only when it is read. The data of a user task is such an attribute (see Task#data): a
+        form reads the data of its own task, and nobody else needs it. Without this step JPA
+        loads every attribute with the row, whatever the entity asks for.
+      -->
+      <plugin>
+        <groupId>org.hibernate.orm</groupId>
+        <artifactId>hibernate-maven-plugin</artifactId>
+        <version>${hibernate.version}</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>enhance</goal>
+            </goals>
           </execution>
         </executions>
       </plugin>
@@ -303,7 +322,8 @@
         Measures which code of this module the integration tests run. The agent goes into the JVM
         of Failsafe, and the report covers the classes of this module only, not those of the
         process driver or of the adapters. 'mvn verify' writes it to target/site/jacoco-it/, and
-        the check below fails the build when less than 85 percent of the instructions run.
+        the check below fails the build when less than 85 percent of the instructions run. The
+        two entities are left out of both, see the check.
       -->
       <plugin>
         <groupId>org.jacoco</groupId>
@@ -321,6 +341,12 @@
             <goals>
               <goal>report-integration</goal>
             </goals>
+            <configuration>
+              <excludes>
+                <exclude>**/model/Aggregate.class</exclude>
+                <exclude>**/model/usertask/Task.class</exclude>
+              </excludes>
+            </configuration>
           </execution>
           <execution>
             <id>coverage-check</id>
@@ -330,6 +356,17 @@
             <phase>verify</phase>
             <configuration>
               <dataFile>${project.build.directory}/jacoco-it.exec</dataFile>
+              <!--
+                The two entities which the bytecode enhancement of Hibernate rewrites (see the
+                plugin above). It adds a method for reading and one for writing to every
+                attribute, and those methods are not code of the module. They would count as
+                missed instructions, and every new attribute would lower the ratio of the code
+                somebody wrote.
+              -->
+              <excludes>
+                <exclude>**/model/Aggregate.class</exclude>
+                <exclude>**/model/usertask/Task.class</exclude>
+              </excludes>
               <haltOnFailure>true</haltOnFailure>
               <rules>
                 <rule>

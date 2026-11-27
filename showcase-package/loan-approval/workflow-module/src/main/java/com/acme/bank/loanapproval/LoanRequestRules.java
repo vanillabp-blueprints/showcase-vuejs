@@ -26,6 +26,9 @@ final class LoanRequestRules {
   /** The name of the field with the number of the customer, in the problems the form gets back. */
   static final String CUSTOMER_NUMBER = "customerNumber";
 
+  /** The name of the checkbox of "Call customer", in the problems the form gets back. */
+  static final String CREDIT_CHECK_CONSENT = "creditCheckConsent";
+
   private static final Pattern FORMAT_OF_CUSTOMER_NUMBER = Pattern.compile("C-[0-9]{6}");
 
   private LoanRequestRules() {

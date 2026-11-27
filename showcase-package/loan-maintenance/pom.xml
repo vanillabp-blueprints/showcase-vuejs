@@ -14,7 +14,7 @@
   <description>The API of the user interface of 'loan-maintenance', the workflow module, and the process driver its tests use.</description>
 
   <!--
-    Three modules for one use case:
+    Four modules for one use case:
 
       gui-api          the API of the user interface as an OpenAPI file, with a module 'server'
                        for the workflow module and a module 'client' for the process driver
@@ -22,6 +22,8 @@
                        interface, and all integration tests of the module
       test-driver      the process driver, which plays the users. It is a module of its own, so
                        the application in production never has it
+      ui               the parts for the cockpit, built with npm and packed as a JAR, which the
+                       application serves
 
     The tests of the workflow module use the driver, so the workflow module depends on the
     driver in the test scope. The driver does not depend on the workflow module. It knows the
@@ -32,5 +34,6 @@
     <module>gui-api</module>
     <module>workflow-module</module>
     <module>test-driver</module>
+    <module>ui</module>
   </modules>
 </project>

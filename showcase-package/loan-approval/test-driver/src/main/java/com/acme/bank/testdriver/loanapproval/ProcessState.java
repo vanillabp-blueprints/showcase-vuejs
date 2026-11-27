@@ -9,8 +9,11 @@ public enum ProcessState {
   /** The module is up and answers through its API. Nothing waits for a person. */
   MODULE_READY(ModuleAnswersStep.class),
 
-  /** An advisor requested a loan. The case has the status Requested. */
-  LOAN_REQUESTED(LoanRequestedStep.class);
+  /** An advisor requested a loan. The case has the status Requested and the advisor has to call. */
+  LOAN_REQUESTED(LoanRequestedStep.class),
+
+  /** The advisor called the customer, who agrees to the credit check. The process ends for now. */
+  CALL_CUSTOMER_CONFIRMED(CallCustomerConfirmedStep.class);
 
   private final Class<? extends Step> finishedBy;
 

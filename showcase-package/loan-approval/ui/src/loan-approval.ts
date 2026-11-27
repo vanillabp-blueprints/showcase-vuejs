@@ -20,6 +20,15 @@ export const BPMN_PROCESS_ID = 'loan_approval';
  */
 export const START_FORM = 'StartForm';
 
+/** The task definition of the user task "Call customer", as the BPMN file names it. */
+export const CALL_CUSTOMER = 'callCustomer';
+
+/**
+ * The visual entry of the form of "Call customer". It is a file of its own, so the cockpit loads
+ * it only when somebody opens that task.
+ */
+export const CALL_CUSTOMER_FORM = 'CallCustomerForm';
+
 /**
  * The group whose members see the button "Request a loan". A user of another group of the module
  * sees the module, but not the button. The module checks nothing here: the cockpit only decides
@@ -50,4 +59,13 @@ export const DETAILS = {
   amount: 'amount',
   status: 'status',
   advisor: 'advisor',
+  promisedAnswerDate: 'promisedAnswerDate',
 } as const;
+
+/**
+ * The web component of the form of "Call customer". The module has one component for the form,
+ * the area 'all': it shows the case data on top and the fields below, so a cockpit without areas
+ * and a cockpit with areas show the same form. The name is the one the kit builds for it, with the
+ * module id and the id of the build in front.
+ */
+export const CALL_CUSTOMER_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CALL_CUSTOMER, 'form');

@@ -36,4 +36,19 @@ public class Workflow {
 
   }
 
+  /**
+   * The advisor confirmed the call, so the user task "Call customer" is completed and the
+   * process goes on. The aggregate already holds the result of the task.
+   *
+   * @param loanRequest The loan request.
+   * @param taskId      The id of the user task.
+   */
+  public void completeUserTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    bpms.completeUserTask(loanRequest, taskId);
+
+  }
+
 }

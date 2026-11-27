@@ -6,11 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
+import com.acme.bank.loanapproval.model.AggregateRepository;
 import com.acme.bank.processdriver.client.ProcessDriverApi;
 import com.acme.bank.testdriver.loanapproval.ProcessDriver;
 import com.acme.bank.testdriver.loanapproval.ProcessState;
@@ -21,8 +23,16 @@ class ProcessDriverIT extends ScenarioTest {
   @Autowired
   private ProcessDriver driver;
 
+  @Autowired
+  private AggregateRepository loanRequests;
+
+  /** The dev shell calls the driver with the cookie of the user who works in it: alice. */
   private final ProcessDriverApi processDriver = HttpServiceProxyFactory
-      .builderFor(RestClientAdapter.create(RestClient.create("http://localhost:" + PORT)))
+      .builderFor(RestClientAdapter.create(RestClient
+          .builder()
+          .baseUrl("http://localhost:" + PORT)
+          .defaultHeader(HttpHeaders.COOKIE, CockpitUsers.cookieOf("alice"))
+          .build()))
       .build()
       .createClient(ProcessDriverApi.class);
 
@@ -39,7 +49,7 @@ class ProcessDriverIT extends ScenarioTest {
   @Test
   void theDevShellListsTheStatesAndBringsACaseToOneOfThem() {
 
-    assertThat(processDriver.states()).containsExactly("MODULE_READY", "LOAN_REQUESTED");
+    assertThat(processDriver.states()).containsExactly("MODULE_READY", "LOAN_REQUESTED", "CALL_CUSTOMER_CONFIRMED");
     assertThat(processDriver.advanceTo("MODULE_READY").state()).isEqualTo("MODULE_READY");
 
   }
@@ -51,6 +61,27 @@ class ProcessDriverIT extends ScenarioTest {
 
     assertThat(reached.state()).isEqualTo("LOAN_REQUESTED");
     assertThat(reached.caseId()).matches("LR-[0-9]{4}-[0-9]{6}");
+    assertThat(reached.userTaskId()).as("the call waits for the advisor").isNotBlank();
+
+  }
+
+  @Test
+  void aCaseIsBroughtToTheConfirmedCallInJava() {
+
+    final var scenario = driver.advanceTo(ProcessState.CALL_CUSTOMER_CONFIRMED, CockpitUsers.cookieOf("alice"));
+
+    assertThat(scenario.getState()).isEqualTo(ProcessState.CALL_CUSTOMER_CONFIRMED);
+    assertThat(scenario.openUserTaskId()).isEmpty();
+    final var loanRequest = awaitAggregate(loanRequests, scenario.getCaseId(), found -> found.getCreditCheckConsent() != null);
+    assertThat(loanRequest.getCreditCheckConsent()).isTrue();
+
+  }
+
+  @Test
+  void theDriverPlaysTheUserOfTheLoginAndNobodyElse() {
+
+    assertThatThrownBy(() -> driver.advanceTo(ProcessState.LOAN_REQUESTED, CockpitUsers.cookieOf("john")))
+        .isInstanceOf(HttpClientErrorException.Forbidden.class);
 
   }
 

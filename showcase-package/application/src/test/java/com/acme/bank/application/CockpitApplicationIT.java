@@ -26,6 +26,9 @@ abstract class CockpitApplicationIT {
 
   private static final int PORT = freePort();
 
+  /** Where the application under test answers. */
+  protected static final String APPLICATION = "http://localhost:" + PORT;
+
   @DynamicPropertySource
   static void theApplicationRunsBesideTheCockpit(
       final DynamicPropertyRegistry properties) {

@@ -38,6 +38,21 @@ final class CaseTitle {
   }
 
   /**
+   * The title of the user task "Call customer", for example "Call Jane Roe about 25,000.00 EUR".
+   *
+   * @param loanRequest The loan request.
+   * @return The title per language code.
+   */
+  static Map<String, String> callCustomer(
+      final Aggregate loanRequest) {
+
+    return Map.of(
+        "en", "Call " + loanRequest.customerName() + " about " + amount(loanRequest.getAmount(), ENGLISH),
+        "de", loanRequest.customerName() + " wegen " + amount(loanRequest.getAmount(), GERMAN) + " anrufen");
+
+  }
+
+  /**
    * An amount with thousands separator and two decimals, as the language writes it.
    *
    * @param amount The amount in EUR.

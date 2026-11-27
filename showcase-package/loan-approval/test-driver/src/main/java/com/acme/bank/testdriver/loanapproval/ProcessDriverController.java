@@ -4,11 +4,14 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import com.acme.bank.testdriver.loanapproval.api.ProcessDriverApi;
 import com.acme.bank.testdriver.loanapproval.api.model.Reached;
@@ -22,6 +25,10 @@ public class ProcessDriverController implements ProcessDriverApi {
 
   @Autowired
   private ProcessDriver driver;
+
+  /** The request being answered. Spring injects a proxy which reaches the current one. */
+  @Autowired
+  private HttpServletRequest request;
 
   @Override
   public List<String> states() {
@@ -37,7 +44,7 @@ public class ProcessDriverController implements ProcessDriverApi {
   public Reached advanceTo(
       final String state) {
 
-    final var scenario = driver.advanceTo(ProcessState.valueOf(state));
+    final var scenario = driver.advanceTo(ProcessState.valueOf(state), request.getHeader(HttpHeaders.COOKIE));
     return new Reached(scenario.getState().name(), scenario.getCaseId(), scenario.getUserTaskId());
 
   }

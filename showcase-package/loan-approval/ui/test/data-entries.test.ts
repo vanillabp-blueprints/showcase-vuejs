@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { header } from '../src/data/header';
+import { userTaskForm } from '../src/data/user-task-form';
+import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
-import { START_FORM_ELEMENTS } from '../src/loan-approval';
+import { CALL_CUSTOMER_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -30,5 +32,33 @@ describe('the data entry WorkflowList', () => {
 
   it('adds nothing to the cases of other processes', () => {
     expect(workflowListColumns({ bpmnProcessId: 'credit_check' })).toBeUndefined();
+  });
+});
+
+describe('the data entry UserTaskForm', () => {
+  it('names the form of "Call customer" with the entry and the web component of the build', () => {
+    expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'callCustomer' })).toEqual({
+      entry: 'CallCustomerForm',
+      element: CALL_CUSTOMER_ELEMENT,
+    });
+    expect(CALL_CUSTOMER_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--call-customer--form$/);
+  });
+
+  it('names no form for another task or another process', () => {
+    expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'checkDocument' })).toBeUndefined();
+    expect(userTaskForm({ bpmnProcessId: 'credit_check', taskDefinition: 'callCustomer' })).toBeUndefined();
+  });
+});
+
+describe('the data entry UserTaskList', () => {
+  it('adds customer, amount, advisor and the promised answer date to the tasks of a loan request', () => {
+    const columns = userTaskListColumns({ bpmnProcessId: 'loan_approval' });
+
+    expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate']);
+    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.amount']);
+  });
+
+  it('adds nothing to the tasks of other processes', () => {
+    expect(userTaskListColumns({ bpmnProcessId: 'credit_check' })).toBeUndefined();
   });
 });

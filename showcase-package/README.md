@@ -70,6 +70,19 @@ and the tests run on Camunda 7, the others are configured for a manual test. The
 join the application with the profile `test-driver` next to the engine
 (`-Pcamunda7,test-driver`) and the property `process-driver.enabled=true`.
 
+The build runs `npm run build` in `loan-approval/ui` and `loan-maintenance/ui` (Maven module `ui`
+of each) and packs the parts for the cockpit into a JAR. The application takes both JARs and
+serves them: `http://localhost:8090/loan-approval/bc-manifest.json` is what the cockpit loads
+below `/wm/loan-approval/`. The packages of the cockpit have to be installed in `node_modules`
+first (see the Verdaccio steps above); `-Dui.skip=true` builds without npm and the JARs hold no
+parts then.
+
+**Who may do what.** The module asks the cockpit who sent a request (the official GUI API, with
+the cookie of the login) and answers 403 to anybody but an advisor for "Request a loan" and for
+the form of "Call customer". The application sets the address of the cockpit for it in
+`application-local.yaml` (`spring.http.serviceclient.official-gui-api.base-url`). Without that
+address nobody is known and these calls are refused.
+
 ## Log in to the cockpit
 
 Open `http://localhost:8080` (from outside `http://localhost:<8080 + $HOST_PORTOFFSET>`). The
@@ -98,17 +111,22 @@ cd loan-approval/ui && npm install && npm run start          # http://127.0.0.1:
 cd loan-maintenance/ui && npm install && npm run start       # http://127.0.0.1:5176
 ```
 
-The dev shell page "Process driver" brings a new case to a state of its process.
+The dev shell page "Process driver" brings a new case to a state of its process. The driver plays
+the user who works in the dev shell, so choose an advisor (`alice`) before you use it. It reaches
+`LOAN_REQUESTED` (the call waits for the advisor) and `CALL_CUSTOMER_CONFIRMED` (the process ends
+at its temporary end).
 
 In the dev shell of `loan-approval` choose the user `alice` in the header. She sees the button
 "Request a loan", and the form of requirement 5.1 opens from it. Choose `john` or `lea` and the
 button is gone. The customer numbers of the simulated core banking are `C-100001` to `C-100008`.
-The form needs the application with `npm run start` pointing at it (default `127.0.0.1:8090`, set
+The advisor opens the task "Call customer" in the dev shell at `/tasks/<id>`: the case data is on
+top, the checkbox "Customer agrees to the credit check" below, **Save** keeps a draft and
+**Customer confirmed** completes the task. The form needs the application with `npm run start` pointing at it (default `127.0.0.1:8090`, set
 `WORKFLOW_MODULE_ADDRESS` for another address) and the simulator on port 8079.
 
-`npm test` in `loan-approval/ui` builds the parts, runs the unit tests and the browser tests. One
-browser test loads the built parts like the cockpit does, with the module API answered in the
-browser. The other one starts the simulator, the application and the dev shell on free ports and
+`npm test` in `loan-approval/ui` builds the parts, runs the unit tests and the browser tests. Two
+browser tests load the built parts like the cockpit does (the button, the form of "Call
+customer"), with the module API answered in the browser. The other one starts the simulator, the application and the dev shell on free ports and
 fills the form in Chromium against them, so run `mvn verify` first, which builds the two jars.
 On a new machine run `npx playwright install chromium` once.
 

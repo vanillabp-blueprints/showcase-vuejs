@@ -14,12 +14,16 @@ import com.acme.bank.loanapproval.api.client.model.LoanRequest;
 /**
  * An advisor requested a loan: alice asks for 25,000.00 EUR over 60 months for the customer
  * {@code C-100001}. She does what the form of the button does, she calls the API of the module.
+ * The user task "Call customer" is the one thing which waits for a person then.
  */
 @Component
 public class LoanRequestedStep implements Step {
 
   @Autowired
   private LoanApprovalApi loanApproval;
+
+  @Autowired
+  private OpenCall openCall;
 
   @Override
   public void run(
@@ -34,6 +38,7 @@ public class LoanRequestedStep implements Step {
         List.of(new DocumentHandedIn(DocumentType.IDENTITY_DOCUMENT, "ARC-1001"))));
 
     scenario.setCaseId(requested.loanRequestNumber());
+    scenario.setUserTaskId(openCall.awaitTaskOf(requested.loanRequestNumber()));
 
   }
 

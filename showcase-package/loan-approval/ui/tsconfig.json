@@ -18,6 +18,7 @@
       "@shared/*": ["./src/shared/*"],
       "@data/*": ["./src/data/*"],
       "@start-form/*": ["./src/start-form/*"],
+      "@call-customer/*": ["./src/call-customer/*"],
       "@gui-client": ["./src/shared/api.ts"],
       "@loan-approval-client": ["./src/generated/loan-approval/index.ts"],
       "@generated": ["./src/generated/process-driver/index.ts"]

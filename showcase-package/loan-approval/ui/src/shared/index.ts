@@ -3,4 +3,4 @@
 
 export { defineVueElement } from './vue-element.ts';
 export { STYLE } from './style.ts';
-export { startFormTextsOf, textsOf, type StartFormTexts } from './texts.ts';
+export { callCustomerTextsOf, startFormTextsOf, textsOf, type CallCustomerTexts, type StartFormTexts } from './texts.ts';

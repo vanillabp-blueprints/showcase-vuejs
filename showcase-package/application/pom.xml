@@ -25,6 +25,24 @@
       <version>${project.version}</version>
     </dependency>
     <!--
+      The parts of the modules for the cockpit, as JARs. Spring Boot serves META-INF/resources/
+      of every JAR, so the application answers /loan-approval/bc-manifest.json and the files
+      next to it, which the cockpit loads (blueprint cockpit-user-task-application). No code
+      serves them.
+    -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>loan-approval-ui</artifactId>
+      <version>${project.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>loan-maintenance-ui</artifactId>
+      <version>${project.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <!--
       The adapters of the module's ports. The application chooses them, as it chooses the
       BPMS adapter. Another adapter for the same port, for another product, is a change of
       this list and not of the workflow module.
@@ -68,12 +86,15 @@
       <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- The tests ask the cockpit, as a person who logged in, which workflow modules it lists. -->
+    <!--
+      The workflow modules ask the cockpit who sent a request. The tests ask it, as a person who
+      logged in, which workflow modules it lists. A declaration with the scope 'test' here would
+      win over the compile scope the module brings.
+    -->
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>official-gui-api-spring-boot-client</artifactId>
       <version>${businesscockpit.version}</version>
-      <scope>test</scope>
     </dependency>
     <!--
       The adapters of the systems around the application talk REST with it. A declaration with

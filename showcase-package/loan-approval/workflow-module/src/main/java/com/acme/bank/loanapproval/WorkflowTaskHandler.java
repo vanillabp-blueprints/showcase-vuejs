@@ -4,14 +4,22 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 import com.acme.bank.loanapproval.model.Aggregate;
 
+import io.vanillabp.spi.cockpit.usertask.NotificationDelivery;
+import io.vanillabp.spi.cockpit.usertask.PrefilledUserTaskDetails;
+import io.vanillabp.spi.cockpit.usertask.UserTaskDetails;
+import io.vanillabp.spi.cockpit.usertask.UserTaskDetailsProvider;
 import io.vanillabp.spi.cockpit.workflow.PrefilledWorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetailsProvider;
 import io.vanillabp.spi.service.BpmnProcess;
+import io.vanillabp.spi.service.TaskEvent;
+import io.vanillabp.spi.service.TaskId;
 import io.vanillabp.spi.service.WorkflowService;
 import io.vanillabp.spi.service.WorkflowTask;
 
@@ -51,15 +59,73 @@ public class WorkflowTaskHandler {
   /** The key of the advisor in the details of a case. */
   public static final String ADVISOR = "advisor";
 
+  /** The key of the promised answer date in the details of a case and of its tasks. */
+  public static final String PROMISED_ANSWER_DATE = "promisedAnswerDate";
+
+  @Autowired
+  private Service loanApproval;
+
+  @Autowired
+  private LoanApprovalProperties properties;
+
   /**
-   * The user task "Call customer" opens. The advisor works on it in the cockpit. The form and the
-   * rules of the task are not part of the process yet, so nothing happens here.
+   * The BPMS opens the user task "Call customer", and may take it away again. The business code
+   * adds a row for the task on {@code CREATED} and marks it on {@code CANCELED}. Returning does
+   * not complete the task: the form does, through {@link ApiController}.
    *
    * @param loanRequest The loan request.
+   * @param taskId      The id the BPMS gave the user task.
+   * @param event       Whether the task was created or canceled.
    */
   @WorkflowTask
   public void callCustomer(
-      final Aggregate loanRequest) {
+      final Aggregate loanRequest,
+      @TaskId final String taskId,
+      @TaskEvent final TaskEvent.Event event) {
+
+    switch (event) {
+      case CREATED -> loanApproval.callCustomerOpened(loanRequest, taskId);
+      case CANCELED -> loanApproval.taskCanceled(loanRequest, taskId);
+      default -> throw new IllegalStateException("The user task 'Call customer' of loan request '"
+          + loanRequest.getLoanRequestNumber()
+          + "' got the event "
+          + event);
+    }
+
+  }
+
+  /**
+   * What the cockpit shows about the user task "Call customer". The task belongs to the advisor
+   * of the case, so it is assigned to the advisor. Any member of {@code ADVISORS} may take it
+   * over, so that is its candidate group. It is due one day after the request.
+   *
+   * <p>
+   * The initiator is the user who caused the report. When an advisor requests the loan for a
+   * customer they advise themselves, the cockpit does not notify them about the call. Each user
+   * decides in the cockpit whether to get notified about the others.
+   * </p>
+   *
+   * @param loanRequest The loan request.
+   * @param details     What the BPMS reported, to be completed here.
+   * @return The details to report.
+   */
+  @UserTaskDetailsProvider(taskDefinition = "callCustomer")
+  public UserTaskDetails callCustomerDetails(
+      final Aggregate loanRequest,
+      final PrefilledUserTaskDetails details) {
+
+    details.setInitiator(loanRequest.getLastActionBy());
+    details.setAssignee(loanRequest.getAdvisor());
+    details.setCandidateGroups(List.of(Groups.ADVISORS));
+    details.setDueDate(loanRequest
+        .getRequestedAt()
+        .plus(properties.callCustomerWithin()));
+    details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
+    details.setTitle(CaseTitle.callCustomer(loanRequest));
+    details.setDetails(taskColumns(loanRequest));
+
+    return details;
+
   }
 
   /**
@@ -77,6 +143,7 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest,
       final PrefilledWorkflowDetails details) {
 
+    details.setInitiator(loanRequest.getLastActionBy());
     details.setTitle(CaseTitle.of(loanRequest));
     details.setAccessibleToGroups(GROUPS_WHO_SEE_A_LOAN_REQUEST);
 
@@ -90,6 +157,21 @@ public class WorkflowTaskHandler {
     details.setDetails(columns);
 
     return details;
+
+  }
+
+  /** The values the columns of the task list show: the customer, the amount, the advisor and the date. */
+  private static Map<String, Object> taskColumns(
+      final Aggregate loanRequest) {
+
+    final var columns = new HashMap<String, Object>();
+    columns.put(CUSTOMER, loanRequest.customerName());
+    columns.put(AMOUNT, CaseTitle.amountPerLanguage(loanRequest.getAmount()));
+    columns.put(ADVISOR, loanRequest.getAdvisor());
+    columns.put(PROMISED_ANSWER_DATE, loanRequest
+        .getPromisedAnswerDate()
+        .toString());
+    return columns;
 
   }
 

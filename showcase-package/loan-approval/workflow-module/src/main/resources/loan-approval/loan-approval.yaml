@@ -24,5 +24,5 @@ vanillabp:
           - de
         # The names in the BPMN files are English. They become the titles in the cockpit.
         bpmn-description-language: en
-        # Who caused a report. The system, until a form carries the user.
-        initiator-source: system
+        # Who caused a report: the application says so, with the user the cockpit says is logged in.
+        initiator-source: by-application

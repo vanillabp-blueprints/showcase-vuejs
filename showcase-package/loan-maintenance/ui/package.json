@@ -15,7 +15,8 @@
     "typecheck": "vue-tsc --noEmit",
     "start": "npm run generate:client && vite",
     "build": "npm run generate:client && npm run typecheck && vite build",
-    "test": "npm run generate:client && vitest run"
+    "test": "npm run generate:client && vitest run",
+    "build:parts": "node scripts/build-manifest.mjs"
   },
   "dependencies": {
     "@acme/bc-dev-shell-vue": "0.1.0-SNAPSHOT",

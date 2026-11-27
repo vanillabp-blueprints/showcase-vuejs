@@ -70,7 +70,23 @@ const actions = {
   },
 };
 
+/**
+ * Draws the form of a user task the way a cockpit does: it asks the data entry UserTaskForm of the
+ * module, draws the web component the answer names, and gives it the user task.
+ *
+ * @returns the answer of the entry, or undefined if the module has no form for the task
+ */
+async function showTaskForm(moduleId, userTask) {
+  const parts = await host.ask(moduleId, 'UserTaskForm', userTask);
+  if (parts === undefined) return undefined;
+  const drawn = await host.draw(moduleId, parts);
+  Object.assign(drawn.all, { userTask });
+  place(moduleId, drawn.all, document.getElementById('page'));
+  return parts;
+}
+
 window.bcTest = {
+  showTaskForm,
   host,
   notifications,
   errors,

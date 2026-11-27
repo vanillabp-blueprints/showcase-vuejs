@@ -4,10 +4,15 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.context.annotation.FilterType;
 
+import org.springframework.web.client.support.RestClientHttpServiceGroupConfigurer;
+
+import com.acme.bank.loanapproval.api.client.LoanApprovalClientAutoConfiguration;
+import com.acme.bank.testdriver.loanapproval.ActingAs;
 import com.acme.bank.testdriver.loanapproval.ProcessDriver;
 
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +30,25 @@ import lombok.extern.slf4j.Slf4j;
     excludeFilters = @Filter(type = FilterType.CUSTOM, classes = AutoConfigurationExcludeFilter.class))
 @EnableConfigurationProperties(ProcessDriverProperties.class)
 public class ProcessDriverAutoConfiguration {
+
+  /**
+   * Puts the cookie of the user the driver plays on every call of the API of the module. The
+   * module asks the cockpit who sent the call, and the cockpit needs the cookie for it.
+   *
+   * @param actingAs The user the driver plays.
+   * @return The configurer of the client of the API of the module.
+   */
+  @Bean
+  RestClientHttpServiceGroupConfigurer theDriverPlaysAUser(
+      final ActingAs actingAs) {
+
+    return groups -> groups
+        .filterByName(LoanApprovalClientAutoConfiguration.GROUP)
+        .forEachClient((
+            group,
+            builder) -> builder.requestInterceptor(actingAs));
+
+  }
 
   public ProcessDriverAutoConfiguration() {
 

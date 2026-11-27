@@ -1,6 +1,7 @@
 package com.acme.bank.loanapproval;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -8,14 +9,19 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
+import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
+import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
 import com.acme.bank.loanapproval.api.server.model.CustomerName;
 import com.acme.bank.loanapproval.api.server.model.LoanRequest;
 import com.acme.bank.loanapproval.api.server.model.ModuleStatus;
+import com.acme.bank.loanapproval.api.server.model.OpenTask;
 import com.acme.bank.loanapproval.api.server.model.Problem;
 import com.acme.bank.loanapproval.api.server.model.Refusal;
 import com.acme.bank.loanapproval.api.server.model.RequestedLoan;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.DocumentType;
+
+import io.vanillabp.cockpit.support.usertask.BcUserTaskExceptionHandler;
 
 /**
  * Driving adapter: the API of the module for people in a browser, its forms and the process
@@ -25,12 +31,28 @@ import com.acme.bank.loanapproval.model.DocumentType;
  * The paths start with {@code /loan-approval}, the path of the module. The cockpit serves the
  * module below {@code /wm/loan-approval} and forwards what a form asks for to this path.
  * </p>
+ *
+ * <p>
+ * Who may call is decided here, with the user the cockpit says is logged in ({@link Cockpit}):
+ * only advisors request a loan and work on "Call customer". Everybody else gets 403. The
+ * button in the header is for advisors only as well, but that decides what a user sees. This
+ * check decides what a user may do, because anybody can call an endpoint with a tool.
+ * </p>
+ *
+ * <p>
+ * A task which is unknown, belongs to another loan request or is done is answered with 404 by
+ * the handler of the cockpit's support library.
+ * </p>
  */
 @RestController
+@Import(BcUserTaskExceptionHandler.class)
 public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private Service loanApproval;
+
+  @Autowired
+  private Cockpit cockpit;
 
   @Override
   public ModuleStatus status() {
@@ -43,6 +65,7 @@ public class ApiController implements LoanApprovalApi {
   public CustomerName customerOf(
       final String customerNumber) {
 
+    cockpit.requireMemberOf(Groups.ADVISORS);
     return loanApproval
         .customer(customerNumber)
         .map(customer -> new CustomerName(customer.customerNumber(), customer.name()))
@@ -55,8 +78,10 @@ public class ApiController implements LoanApprovalApi {
   public RequestedLoan requestLoan(
       final LoanRequest loanRequest) {
 
+    // The advisor is the user the cockpit says is logged in. What the form says is not trusted.
+    final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
     final var form = new LoanRequestForm(
-        loanRequest.requestedBy(),
+        advisor.id(),
         loanRequest.customerNumber(),
         loanRequest.amount(),
         loanRequest.termMonths(),
@@ -68,6 +93,60 @@ public class ApiController implements LoanApprovalApi {
             .toList());
 
     return new RequestedLoan(loanApproval.request(form));
+
+  }
+
+  @Override
+  public OpenTask openCallCustomer(
+      final String loanRequestNumber) {
+
+    cockpit.requireMemberOf(Groups.ADVISORS);
+    return new OpenTask(loanApproval.openCallCustomerTask(loanRequestNumber));
+
+  }
+
+  @Override
+  public CallCustomerForm getCallCustomerForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    cockpit.requireMemberOf(Groups.ADVISORS);
+    final var form = loanApproval.callCustomerForm(loanRequestNumber, taskId);
+    return new CallCustomerForm(
+        form.loanRequestNumber(),
+        form.customerName(),
+        form.customerPhone(),
+        form.customerPreferredLanguage(),
+        form.amount(),
+        form.termMonths(),
+        form.purpose(),
+        form.promisedAnswerDate(),
+        form.attempts(),
+        form.creditCheckConsent());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void saveCallCustomerDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final CallCustomerInput input) {
+
+    cockpit.requireMemberOf(Groups.ADVISORS);
+    loanApproval.saveCallCustomerDraft(loanRequestNumber, taskId, input.creditCheckConsent());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void completeCallCustomer(
+      final String loanRequestNumber,
+      final String taskId,
+      final CallCustomerInput input) {
+
+    final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
+    loanApproval.completeCallCustomer(loanRequestNumber, taskId, input.creditCheckConsent(), advisor.id());
 
   }
 

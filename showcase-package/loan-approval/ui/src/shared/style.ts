@@ -15,6 +15,10 @@ form { display: grid; gap: var(--space-3); min-width: min(34rem, 100%); max-widt
 label, fieldset { display: grid; gap: var(--space-1); font-weight: 600; margin: 0; padding: 0; border: 0; min-width: 0; }
 input, select, textarea { font: inherit; font-weight: 400; color: var(--text-color); background: var(--bg); padding: var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); min-width: 0; }
 input[aria-invalid='true'], select[aria-invalid='true'], textarea[aria-invalid='true'] { border-color: var(--bc-row-removed); }
+.check { display: flex; align-items: center; gap: var(--space-2); }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0 0 var(--space-4); }
+dt { font-weight: 600; }
+dd { margin: 0; }
 .hint { font-weight: 400; color: var(--text-muted); margin: 0; }
 .problem { font-weight: 400; color: var(--bc-row-removed); margin: 0; }
 .rows { display: grid; gap: var(--space-2); }
