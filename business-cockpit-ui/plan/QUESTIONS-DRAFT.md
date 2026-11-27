@@ -63,3 +63,15 @@ Date: 2026-11-27
 Default taken: tests that fail in the full run and pass alone (AUTH-006, SRCH-018, TF-017 back) are made stable by the final test story (S76): find the cause (parallel workers, heap measurement under load, tab closing, request count at startup), e.g. limit the workers for the memory and tab specs or make the assertions wait for a condition. Do not loosen what a test proves.
 Why this default: three full runs after S59 were never green with the same tests.
 Answer: open
+
+## Q-DRAFT-DEV-SHELL-REPORT-IN-PROCESS (S67)
+
+How does a test put user tasks and cases into the TypeScript simulator?
+
+Default taken: in process, `simulator.reportUserTask(...)` and `reportWorkflow(...)`, called by the small script `packages/bc-dev-shell-vue/test-app/simulator.ts`. The BPMS API of the simulator (`/bpms/api/v1_1`) still takes only the registration of a module; a later story that needs a module's reports through HTTP adds them.
+
+## Q-DRAFT-DEV-SHELL-VUE-NO-SFC (S67)
+
+Is the Vue dev shell written in single file components?
+
+Default taken: no, TypeScript with render functions, so `tsc` builds the published package without the Vue compiler. The package is used from its source in the tests (Vite alias); the test module's own components are `.vue` files.

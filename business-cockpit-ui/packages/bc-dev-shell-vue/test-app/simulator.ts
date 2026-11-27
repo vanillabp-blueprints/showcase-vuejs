@@ -1,0 +1,16 @@
+// The simulator the tests of the Vue dev shell run against, with the data a workflow module would report.
+import { createSimulator } from '../../../e2e/simulator/src/simulator.ts';
+
+const simulator = createSimulator();
+const base = { workflowModuleId: 'test-module', bpmnProcessId: 'review', workflowModuleUri: '/wm/test-module', uiUri: '/form', uiUriType: 'WEBCOMPONENT' };
+const at = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString();
+
+simulator.reportWorkflow({ id: 'case-1', title: { en: 'Contract 4711' }, createdAt: at(1), updatedAt: at(1), ...base });
+simulator.reportUserTask({ id: 'task-review', workflowId: 'case-1', taskDefinition: 'review-document', title: { en: 'Review the contract' }, createdAt: at(2), updatedAt: at(2), details: { amount: 120 }, ...base });
+simulator.reportUserTask({ id: 'task-approve', workflowId: 'case-1', taskDefinition: 'approve', title: { en: 'Approve the contract' }, createdAt: at(3), updatedAt: at(3), ...base });
+// Enough more user tasks that the list has a second block.
+for (let number = 1; number <= 20; number++) {
+  simulator.reportUserTask({ id: `task-filler-${number}`, taskDefinition: 'approve', title: { en: `Filler ${number}` }, createdAt: at(-number), updatedAt: at(-number), ...base, bpmnProcessId: 'other' });
+}
+
+console.log('The simulator of the Vue dev shell listens on http://127.0.0.1:' + (await simulator.listen(8082)));

@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AppInformation } from '../../../packages/ui/src/generated/cockpit-gui-api/types.gen.ts';
-import type { WorkflowModules } from '../../../packages/ui/src/generated/official-gui-api/types.gen.ts';
+import type { UserTask, WorkflowModules, Workflow } from '../../../packages/ui/src/generated/official-gui-api/types.gen.ts';
 
 const guiApiPath = '/gui/api/v1';
 const officialGuiApiPath = '/official-api/gui/api/v1';
@@ -32,10 +32,37 @@ export interface Simulator {
   close(): Promise<void>;
   /** Sends an event to every open update stream, the way the cockpit does when data changes. */
   sendUpdate(eventName: string, payload: unknown): void;
+  /** Adds a user task as if a workflow module had reported it; the official GUI API lists it from then on. */
+  reportUserTask(userTask: UserTask): void;
+  /** Adds a case as if a workflow module had reported it. */
+  reportWorkflow(workflow: Workflow): void;
+}
+
+const newestFirst = (a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
+
+interface PagingRequest {
+  pageNumber?: number;
+  pageSize?: number;
+  workflowModuleIds?: string[];
+}
+
+// Paging and sorting happen in memory, like in the dev shell simulator of VanillaBP.
+function pageOf<T extends { createdAt: string; workflowModuleId: string }>(entries: T[], request: PagingRequest) {
+  const inModules = entries.filter((entry) => !request.workflowModuleIds?.length || request.workflowModuleIds.includes(entry.workflowModuleId));
+  const size = request.pageSize ?? 20;
+  const number = request.pageNumber ?? 0;
+  const sorted = [...inModules].sort(newestFirst);
+  return {
+    serverTimestamp: new Date().toISOString(),
+    page: { totalElements: sorted.length, totalPages: Math.ceil(sorted.length / size), number, size },
+    entries: sorted.slice(number * size, (number + 1) * size),
+  };
 }
 
 export function createSimulator(): Simulator {
   const workflowModules = new Map<string, RegisteredWorkflowModule>();
+  const userTasks = new Map<string, UserTask>();
+  const workflows = new Map<string, Workflow>();
   const openUpdateStreams = new Set<ServerResponse>();
   let chosenUser = anonymousUser;
 
@@ -87,6 +114,20 @@ export function createSimulator(): Simulator {
     answerJson(response, 200, chosenUser);
   };
 
+  const answerOfList = async (request: IncomingMessage, response: ServerResponse, kind: 'userTasks' | 'workflows') => {
+    const { entries, ...paging } = pageOf([...(kind === 'userTasks' ? userTasks : workflows).values()], (await readJsonBody(request)) as PagingRequest);
+    answerJson(response, 200, { ...paging, [kind]: entries });
+  };
+
+  const answerOfOne = (response: ServerResponse, entries: Map<string, unknown>, id: string) =>
+    entries.has(id) ? answerJson(response, 200, entries.get(id)) : answerJson(response, 404, { error: 'unknown id ' + id });
+
+  const answerOfUserTasksOfWorkflow = async (request: IncomingMessage, response: ServerResponse, workflowId: string) => {
+    await readJsonBody(request);
+    if (!workflows.has(workflowId)) return answerJson(response, 404, { error: 'unknown workflow ' + workflowId });
+    answerJson(response, 200, [...userTasks.values()].filter((userTask) => userTask.workflowId === workflowId).sort(newestFirst));
+  };
+
   const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://simulator');
     const path = url.pathname;
@@ -95,6 +136,13 @@ export function createSimulator(): Simulator {
 
     if (method === 'GET' && path === guiApiPath + '/app/info') return answerJson(response, 200, appInformation);
     if (method === 'GET' && path === guiApiPath + '/updates') return openUpdateStream(response);
+    const officialPath = path.startsWith(officialGuiApiPath + '/') ? path.slice(officialGuiApiPath.length) : undefined;
+    const userTasksOfWorkflowMatch = officialPath?.match(/^\/workflow\/([^/]+)\/usertasks$/);
+    if (method === 'POST' && officialPath === '/usertask') return answerOfList(request, response, 'userTasks');
+    if (method === 'POST' && officialPath === '/workflow') return answerOfList(request, response, 'workflows');
+    if (method === 'POST' && userTasksOfWorkflowMatch) return answerOfUserTasksOfWorkflow(request, response, userTasksOfWorkflowMatch[1]);
+    if (method === 'GET' && officialPath?.startsWith('/usertask/')) return answerOfOne(response, userTasks, decodeURIComponent(officialPath.slice('/usertask/'.length)));
+    if (method === 'GET' && officialPath?.startsWith('/workflow/')) return answerOfOne(response, workflows, decodeURIComponent(officialPath.slice('/workflow/'.length)));
     if (method === 'POST' && moduleIdMatch) return registerWorkflowModule(request, response, moduleIdMatch[1]);
     if (method === 'GET' && path === officialGuiApiPath + '/workflow-module') return answerJson(response, 200, workflowModulesOfChosenUser());
     if ((method === 'PUT' || method === 'POST') && path.startsWith(devShellUserPath + '/')) return chooseUser(url, response);
@@ -114,6 +162,8 @@ export function createSimulator(): Simulator {
         server.close(() => resolve());
         server.closeAllConnections();
       }),
+    reportUserTask: (userTask) => void userTasks.set(userTask.id, userTask),
+    reportWorkflow: (workflow) => void workflows.set(workflow.id, workflow),
     sendUpdate: (eventName, payload) => {
       for (const stream of openUpdateStreams) stream.write('event: ' + eventName + '\ndata: ' + JSON.stringify(payload) + '\n\n');
     },

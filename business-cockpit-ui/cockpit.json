@@ -6,5 +6,6 @@
   "tokenEnvironmentVariable": null,
   "officialGuiApi": { "artifact": "official-gui-api-server", "fileInJar": "v1.yaml" },
   "cockpitGuiApi": { "artifact": "business-cockpit", "fileInJar": "api/gui/v1.yaml" },
+  "devShellSimulatorApi": { "artifact": "dev-shell-simulator-api-server", "fileInJar": "dev-shell-simulator-api.yaml" },
   "uiJar": { "group": "com.acme", "artifact": "business-cockpit-ui" }
 }

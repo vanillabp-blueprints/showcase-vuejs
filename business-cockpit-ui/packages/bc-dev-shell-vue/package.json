@@ -2,13 +2,28 @@
   "name": "@acme/bc-dev-shell-vue",
   "version": "0.1.0-SNAPSHOT",
   "type": "module",
-  "publishConfig": { "access": "public" },
-  "files": ["dist"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "generate": "openapi-ts -f ../../scripts/openapi-ts-client.config.mjs",
+    "generate": "openapi-ts -f ../../scripts/openapi-ts-dev-shell-client.config.mjs",
     "build": "npm run generate && tsc -p ."
   },
-  "dependencies": { "@acme/bc-module-kit": "0.1.0-SNAPSHOT", "@acme/bc-theme": "0.1.0-SNAPSHOT" }
+  "dependencies": {
+    "@acme/bc-module-kit": "0.1.0-SNAPSHOT",
+    "@acme/bc-theme": "0.1.0-SNAPSHOT"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.11",
+    "vite": "8.3.8",
+    "vue": "3.5.46"
+  }
 }

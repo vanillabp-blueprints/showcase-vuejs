@@ -50,3 +50,37 @@ test('PKG-054 the update stream delivers an event when a test sends one', async 
   assert.match(new TextDecoder().decode(value), /event: task-created\ndata: {"id":"task-1"}/);
   await reader.cancel();
 });
+
+const guiApi = '/official-api/gui/api/v1';
+const post = (path, body) =>
+  call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((answer) => answer.json());
+
+test('DS-003 the official GUI API lists the user tasks and the cases a test reported, newest first, in blocks', async () => {
+  const task = (id, createdAt) => ({ id, createdAt, updatedAt: createdAt, workflowModuleId: 'm', bpmnProcessId: 'p', taskDefinition: 'd', title: { en: id }, workflowModuleUri: '/wm/m', uiUri: '/x', uiUriType: 'WEBCOMPONENT' });
+  simulator.reportUserTask(task('old', '2026-01-01T00:00:00Z'));
+  simulator.reportUserTask(task('new', '2026-02-01T00:00:00Z'));
+  simulator.reportUserTask(task('middle', '2026-01-15T00:00:00Z'));
+
+  const first = await post(guiApi + '/usertask', { pageNumber: 0, pageSize: 2 });
+  assert.deepEqual(first.userTasks.map((entry) => entry.id), ['new', 'middle']);
+  assert.equal(first.page.totalElements, 3);
+  assert.equal(first.page.totalPages, 2);
+  const second = await post(guiApi + '/usertask', { pageNumber: 1, pageSize: 2 });
+  assert.deepEqual(second.userTasks.map((entry) => entry.id), ['old']);
+
+  assert.equal((await (await call(guiApi + '/usertask/middle')).json()).title.en, 'middle');
+  assert.equal((await call(guiApi + '/usertask/unknown')).status, 404);
+});
+
+test('DS-003 the official GUI API answers one case and the user tasks of a case', async () => {
+  const when = '2026-03-01T00:00:00Z';
+  const base = { createdAt: when, updatedAt: when, workflowModuleId: 'm', bpmnProcessId: 'p', title: { en: 'case' }, workflowModuleUri: '/wm/m', uiUri: '/x', uiUriType: 'WEBCOMPONENT' };
+  simulator.reportWorkflow({ id: 'case-1', ...base });
+  simulator.reportUserTask({ id: 'task-of-case', workflowId: 'case-1', taskDefinition: 'd', ...base });
+
+  assert.equal((await post(guiApi + '/workflow', { pageNumber: 0, pageSize: 20 })).workflows[0].id, 'case-1');
+  assert.equal((await (await call(guiApi + '/workflow/case-1')).json()).id, 'case-1');
+  const tasks = await post(guiApi + '/workflow/case-1/usertasks?llatcup=false', {});
+  assert.deepEqual(tasks.map((entry) => entry.id), ['task-of-case']);
+  assert.equal((await call(guiApi + '/workflow/none')).status, 404);
+});

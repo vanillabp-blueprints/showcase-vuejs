@@ -1,4 +1,4 @@
-// Loads the two OpenAPI files of the pinned cockpit version from the Maven repository named in
+// Loads the three OpenAPI files of the pinned cockpit version from the Maven repository named in
 // cockpit.json. The jars hold the files, so nothing is written by hand and no Java is needed.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -58,7 +58,11 @@ async function main() {
   const headers = authorizationHeaders(cockpit, process.env);
   const targetFolder = resolve(repositoryRoot, 'build/openapi');
   mkdirSync(targetFolder, { recursive: true });
-  for (const [name, target] of [['officialGuiApi', 'official-gui-api'], ['cockpitGuiApi', 'cockpit-gui-api']]) {
+  for (const [name, target] of [
+    ['officialGuiApi', 'official-gui-api'],
+    ['cockpitGuiApi', 'cockpit-gui-api'],
+    ['devShellSimulatorApi', 'dev-shell-simulator-api'],
+  ]) {
     writeFileSync(resolve(targetFolder, `${target}.yaml`), await fetchOpenApiFile(cockpit, name, headers));
     console.log(`loaded ${target}.yaml of cockpit ${cockpit.version}`);
   }
