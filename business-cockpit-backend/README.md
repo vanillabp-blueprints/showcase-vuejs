@@ -10,6 +10,10 @@ and `application`.
 2. Start the application with the profile `local`:
    `mvn spring-boot:run -pl application -Dspring-boot.run.profiles=local`
 
+Local users of the realm `business-cockpit` (password equals the name): `clerk` in the group `clerks`,
+and `visitor` in no group, who sees nothing. Stop the services with `docker compose down`; add `-v` to
+throw the database away.
+
 The values in `application-local.yaml` (client secret, JWT key, BPMS API user) are for a developer's
 machine only.
 
@@ -57,3 +61,16 @@ is the nginx image. For a developer of the user interface it is the dev server:
 2. Run `npm run dev` in the UI repository. The dev server listens on `http://127.0.0.1:5173`, the
    address in `application-ui-dev-server.yaml`.
 3. Open the address of the backend, http://localhost:8080, not the one of the dev server.
+
+## Test users and groups
+
+The groups of a user decide which user tasks and cases the user sees. Test users with different groups
+therefore belong into `keycloak/realm.json`: add the user with its `groups` and a password. Keycloak
+reads the file only when it imports the realm, on the first start with an empty volume. To import it
+again, run `docker compose down`, remove the Keycloak container, and start again with `docker compose up`
+(`start-dev --import-realm` skips a realm that exists already, so a changed file needs a fresh Keycloak).
+
+## A new user interface
+
+A new version of the user interface is a new value of `ui.version` in `pom.xml`: build the user
+interface first, then this repository.
