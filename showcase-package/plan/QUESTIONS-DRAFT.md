@@ -366,3 +366,43 @@ Date: 2026-11-28
 Default taken: "Send contract copy" is followed by the temporary end event `End_Temporary` (it moved from the signature to after the copies). The status stays `Checking contract` until the step for the withdrawal period sets `Withdrawal period`. The status is not set to anything between the end of the check and the copies.
 Why this default: the status table gives `Withdrawal period` for the time after "Send contract copy", and that step does not exist yet.
 Answer: open
+
+## ASK-047 The withdrawal period counts from the moment of the signing, in exact durations
+
+Story: S10
+Date: 2026-11-28
+Default taken: "Withdrawal period over" is the moment the customer signed plus 14 days, or plus 28 days for a loan of 10,000.00 EUR or more (`loan-approval.withdrawal-period` and `loan-approval.large-loan-withdrawal-period`). A loan of 9,999.99 EUR signed on 1 December at 10:15 leaves the withdrawal period on 15 December at 10:15, and goes out with the next payout run after that moment. A loan without an amount counts as small.
+Why this default: the requirement says "D + 14 days" and does not say whether the day of the signing counts as a whole or the withdrawal ends at midnight. A duration from the moment is the simplest reading, and tests and demos can set it in seconds.
+Answer: open
+
+## ASK-048 Two technical steps in front of the timers, and the payout run is computed from the cron
+
+Story: S10
+Date: 2026-11-28
+Default taken: the project copies of the model got `Await withdrawal period` and `Await payout run` (service tasks, as `Await interest rates` before). They set the status (`Withdrawal period`, `Waiting for payout`) and the moment the next timer reads. The payout run is the next time after "now" in the cron of `loan-approval.payout-run-cron` (default `0 0 16 * * MON-FRI`, time zone `loan-approval.payout-run-zone`, default Europe/Vienna), written to the loan request as `payoutRunAt`. The timer "Next payout run" is a point in time and not a repeating timer.
+Why this default: an intermediate catch event of Camunda 7 knows no cycle timer, and the status and the moment have to be set by someone at the moment the loan request starts to wait. Public holidays are no working days of the cron: the requirement names none.
+Answer: open
+
+## ASK-049 The two modules share one small JAR, `interaction-api`
+
+Story: S10
+Date: 2026-11-28
+Default taken: "Register loan for portfolio review" calls the interface `PaidOutLoans` of the new root module `interaction-api` (package `com.acme.bank.interaction`, with the record `PaidOutLoan`). `loan-maintenance` implements it (`LoanRegister`), `loan-approval` calls it from its step. The call runs in the transaction of the step, so the loan is in the register exactly when the step is committed. No message crosses, as the story says; the second message of requirement 10 (credit check of the portfolio review) belongs to a later story. The tests of `loan-approval` run the real module `loan-maintenance` beside it (test scope), so the register entry is proven and not stubbed. The structure of the plan got one line for the JAR.
+Why this default: module-interaction wants an interface in a JAR both modules know and nothing else. The layout of the plan had no such JAR.
+Answer: open
+
+## ASK-050 Status Paid out is set by the registering step, and the payout goes to the first current account
+
+Story: S10
+Date: 2026-11-28
+Default taken: the status `Paid out` is set in "Register loan for portfolio review", the last step before the end event, because the process ends at several temporary end events and a notification at the end could not tell them apart. The cockpit gets the loan account number as the key `loanAccountNumber` in the details of the case, once the loan is paid out. The payout goes to `customerCurrentAccount`, the first current account of the customer. The payout date of the register is the day of `paidOutAt` as core banking reports it, in the offset core banking uses.
+Why this default: the requirement gives no more than "first current account" and "status Paid out at the end".
+Answer: open
+
+## ASK-051 A loan enters the register with its score as the last known score, off the watch list
+
+Story: S10
+Date: 2026-11-28
+Default taken: the entry has the fields of 9.1 (loan account number, loan request number, customer number and name, amount, term, payout date, score at payout, date of the last review, last known score, on the watch list). The date of the last review is empty and the last known score is the score at payout until a review finds another. A loan is not on the watch list when it enters. The register has no page and no API for people yet; the case pages of the portfolio review come with its stories.
+Why this default: 9.1 lists the fields and says nothing about their first values.
+Answer: open

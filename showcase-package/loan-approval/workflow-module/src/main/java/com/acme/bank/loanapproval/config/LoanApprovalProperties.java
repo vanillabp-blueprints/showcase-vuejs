@@ -1,8 +1,10 @@
 package com.acme.bank.loanapproval.config;
 
 import java.time.Duration;
+import java.time.ZoneId;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.scheduling.support.CronExpression;
 
 /**
  * The durations of the business rules. The bank changes them from time to time, and a demo or a
@@ -19,6 +21,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param offerValidFor      How long after the contract was sent the customer can sign. The envelope
  *                           of the e-signature service expires then, and the timer "14 days" of the
  *                           model fires. The unit is a day.
+ * @param withdrawalPeriod   How long after the signing the customer may still withdraw, before the
+ *                           loan waits for the payout run. The timer "Withdrawal period over" fires
+ *                           then. The unit is a day.
+ * @param largeLoanWithdrawalPeriod The same for a large loan, 10,000.00 EUR or more. The unit is a day.
+ * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
+ *                           default is every working day at 16:00.
+ * @param payoutRunZone      The time zone the cron counts in. The default is the time of Vienna.
  */
 @ConfigurationProperties("loan-approval")
 public record LoanApprovalProperties(
@@ -26,7 +35,11 @@ public record LoanApprovalProperties(
     Duration callCustomerWithin,
     Duration checkDocumentWithin,
     Duration checkContractWithin,
-    Duration offerValidFor) {
+    Duration offerValidFor,
+    Duration withdrawalPeriod,
+    Duration largeLoanWithdrawalPeriod,
+    String payoutRunCron,
+    ZoneId payoutRunZone) {
 
   public LoanApprovalProperties {
 
@@ -45,6 +58,20 @@ public record LoanApprovalProperties(
     if (offerValidFor == null) {
       offerValidFor = Duration.ofDays(14);
     }
+    if (withdrawalPeriod == null) {
+      withdrawalPeriod = Duration.ofDays(14);
+    }
+    if (largeLoanWithdrawalPeriod == null) {
+      largeLoanWithdrawalPeriod = Duration.ofDays(28);
+    }
+    if (payoutRunCron == null) {
+      payoutRunCron = "0 0 16 * * MON-FRI";
+    }
+    if (payoutRunZone == null) {
+      payoutRunZone = ZoneId.of("Europe/Vienna");
+    }
+    // A cron which is no cron stops the start. It must not wait for the first payout.
+    CronExpression.parse(payoutRunCron);
 
   }
 

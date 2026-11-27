@@ -195,6 +195,25 @@ public class Aggregate {
   private OffsetDateTime contractSignedAt;
 
   /**
+   * When the withdrawal period is over: the signing plus the property
+   * {@code loan-approval.withdrawal-period}, or {@code large-loan-withdrawal-period} for a large
+   * loan. The timer "Withdrawal period over" reads it. Empty until the loan waits for the period.
+   */
+  private OffsetDateTime withdrawalPeriodEndsAt;
+
+  /**
+   * The moment of the payout run the loan is waiting for: the first run of the cron after the
+   * withdrawal period. The timer "Next payout run" reads it. Empty until the loan waits for the run.
+   */
+  private OffsetDateTime payoutRunAt;
+
+  /** The number of the loan account core banking opened. Empty until the loan is paid out. */
+  private String loanAccountNumber;
+
+  /** When core banking paid the loan out. Empty until then. */
+  private OffsetDateTime paidOutAt;
+
+  /**
    * The id of the partner bank whose offer was chosen, for example {@code PB-SOUTH}. Empty when no
    * partner bank takes a share, which is the case for every loan below 100,000.00 EUR.
    */
@@ -321,9 +340,41 @@ public class Aggregate {
   @SyncWithBPMS
   public String getOfferExpiry() {
 
-    return (offerExpiresAt == null)
+    return timerDate(offerExpiresAt);
+
+  }
+
+  /**
+   * When the withdrawal period is over, as the timer "Withdrawal period over" reads it: counted
+   * from the stored moment, in the form every BPMS fires at the same moment.
+   *
+   * @return The end of the period, or nothing as long as the loan does not wait for it.
+   */
+  @SyncWithBPMS
+  public String getWithdrawalPeriodEnd() {
+
+    return timerDate(withdrawalPeriodEndsAt);
+
+  }
+
+  /**
+   * The moment of the payout run, as the timer "Next payout run" reads it.
+   *
+   * @return The moment of the run, or nothing as long as the loan does not wait for it.
+   */
+  @SyncWithBPMS
+  public String getPayoutRun() {
+
+    return timerDate(payoutRunAt);
+
+  }
+
+  private static String timerDate(
+      final OffsetDateTime moment) {
+
+    return (moment == null)
         ? null
-        : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(offerExpiresAt.truncatedTo(ChronoUnit.SECONDS));
+        : DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(moment.truncatedTo(ChronoUnit.SECONDS));
 
   }
 

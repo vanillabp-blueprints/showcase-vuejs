@@ -25,6 +25,8 @@ final class LoanRequestsWithCompleteDocuments {
 
   private static final DocumentHandedIn INCOME = new DocumentHandedIn(DocumentType.PROOF_OF_INCOME, "ARC-2002");
 
+  private static final DocumentHandedIn BANK_STATEMENTS = new DocumentHandedIn(DocumentType.BANK_STATEMENTS, "ARC-2003");
+
   private final StoredLoanRequests stored;
 
   private final int port;
@@ -48,10 +50,28 @@ final class LoanRequestsWithCompleteDocuments {
   String of(
       final String customerNumber) {
 
+    return of(customerNumber, new BigDecimal("4000.00"));
+
+  }
+
+  /**
+   * As {@link #of(String)}, for a loan of another amount. From 10,000.00 EUR on the loan needs the
+   * bank statements as well, and the back office accepts them too.
+   *
+   * @param customerNumber The customer the loan is for.
+   * @param amount         The amount in EUR.
+   * @return The number of the loan request, which goes on to the credit check.
+   */
+  String of(
+      final String customerNumber,
+      final BigDecimal amount) {
+
+    final var documents = (amount.compareTo(new BigDecimal("10000.00")) >= 0)
+        ? List.of(IDENTITY, INCOME, BANK_STATEMENTS)
+        : List.of(IDENTITY, INCOME);
     final var number = CockpitUsers
         .callingAs("alice", port)
-        .requestLoan(new LoanRequest("alice", customerNumber, new BigDecimal("4000.00"), 24, "A new bike",
-            List.of(IDENTITY, INCOME)))
+        .requestLoan(new LoanRequest("alice", customerNumber, amount, 24, "A new bike", documents))
         .loanRequestNumber();
     await()
         .atMost(Duration.ofMinutes(1))
@@ -73,7 +93,7 @@ final class LoanRequestsWithCompleteDocuments {
         .pollInterval(Duration.ofMillis(200))
         .until(() -> backOffice
             .openCheckDocuments(number)
-            .size() == 2);
+            .size() == documents.size());
     for (final var check : backOffice.openCheckDocuments(number)) {
       backOffice.completeCheckDocument(number, check.taskId(), new CheckDocumentInput(DocumentDecision.ACCEPT, null, null));
     }

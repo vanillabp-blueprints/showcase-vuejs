@@ -19,6 +19,8 @@ tags:
   description: What the simulated e-signature service was asked to have signed, and what it answered
 - name: Correspondence
   description: Which letters and e-mails the simulated correspondence service was asked to send
+- name: CoreBanking
+  description: Which loans the simulated core banking paid out
 paths:
   /simulator/test-api/status:
     get:
@@ -192,8 +194,64 @@ paths:
                 $ref: '#/components/schemas/LetterRecord'
         '404':
           description: The service never took a letter with this reference
+  /simulator/test-api/core-banking/loans/{loanRequestNumber}:
+    get:
+      tags:
+      - CoreBanking
+      operationId: loanPayout
+      summary: Tells what the simulated core banking paid out for a loan request
+      description: A test asks for the loan account, the values of the payout and how often the bank
+        asked. Core banking opens one loan account per loan request number.
+      parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        description: The number of the loan request, for example LR-2026-000123
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The payout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanPayoutRecord'
+        '404':
+          description: Core banking never paid out a loan for this loan request number
 components:
   schemas:
+    LoanPayoutRecord:
+      type: object
+      required: [loanAccountNumber, loanRequestNumber, customerNumber, amount, termMonths, interestRatePercent, monthlyInstalment, payoutIban, paidOutAt, requestsReceived, accountsOpened]
+      properties:
+        loanAccountNumber:
+          type: string
+        loanRequestNumber:
+          type: string
+        customerNumber:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+        interestRatePercent:
+          type: number
+        monthlyInstalment:
+          type: number
+        payoutIban:
+          type: string
+        partnerBankId:
+          type: string
+          nullable: true
+        paidOutAt:
+          type: string
+          format: date-time
+        requestsReceived:
+          type: integer
+          description: How often the bank asked to pay out this loan request
+        accountsOpened:
+          type: integer
+          description: How many loan accounts core banking opened for it. It is one, however often the bank asked.
     EnvelopeRecord:
       type: object
       required: [documentReference, envelopeId, title, signerName, signerEmail, language, expiresAt, status, documentText, requestsReceived, answersTaken]

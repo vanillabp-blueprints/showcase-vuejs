@@ -93,6 +93,10 @@ before(async () => {
     // The simulated e-signature service calls this application back when the customer signs.
     `--e-signature.callback-url=http://127.0.0.1:${applicationPort}/callbacks/e-signature/`,
     `--correspondence.client.base-url=${simulator}/correspondence`,
+    // The withdrawal period and the payout run in seconds, so a case reaches its end within a test.
+    '--loan-approval.withdrawal-period=PT2S',
+    '--loan-approval.large-loan-withdrawal-period=PT6S',
+    '--loan-approval.payout-run-cron=*/2 * * * * *',
     `--vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-approval`,
     `--vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-maintenance`,
   ]);
@@ -546,7 +550,10 @@ describe('the form of the task "Check contract" in the dev shell', () => {
       ended = (await caseOf(number))?.endedAt;
       if (!ended) await frank.waitForTimeout(500);
     }
-    assert.ok(ended, 'the case ends after the copies');
+    assert.ok(ended, 'the case ends after the payout');
+    const paidOut = await caseOf(number);
+    assert.equal(paidOut.details.status.en, 'Paid out');
+    assert.match(paidOut.details.loanAccountNumber, /^LA-/, 'the case shows the loan account number');
     const copy = await (await fetch(`${simulator}/simulator/test-api/correspondence/letters/${number}-CONTRACT_COPY-1`)).json();
     assert.equal(copy.template, 'CONTRACT_COPY');
     assert.equal(copy.recipientKind, 'CUSTOMER');

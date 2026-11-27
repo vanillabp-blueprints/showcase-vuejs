@@ -72,6 +72,9 @@ public class WorkflowTaskHandler {
   /** The key of the advisor in the details of a case. */
   public static final String ADVISOR = "advisor";
 
+  /** The key of the loan account number in the details of a case. It is there once the loan is paid out. */
+  public static final String LOAN_ACCOUNT_NUMBER = "loanAccountNumber";
+
   /** The key of the risk class in the details of a case and of its tasks. It is there once the class is known. */
   public static final String RISK_CLASS = "riskClass";
 
@@ -83,6 +86,9 @@ public class WorkflowTaskHandler {
 
   @Autowired
   private ContractService contracts;
+
+  @Autowired
+  private PayoutService payouts;
 
   @Autowired
   private LoanApprovalProperties properties;
@@ -184,6 +190,59 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest) {
 
     contracts.sendForSigning(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Await withdrawal period", the step in front of the timer: the loan is
+   * about to wait, and the status says so.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void awaitWithdrawalPeriod(
+      final Aggregate loanRequest) {
+
+    payouts.awaitWithdrawalPeriod(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Await payout run", the step in front of the timer "Next payout run".
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void awaitPayoutRun(
+      final Aggregate loanRequest) {
+
+    payouts.awaitPayoutRun(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Pay out loan": the payout run has come.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void payOutLoan(
+      final Aggregate loanRequest) {
+
+    payouts.payOut(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Register loan for portfolio review", right after the payout.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void registerLoan(
+      final Aggregate loanRequest) {
+
+    payouts.registerLoan(loanRequest);
 
   }
 
@@ -383,6 +442,9 @@ public class WorkflowTaskHandler {
         "de", loanRequest.getStatus().german()));
     columns.put(ADVISOR, loanRequest.getAdvisor());
     putRiskClass(columns, loanRequest);
+    if (loanRequest.getLoanAccountNumber() != null) {
+      columns.put(LOAN_ACCOUNT_NUMBER, loanRequest.getLoanAccountNumber());
+    }
     details.setDetails(columns);
 
     return details;

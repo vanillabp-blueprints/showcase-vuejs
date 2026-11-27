@@ -23,4 +23,18 @@ public interface CoreBanking {
   Optional<Customer> customer(
       String customerNumber);
 
+  /**
+   * Opens a loan account and pays the loan out to the current account of the customer. A second
+   * call with the same loan request number opens no second account and pays nothing twice: core
+   * banking answers with the loan account of the first call.
+   *
+   * @param payout What to pay out, to whom.
+   * @return The loan account, the same for every call with this loan request number.
+   * @throws IllegalArgumentException If core banking refuses the payout, for example because the
+   *                                  IBAN does not belong to the customer, or the customer is unknown.
+   *                                  The message is the reason it gave.
+   */
+  LoanAccount payOutLoan(
+      LoanPayout payout);
+
 }

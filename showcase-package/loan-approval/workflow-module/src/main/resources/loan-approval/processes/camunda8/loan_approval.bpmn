@@ -141,9 +141,55 @@
         </bpmn:extensionElements>
       </bpmn:multiInstanceLoopCharacteristics>
     </bpmn:serviceTask>
-    <!-- The rest of the process comes with the steps which need it. The copies end the case for now. -->
-    <bpmn:endEvent id="End_Temporary">
+    <!-- The status and the moment of the timer come from the aggregate, so a technical step sits in front of each timer. -->
+    <bpmn:serviceTask id="Task_AwaitWithdrawalPeriod" name="Await withdrawal period">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="awaitWithdrawalPeriod" />
+      </bpmn:extensionElements>
       <bpmn:incoming>F45</bpmn:incoming>
+      <bpmn:outgoing>F45A</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Event_WithdrawalPeriodOver" name="Withdrawal period over">
+      <bpmn:documentation>14 days after the contract was signed, 28 days for a large loan. The moment comes from the aggregate, which takes the durations from the properties loan-approval.withdrawal-period and loan-approval.large-loan-withdrawal-period.</bpmn:documentation>
+      <bpmn:incoming>F45A</bpmn:incoming>
+      <bpmn:outgoing>F46</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Event_WithdrawalPeriodOver_def">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">=withdrawalPeriodEnd</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Task_AwaitPayoutRun" name="Await payout run">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="awaitPayoutRun" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F46</bpmn:incoming>
+      <bpmn:outgoing>F46A</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Event_NextPayoutRun" name="Next payout run">
+      <bpmn:documentation>Every working day at 16:00, Vienna time. The moment comes from the aggregate, which takes the next run of the cron in the property loan-approval.payout-run-cron.</bpmn:documentation>
+      <bpmn:incoming>F46A</bpmn:incoming>
+      <bpmn:outgoing>F47</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Event_NextPayoutRun_def">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">=payoutRun</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Task_PayOutLoan" name="Pay out loan">
+      <bpmn:documentation>Core banking opens the loan account and pays the amount to the first current account of the customer.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="payOutLoan" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F47</bpmn:incoming>
+      <bpmn:outgoing>F48</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="Task_RegisterLoan" name="Register loan for portfolio review">
+      <bpmn:documentation>Tells the module loan-maintenance about the paid-out loan through an interface both modules share. No message and no process of the other module is involved.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="registerLoan" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F48</bpmn:incoming>
+      <bpmn:outgoing>F49</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="End_LoanPaidOut" name="Loan paid out">
+      <bpmn:incoming>F49</bpmn:incoming>
     </bpmn:endEvent>
     <!-- 14 days in the model of the business. The moment comes from the aggregate, which takes it from the property loan-approval.offer-valid-for. -->
     <bpmn:intermediateCatchEvent id="Event_OfferExpired" name="14 days">
@@ -197,7 +243,13 @@
     <bpmn:sequenceFlow id="F37" sourceRef="Gw_CustomerAnswer" targetRef="Event_ContractSigned" />
     <bpmn:sequenceFlow id="F43" sourceRef="Event_ContractSigned" targetRef="Task_CheckContract" />
     <bpmn:sequenceFlow id="F44" sourceRef="Task_CheckContract" targetRef="Task_SendContractCopy" />
-    <bpmn:sequenceFlow id="F45" sourceRef="Task_SendContractCopy" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F45" sourceRef="Task_SendContractCopy" targetRef="Task_AwaitWithdrawalPeriod" />
+    <bpmn:sequenceFlow id="F45A" sourceRef="Task_AwaitWithdrawalPeriod" targetRef="Event_WithdrawalPeriodOver" />
+    <bpmn:sequenceFlow id="F46" sourceRef="Event_WithdrawalPeriodOver" targetRef="Task_AwaitPayoutRun" />
+    <bpmn:sequenceFlow id="F46A" sourceRef="Task_AwaitPayoutRun" targetRef="Event_NextPayoutRun" />
+    <bpmn:sequenceFlow id="F47" sourceRef="Event_NextPayoutRun" targetRef="Task_PayOutLoan" />
+    <bpmn:sequenceFlow id="F48" sourceRef="Task_PayOutLoan" targetRef="Task_RegisterLoan" />
+    <bpmn:sequenceFlow id="F49" sourceRef="Task_RegisterLoan" targetRef="End_LoanPaidOut" />
     <bpmn:sequenceFlow id="F40" sourceRef="Gw_CustomerAnswer" targetRef="Event_OfferExpired" />
     <bpmn:sequenceFlow id="F41" sourceRef="Event_OfferExpired" targetRef="End_OfferExpiredTemporary" />
   </bpmn:process>
@@ -285,8 +337,35 @@
       <bpmndi:BPMNShape id="Task_SendContractCopy_di" bpmnElement="Task_SendContractCopy">
         <dc:Bounds x="2270" y="360" width="100" height="80" />
               </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
-        <dc:Bounds x="2412" y="382" width="36" height="36" />
+      <bpmndi:BPMNShape id="Task_AwaitWithdrawalPeriod_di" bpmnElement="Task_AwaitWithdrawalPeriod">
+        <dc:Bounds x="2410" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_WithdrawalPeriodOver_di" bpmnElement="Event_WithdrawalPeriodOver">
+        <dc:Bounds x="2552" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2530" y="425" width="80" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AwaitPayoutRun_di" bpmnElement="Task_AwaitPayoutRun">
+        <dc:Bounds x="2630" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_NextPayoutRun_di" bpmnElement="Event_NextPayoutRun">
+        <dc:Bounds x="2772" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2750" y="425" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PayOutLoan_di" bpmnElement="Task_PayOutLoan">
+        <dc:Bounds x="2850" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RegisterLoan_di" bpmnElement="Task_RegisterLoan">
+        <dc:Bounds x="2990" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_LoanPaidOut_di" bpmnElement="End_LoanPaidOut">
+        <dc:Bounds x="3132" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3105" y="425" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Event_OfferExpired_di" bpmnElement="Event_OfferExpired">
         <dc:Bounds x="2032" y="502" width="36" height="36" />
@@ -405,7 +484,31 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F45_di" bpmnElement="F45">
         <di:waypoint x="2370" y="400" />
-        <di:waypoint x="2412" y="400" />
+        <di:waypoint x="2410" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F45A_di" bpmnElement="F45A">
+        <di:waypoint x="2510" y="400" />
+        <di:waypoint x="2552" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F46_di" bpmnElement="F46">
+        <di:waypoint x="2588" y="400" />
+        <di:waypoint x="2630" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F46A_di" bpmnElement="F46A">
+        <di:waypoint x="2730" y="400" />
+        <di:waypoint x="2772" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F47_di" bpmnElement="F47">
+        <di:waypoint x="2808" y="400" />
+        <di:waypoint x="2850" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F48_di" bpmnElement="F48">
+        <di:waypoint x="2950" y="400" />
+        <di:waypoint x="2990" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F49_di" bpmnElement="F49">
+        <di:waypoint x="3090" y="400" />
+        <di:waypoint x="3132" y="400" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F40_di" bpmnElement="F40">
         <di:waypoint x="1955" y="425" />

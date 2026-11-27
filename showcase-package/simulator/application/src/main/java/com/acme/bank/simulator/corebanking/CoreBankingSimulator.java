@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,12 +27,16 @@ import com.acme.bank.externalsystems.corebanking.api.server.model.OverdraftLimit
  *
  * <p>
  * The interface comes from {@link DefaultApi}, generated from {@code core-banking.yaml}. Paying
- * out a loan and setting an overdraft limit are not played yet, because no business step calls
- * them.
+ * out a loan is played: the first call for a loan request opens its loan account (201), every
+ * later call gets the same account (200). Setting an overdraft limit is not played yet, because
+ * no business step calls it.
  * </p>
  */
 @RestController
 public class CoreBankingSimulator implements DefaultApi {
+
+  @Autowired
+  private LoanPayouts payouts;
 
   private static final Map<String, Customer> CUSTOMERS = Map.of(
       "C-100001", customer("C-100001", "Jane", "Roe", "alice", 1),
@@ -83,7 +88,29 @@ public class CoreBankingSimulator implements DefaultApi {
   public ResponseEntity<LoanAccount> payOutLoan(
       final LoanPayout loanPayout) {
 
-    throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "The simulator does not play the payout yet.");
+    final var customer = CUSTOMERS.get(loanPayout.customerNumber());
+    if (customer == null) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+          "Customer " + loanPayout.customerNumber() + " does not exist.");
+    }
+    final var ibanBelongsToTheCustomer = customer
+        .currentAccounts()
+        .stream()
+        .anyMatch(account -> account
+            .iban()
+            .equals(loanPayout.payoutIban()));
+    if (!ibanBelongsToTheCustomer) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The IBAN does not belong to the customer.");
+    }
+
+    final var accepted = payouts.accept(loanPayout);
+    final var payout = accepted.payout();
+    final var account = new LoanAccount(payout.loanAccountNumber, loanPayout.loanRequestNumber(), payout.paidOutAt);
+    return accepted.isNew()
+        ? ResponseEntity
+            .status(HttpStatus.CREATED)
+            .body(account)
+        : ResponseEntity.ok(account);
 
   }
 

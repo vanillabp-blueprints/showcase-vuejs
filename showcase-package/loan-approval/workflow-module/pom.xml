@@ -81,6 +81,15 @@
       <artifactId>treasury-api-server</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!--
+      The interface through which this module tells loan-maintenance about a paid-out loan. Which
+      module implements it is the application's matter, as with a port.
+    -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>interaction-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -169,6 +178,16 @@
     <dependency>
       <groupId>com.acme.bank</groupId>
       <artifactId>credit-agency-api-server</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!--
+      The tests of the payout run both workflow modules in one application, as production does,
+      so the register is the real one. Only the interface of interaction-api connects the modules.
+    -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>loan-maintenance-workflow-module</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

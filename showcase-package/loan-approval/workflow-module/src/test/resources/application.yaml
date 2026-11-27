@@ -27,3 +27,8 @@ logging:
 # 14 days, the bank's own default is the same.
 loan-approval:
   offer-valid-for: PT20S
+  # The withdrawal period and the payout run in seconds: 14 and 28 days in the bank, and the run
+  # every working day at 16:00.
+  withdrawal-period: PT3S
+  large-loan-withdrawal-period: PT9S
+  payout-run-cron: "*/5 * * * * *"

@@ -21,6 +21,7 @@ Taken from module-process-driver (base chain: module-process-driver, module-simu
     loan-maintenance/workflow-module/
     loan-maintenance/test-driver/
     loan-maintenance/ui/                               Vue parts of the module with dev shell
+    interaction-api/                                   the interface both workflow modules share (module-interaction), nothing else
     external-systems/core-banking/port/
     external-systems/core-banking/core-banking-api/client/
     external-systems/core-banking/core-banking-api/server/
@@ -131,7 +132,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S07 | Treasury publishes interest rates and the loan request gets its offer | done | `sh plan/checks/S07.sh` |
 | S08 | The customer signs the contract | done | `sh plan/checks/S08.sh` |
 | S09 | The back office checks the contract and the copies are sent | done | `sh plan/checks/S09.sh` |
-| S10 | The loan is paid out after the withdrawal period and entered in the register of loan-maintenance | open | `sh plan/checks/S10.sh` |
+| S10 | The loan is paid out after the withdrawal period and entered in the register of loan-maintenance | done | `sh plan/checks/S10.sh` |
 | S11 | The advisor cannot reach the customer | open | `sh plan/checks/S11.sh` |
 | S12 | A team lead hands the case to another advisor | open | `sh plan/checks/S12.sh` |
 | S13 | Missing or rejected documents are requested, registered and rechecked | open | `sh plan/checks/S13.sh` |

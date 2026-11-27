@@ -56,7 +56,22 @@ final class LoanRequestsWithPublishedRates {
   String of(
       final String customerNumber) {
 
-    final var number = upToTheCreditCheck.of(customerNumber);
+    return of(customerNumber, new BigDecimal("4000.00"));
+
+  }
+
+  /**
+   * As {@link #of(String)}, for a loan of another amount.
+   *
+   * @param customerNumber The customer the loan is for.
+   * @param amount         The amount in EUR.
+   * @return The number of the loan request.
+   */
+  String of(
+      final String customerNumber,
+      final BigDecimal amount) {
+
+    final var number = upToTheCreditCheck.of(customerNumber, amount);
     await()
         .atMost(Duration.ofMinutes(1))
         .until(() -> loanRequests

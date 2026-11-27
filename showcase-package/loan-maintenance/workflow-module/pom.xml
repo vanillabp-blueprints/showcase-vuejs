@@ -51,6 +51,15 @@
       <artifactId>loan-maintenance-gui-api-server</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!--
+      What the two workflow modules agree on: the interface this module implements to take a
+      paid-out loan into its register. Nothing else of loan-approval is known here.
+    -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>interaction-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>

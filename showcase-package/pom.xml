@@ -51,6 +51,7 @@
     <module>external-systems/correspondence/correspondence-adapter</module>
     <module>external-systems/interest-rates/treasury-api</module>
     <module>simulator</module>
+    <module>interaction-api</module>
     <module>loan-approval</module>
     <module>loan-maintenance</module>
     <module>application</module>

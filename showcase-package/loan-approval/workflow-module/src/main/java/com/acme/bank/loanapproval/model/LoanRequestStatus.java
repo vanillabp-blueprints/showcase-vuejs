@@ -22,7 +22,16 @@ public enum LoanRequestStatus {
   WAITING_FOR_SIGNATURE("Waiting for signature", "Warten auf Unterschrift"),
 
   /** The customer signed, and the back office checks the signed contract. */
-  CHECKING_CONTRACT("Checking contract", "Vertrag wird geprüft");
+  CHECKING_CONTRACT("Checking contract", "Vertrag wird geprüft"),
+
+  /** The contract is checked and sent. The customer may still withdraw. */
+  WITHDRAWAL_PERIOD("Withdrawal period", "Widerrufsfrist"),
+
+  /** The withdrawal period is over, and the loan waits for the next payout run. */
+  WAITING_FOR_PAYOUT("Waiting for payout", "Warten auf Auszahlung"),
+
+  /** The loan is paid out and in the register of the portfolio. The case has ended. */
+  PAID_OUT("Paid out", "Ausgezahlt");
 
   private final String english;
 

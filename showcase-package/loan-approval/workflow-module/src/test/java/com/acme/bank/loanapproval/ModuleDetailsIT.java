@@ -20,9 +20,13 @@ class ModuleDetailsIT extends ScenarioTest {
 
     final var providers = context.getBeansOfType(WorkflowModuleDetailsProvider.class).values();
 
-    assertThat(providers).hasSize(1);
-    final var provider = providers.iterator().next();
-    assertThat(provider.getWorkflowModuleId()).isEqualTo("loan-approval");
+    // The register of loan-maintenance runs beside this module in the tests, so each module has its own provider.
+    final var ownProviders = providers
+        .stream()
+        .filter(found -> "loan-approval".equals(found.getWorkflowModuleId()))
+        .toList();
+    assertThat(ownProviders).hasSize(1);
+    final var provider = ownProviders.get(0);
     assertThat(provider.getAccessibleToGroups()).isNotEmpty();
 
   }
