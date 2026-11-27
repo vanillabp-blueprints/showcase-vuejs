@@ -96,4 +96,4 @@ Started: 2026-11-26
 | S81 | Setting keys, base paths and a kit in its own words | done |  | `sh plan/checks/S81.sh` |
 | S82 | Open questions closed, hand-over corrected | done |  | `sh plan/checks/S82.sh` |
 | S83 | Local Verdaccio for publishing the npm packages | done |  | `sh plan/checks/S83.sh` |
-| S84 | Cockpit library 1.0.0-SNAPSHOT | open |  | `sh plan/checks/S84.sh` |
+| S84 | Cockpit library 1.0.0-SNAPSHOT | done |  | `sh plan/checks/S84.sh` |

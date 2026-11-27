@@ -73,7 +73,7 @@ The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QU
 
 ## Version of the Cockpit library
 
-The cockpit library is `io.vanillabp.businesscockpit` as a snapshot, taken from the snapshot repository, because `1.0.0` is not released (the latest release is 0.4.3). It stays a snapshot until the release 1.0.0 exists; then move to the release version and drop the snapshot repository (BE-024). The version is set in `business-cockpit-ui/cockpit.json` and in `business-cockpit-backend/pom.xml`. Until releases exist, the snapshots of the blueprint applications define "done".
+The cockpit library is `io.vanillabp.businesscockpit` as the snapshot `1.0.0-SNAPSHOT`, taken from the snapshot repository, because `1.0.0` is not released (the latest release is 0.4.3; checked on 2026-11-27). It stays a snapshot until the release 1.0.0 exists; then move to the release version and drop the snapshot repository (BE-024). The version is set in `business-cockpit-ui/cockpit.json` and in `business-cockpit-backend/pom.xml`. Until releases exist, the snapshots of the blueprint applications define "done".
 
 ## What is not available yet, or could not be finished
 

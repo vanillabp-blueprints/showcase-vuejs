@@ -20,7 +20,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- the Spring Boot the cockpit is built with -->
     <spring-boot.version>4.1.3</spring-boot.version>
-    <business-cockpit.version>0.9.0-SNAPSHOT</business-cockpit.version>
+    <business-cockpit.version>1.0.0-SNAPSHOT</business-cockpit.version>
     <!-- the version of the user interface, read by types and later by the deployment -->
     <ui.version>0.1.0-SNAPSHOT</ui.version>
   </properties>

@@ -345,7 +345,7 @@ Answer: `/oauth2/authorization/<id>`, `/login/oauth2/code/<id>`, `/logout`
 
 Which Business Cockpit version?
 
-Answer: group `io.vanillabp.businesscockpit`, version `0.9.0-SNAPSHOT` (checked on the snapshot repository; 1.0.0 is not released, latest release 0.4.3). Moves to 1.0.0 once released: a plan step, only the version property and dropping the snapshot repository (BE-024).
+Answer: group `io.vanillabp.businesscockpit`, version `1.0.0-SNAPSHOT`. First it was `0.9.0-SNAPSHOT`; the user moved it to `1.0.0-SNAPSHOT` on 2026-11-27 (story S84). Checked again on 2026-11-27 on the snapshot repository: the release 1.0.0 is still not published, the latest release is 0.4.3. It moves to the release 1.0.0 once that is published: a plan step, only the version property and dropping the snapshot repository (BE-024).
 
 ## Q-COCKPIT-REPOSITORY
 
