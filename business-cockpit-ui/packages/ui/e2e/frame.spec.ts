@@ -18,7 +18,7 @@ const answerTheCockpit = async (page: Page, user: object = clara) => {
   let releaseTheStream: (events: string) => void = () => undefined;
   const streamOpened = new Promise<string>((resolve) => { releaseTheStream = resolve; });
   await page.route('**/gui/api/v1/app/info', (route) =>
-    route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0' } }));
+    route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0', additionalProperties: { languages: 'en,de,fr,es' } } }));
   await page.route('**/gui/api/v1/app/current-user', (route) => route.fulfill({ json: user }));
   await page.route('**/gui/api/v1/current-user/usertask/count', (route) => {
     requests.myTasks.push(route.request().postDataJSON());

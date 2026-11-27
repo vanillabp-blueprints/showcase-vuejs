@@ -4,6 +4,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { signedInUser } from './currentUser';
 import { openTask } from './openTask';
 import { router } from './router';
+import { addressOf } from './addresses';
 import { backToTheList, mayLoseInput, stopWarningWhenLeaving, warnWhenLeaving } from './taskTab';
 import { texts } from './wording';
 
@@ -20,7 +21,7 @@ onBeforeUnmount(stopWarningWhenLeaving);
 const leave = async () => {
   asking.value = false;
   const outcome = await backToTheList(() => (listIsElsewhere.value = true));
-  if (outcome === 'showListHere') await router.push('/tasks');
+  if (outcome === 'showListHere') await router.push(addressOf('all-tasks'));
 };
 
 const click = () => (needsQuestion() ? (asking.value = true) : leave());

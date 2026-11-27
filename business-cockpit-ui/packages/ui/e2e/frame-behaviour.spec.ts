@@ -4,7 +4,7 @@ const clara = { id: 'clara.clerk', display: 'Clara Clerk', groups: [] };
 
 const answerTheCockpit = async (page: Page) => {
   await page.route('**/gui/api/v1/app/info', (route) =>
-    route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0' } }));
+    route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0', additionalProperties: { languages: 'en,de,fr,es' } } }));
   await page.route('**/gui/api/v1/app/current-user', (route) => route.fulfill({ json: clara }));
   for (const countPath of ['usertask', 'workflow', 'current-user/usertask']) {
     await page.route(`**/gui/api/v1/${countPath}/count`, (route) =>

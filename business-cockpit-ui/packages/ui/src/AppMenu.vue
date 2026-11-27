@@ -2,7 +2,7 @@
 import { mdiBell, mdiFormatListChecks, mdiAccountCheck, mdiBriefcaseOutline, mdiLogout } from '@mdi/js';
 import { computed } from 'vue';
 import type { User } from './generated/official-gui-api';
-import { screens } from './router';
+import { addressOf } from './addresses';
 import { initialsOf, shortFormOf } from './userNames';
 import { language, languages, texts } from './wording';
 
@@ -10,13 +10,12 @@ const props = defineProps<{ user: User }>();
 const isOpen = defineModel<boolean>({ required: true });
 
 const entries = computed(() => [
-  { screen: 'all-tasks', label: texts().allTasks, icon: mdiFormatListChecks },
-  { screen: 'my-tasks', label: texts().myTasks, icon: mdiAccountCheck },
-  { screen: 'cases', label: texts().cases, icon: mdiBriefcaseOutline },
-  { screen: 'notifications', label: texts().notifications, icon: mdiBell },
+  { screen: 'all-tasks' as const, label: texts().allTasks, icon: mdiFormatListChecks },
+  { screen: 'my-tasks' as const, label: texts().myTasks, icon: mdiAccountCheck },
+  { screen: 'cases' as const, label: texts().cases, icon: mdiBriefcaseOutline },
+  { screen: 'notifications' as const, label: texts().notifications, icon: mdiBell },
 ]);
 
-const pathOf = (screen: string): string => screens.find(({ name }) => name === screen)!.path;
 </script>
 
 <template>
@@ -37,7 +36,7 @@ const pathOf = (screen: string): string => screens.find(({ name }) => name === s
       <v-list-item
         v-for="entry in entries"
         :key="entry.screen"
-        :to="pathOf(entry.screen)"
+        :to="addressOf(entry.screen)"
         :prepend-icon="entry.icon"
         :title="entry.label"
         :data-menu-part="entry.screen"
@@ -47,7 +46,7 @@ const pathOf = (screen: string): string => screens.find(({ name }) => name === s
     <v-divider />
     <div class="language" data-menu-part="language">
       <div>{{ texts().language }}</div>
-      <v-btn-toggle v-model="language" mandatory density="compact" divided>
+      <v-btn-toggle v-if="languages.length > 1" v-model="language" mandatory density="compact" divided>
         <v-btn v-for="choice in languages" :key="choice.code" :value="choice.code">{{ choice.name }}</v-btn>
       </v-btn-toggle>
     </div>

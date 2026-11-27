@@ -8,9 +8,11 @@ import { loadCurrentUser } from './currentUser';
 import type { User } from './generated/official-gui-api';
 import { listenToOtherTabs } from './openTask';
 import { LoginApi } from './generated/cockpit-gui-api';
-import { router, screens } from './router';
+import { router } from './router';
+import { screens } from './screens';
+import { keepThePathOfTheLanguage } from './translatedPaths';
 import { listenToUpdates } from './updates';
-import { useTheLanguageOfTheUser } from './wording';
+import { offerLanguages, useTheLanguageOfTheUser } from './wording';
 
 const currentUser = ref<User>();
 const title = ref('');
@@ -21,13 +23,16 @@ const askAgainWhenTheTabIsVisible = () => {
   if (document.visibilityState === 'visible') askForAllCounts();
 };
 
-const isListScreen = (path: string): boolean => screens.some((screen) => screen.isList && screen.path === path);
+const isListScreen = (name: unknown): boolean => screens.some((screen) => screen.isList && screen.name === name);
 
 onMounted(async () => {
   const user = await loadCurrentUser();
   if (!user) return;
+  const information = await new LoginApi().appInformation();
+  title.value = information.titleLong;
+  offerLanguages(information.additionalProperties?.languages);
   await useTheLanguageOfTheUser();
-  title.value = (await new LoginApi().appInformation()).titleLong;
+  void keepThePathOfTheLanguage();
   // The requests go out before the header shows the user, so a page which is quiet after it
   // has nothing more to ask.
   askForAllCounts();
@@ -42,7 +47,7 @@ onBeforeUnmount(() => {
   stopListeningToTabs();
 });
 router.afterEach((to, from) => {
-  if (from.matched.length > 0 && to.fullPath !== from.fullPath && isListScreen(to.path)) askForAllCounts();
+  if (from.matched.length > 0 && to.fullPath !== from.fullPath && isListScreen(to.meta.screen)) askForAllCounts();
 });
 </script>
 

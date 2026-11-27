@@ -5,7 +5,7 @@ import { screens } from './screens';
 export const channelName = 'bc-cockpit';
 // A task tab finds its list by this name when it has no other way.
 const listWindowName = 'bc-list';
-const listPaths = screens.filter(({ isList }) => isList).map(({ path }) => path);
+const listPaths = screens.filter(({ isList }) => isList).flatMap(({ paths }) => Object.values(paths));
 
 // How long the task tab waits for a list to answer before it shows the list itself.
 const answerWaitMs = 300;

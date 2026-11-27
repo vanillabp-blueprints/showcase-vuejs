@@ -37,6 +37,7 @@ import { whenServerReportsChange, whenTasksChange } from './taskChangeListeners'
 import { openStreamNumber } from './updates';
 import { whenServerReportsCaseChange } from './openCaseChanges';
 import { initialsOf, shortFormOf } from './userNames';
+import { addressOf } from './addresses';
 import { language, texts } from './wording';
 
 const props = defineProps<{ screen: ListScreen }>();
@@ -464,7 +465,7 @@ const saveNote = (task: UserTask) => {
 // A row of a type this user interface does not know is shown, but it cannot be opened.
 const isOpenedHere = (task: UserTask): boolean => rowLoadsEsModules(task) || task.uiUriType === UI_URI_TYPE_EXTERNAL;
 // An EXTERNAL task opens the address the module reported; any other task opens its page of the cockpit.
-const linkOfTask = (task: UserTask): string => task.uiUriType === UI_URI_TYPE_EXTERNAL ? addressOfTask(task) : `/tasks/${task.id}`;
+const linkOfTask = (task: UserTask): string => task.uiUriType === UI_URI_TYPE_EXTERNAL ? addressOfTask(task) : addressOf('task', task.id);
 // A task opens in a tab the list keeps a reference to; an address of another site gets no reference.
 const relOfTask = (task: UserTask): string | undefined => task.uiUriType === UI_URI_TYPE_EXTERNAL ? 'noopener' : undefined;
 const openInTab = (event: MouseEvent, task: UserTask): void => {
@@ -519,7 +520,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
         <td v-if="isShown('workflowTitle')" data-column="workflowTitle" :style="widthOf('workflowTitle')">{{ textOf(task.workflowTitle, language) }}</td>
         <td data-column="title" :style="widthOf('title')">
           <!-- A case opens in the same tab; as a real link it also opens in a new tab on request. -->
-          <router-link v-if="isCaseList" :to="`/workflows/${task.id}`">{{ textOf(task.title, language) }}</router-link>
+          <router-link v-if="isCaseList" :to="addressOf('workflow', task.id)">{{ textOf(task.title, language) }}</router-link>
           <!-- A real link, and a task opens in a tab of its own. -->
           <a v-else-if="isOpenedHere(task)" :href="linkOfTask(task)" target="_blank" :rel="relOfTask(task)" @click="openInTab($event, task)">{{ textOf(task.title, language) }}</a>
           <template v-else>

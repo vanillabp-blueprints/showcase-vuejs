@@ -7,7 +7,8 @@ import TaskHeaderActions from './TaskHeaderActions.vue';
 import WorkflowHeaderActions from './WorkflowHeaderActions.vue';
 import type { User, UserTask } from './generated/official-gui-api';
 import { noticeOfCount } from './listCap';
-import { router, screens } from './router';
+import { router } from './router';
+import { addressOf } from './addresses';
 import { numberFormatterOf } from './formatting';
 import { openTask } from './openTask';
 import { openWorkflow } from './openWorkflow';
@@ -18,7 +19,7 @@ defineProps<{ title: string; user: User; userName: string }>();
 defineEmits<{ openMenu: [] }>();
 
 // A task has the burger menu replaced by the way back to the list.
-const isTaskPage = computed(() => router.currentRoute.value.name === 'task');
+const isTaskPage = computed(() => router.currentRoute.value.meta.screen === 'task');
 
 // An open task or case gives the header the look of its row in the list.
 const openState = computed(() => { const open = openTask.value ?? openWorkflow.value; return open && stateOf(open as UserTask); });
@@ -29,7 +30,6 @@ const toggleParts = [
   { screen: 'cases', label: () => texts().cases, count: () => counts.cases },
 ] as const;
 
-const pathOf = (screen: string): string => screens.find(({ name }) => name === screen)!.path;
 // A count which has not arrived yet leaves its brackets out.
 const labelWithCount = (label: string, count: number | undefined): string =>
   count === undefined ? label : `${label} (${numberFormatterOf(language.value).format(count)})`;
@@ -39,7 +39,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
   <v-app-bar flat border :class="openState && `state-${openState}`">
     <router-link to="/" class="title">{{ title }}</router-link>
     <div data-testid="list-toggle" class="toggle">
-      <v-btn v-for="part in toggleParts" :key="part.screen" :to="pathOf(part.screen)" variant="text" :title="noticeOfCount(part.count())">
+      <v-btn v-for="part in toggleParts" :key="part.screen" :to="addressOf(part.screen)" variant="text" :title="noticeOfCount(part.count())">
         {{ labelWithCount(part.label(), part.count()) }}
       </v-btn>
     </div>

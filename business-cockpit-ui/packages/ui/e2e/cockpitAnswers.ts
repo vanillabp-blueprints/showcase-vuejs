@@ -29,7 +29,7 @@ export const answerTheCockpit = async (page: Page | BrowserContext, tasks: objec
   const searched: string[] = [];
   await page.route('**/gui/api/v1/app/current-user/settings/**', (route) => route.fulfill({ status: 404 }));
   await page.route('**/gui/api/v1/app/info', (route) =>
-    route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0' } }));
+    route.fulfill({ json: { titleShort: 'Cockpit', titleLong: 'Business Cockpit', version: '1.0.0', additionalProperties: { languages: 'en,de,fr,es' } } }));
   await page.route('**/gui/api/v1/app/current-user', (route) => route.fulfill({ json: clara }));
   await page.route('**/gui/api/v1/**/count', (route) => {
     const asked = route.request().postDataJSON() as { filters: { key: string }[] };

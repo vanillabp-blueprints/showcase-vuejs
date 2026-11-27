@@ -2,6 +2,7 @@ import type { Actions, BcElementRef, BcNotification } from '@acme/bc-module-host
 import { OfficialTasklistApi, OfficialWorkflowlistApi } from './generated/official-gui-api';
 import { overlays, showToast } from './cockpitOverlays';
 import { router } from './router';
+import { addressOf } from './addresses';
 
 const text = (value: unknown): string => String(value);
 
@@ -23,14 +24,14 @@ const claimActions = (): Actions => ({
 
 const navigationActions = (): Actions => ({
   'userTask.open': async ({ userTaskId }) => {
-    await router.push(`/tasks/${encodeURIComponent(text(userTaskId))}`);
+    await router.push(addressOf('task', text(userTaskId)));
   },
   'userTask.navigateToWorkflow': async ({ userTaskId }) => {
     const { workflowId } = await new OfficialTasklistApi().getUserTask({ userTaskId: text(userTaskId) });
-    await router.push(`/workflows/${encodeURIComponent(text(workflowId))}`);
+    await router.push(addressOf('workflow', text(workflowId)));
   },
   'workflow.navigateToWorkflow': async ({ workflowId }) => {
-    await router.push(`/workflows/${encodeURIComponent(text(workflowId))}`);
+    await router.push(addressOf('workflow', text(workflowId)));
   },
   'workflow.getUserTasks': ({ workflowId, activeOnly, limitListAccordingToCurrentUsersPermissions }) =>
     new OfficialWorkflowlistApi().getUserTasksOfWorkflow({
