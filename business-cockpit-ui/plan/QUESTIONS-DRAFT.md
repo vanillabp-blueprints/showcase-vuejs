@@ -55,3 +55,11 @@ Default taken: plain green, amber, red, grey and the subtle text colour, with a 
 Which Angular release do the test modules use, Angular 20 of Q-MODULE-FRAMEWORKS or the newest?
 
 Default taken: the newest (22.3.0), because PKG-056 asks for the newest release of each framework whatever the interview says. The dev shells and the interview answer stay at Angular 20 (zoneless).
+
+## ASK-FLAKY-LOAD Full playwright suite has one or two load-timing failures per run
+
+Story: S59
+Date: 2026-11-27
+Default taken: tests that fail in the full run and pass alone (AUTH-006, SRCH-018, TF-017 back) are made stable by the final test story (S76): find the cause (parallel workers, heap measurement under load, tab closing, request count at startup), e.g. limit the workers for the memory and tab specs or make the assertions wait for a condition. Do not loosen what a test proves.
+Why this default: three full runs after S59 were never green with the same tests.
+Answer: open
