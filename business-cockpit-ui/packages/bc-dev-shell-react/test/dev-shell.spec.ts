@@ -120,3 +120,45 @@ test('DS-006 a toast of showNotification is shown in its level, and a sticky one
   await sticky.getByText('Look here').click();
   await expect(sticky).toHaveCount(0);
 });
+
+test('DS-027 openDialog shows the component of its element in a modal dialog, closeDialog resolves openDialog with the result', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('open-dialog').click();
+  const dialog = page.getByTestId('part-dialog');
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((element) => (element as HTMLDialogElement).matches(':modal'))).toBe(true);
+  await expect(dialog.locator('test-module-review--confirm--dialog')).toHaveCount(1);
+  expect(await dialog.locator('test-module-review--confirm--dialog').evaluate((element) => element.shadowRoot?.textContent)).toContain('Sign it?');
+  // A modal dialog takes the clicks away from the page below it.
+  await expect(page.getByTestId('form-heading').click({ trial: true, timeout: 500 })).rejects.toThrow();
+  await dialog.locator('test-module-review--confirm--dialog').getByTestId('dialog-yes').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('outcome')).toHaveText('done yes');
+});
+
+test('DS-007 the developer chooses the language, and the part gets it', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(page.getByTestId('form-language')).toHaveText('Language en');
+  await expect(page.locator('.dev-shell-language option')).toHaveText(['English', 'Deutsch', 'Français', 'Español']);
+  await page.locator('.dev-shell-language').selectOption({ label: 'Deutsch' });
+  await expect(page.getByTestId('form-language')).toHaveText('Language de');
+});
+
+test('DS-008 a function the simulator does not answer says so in a toast and still resolves', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('claim').click();
+  await expect(page.locator('.dev-shell-toast', { hasText: 'The simulator does not answer "userTask.claim"' })).toBeVisible();
+  await expect(page.getByTestId('outcome')).toHaveText('done undefined');
+});
+
+test('DS-008 an action the dev shell does not know is refused with its name, and a toast tells the developer', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('unknown').click();
+  await expect(page.getByTestId('outcome')).toHaveText('The dev shell does not do the action "cockpit.somethingElse".');
+  await expect(page.locator('.dev-shell-toast', { hasText: 'cockpit.somethingElse' })).toBeVisible();
+});
+
+test('DS-009 getUserTasks returns the user tasks of the case, from the simulator', async ({ page }) => {
+  await page.goto('/workflows/case-1');
+  await expect(page.getByTestId('case-task')).toHaveText(['Approve the contract', 'Review the contract']);
+});

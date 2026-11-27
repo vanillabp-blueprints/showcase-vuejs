@@ -93,3 +93,9 @@ Default taken: `john` (ADMIN, RISK_ASSESSMENT), `jane` (RISK_ASSESSMENT), `joe` 
 Which Vite plugin compiles Angular in the dev server of the Angular dev shell, so that the dev server swaps a component while typing?
 
 Default taken: `@analogjs/vite-plugin-angular` 2.9.8 with `liveReload: true` (AOT compile, Angular's component HMR), on Vite 8 and Angular 20.3. The newest Analog (3.0.0) was less than two weeks old. The shell source is compiled in `full` mode by the test app (alias to `src/index.ts`), the published `dist` is built by `ngc` in `partial` mode. Another plugin or `ng serve` changes `test-app/vite.config.ts` only.
+
+## Q-DRAFT-DEV-SHELL-OVERLAYS-REACT-ANGULAR (S71c)
+
+DS-027 asks for toasts and dialogs from the design library (Vuetify 4.3). Vuetify is a Vue library: what do the dev shells of React and Angular use?
+
+Default taken: they draw toasts as plain elements and the dialog as a native modal `<dialog>` (the page below it takes no clicks), styled with the theme tokens, as S71b and S71d did for the header. Only the Vue shell uses Vuetify components. A later story may restyle them to look like Vuetify's snackbar and dialog.
