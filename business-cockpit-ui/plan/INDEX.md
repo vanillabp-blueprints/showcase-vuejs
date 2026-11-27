@@ -77,6 +77,8 @@ Started: 2026-11-26
 | S69 | A module developer works on a form in the dev shell (3 of 5) | open | DS-010, DS-011, DS-012, DS-013, DS-014, DS-015 | `sh plan/checks/S69.sh` |
 | S70 | A module developer works on a form in the dev shell (4 of 5) | open | DS-016, DS-017, DS-018, DS-019, DS-020, DS-021 | `sh plan/checks/S70.sh` |
 | S71 | A module developer works on a form in the dev shell (5 of 5) | open | DS-022, DS-023, DS-024, DS-025, DS-026 | `sh plan/checks/S71.sh` |
+| S71b | Dev shells for React and Angular reach the level of the Vue dev shell (1 of 2, shell, layout, toasts, dialog, language, actions) | open | DS-001, DS-002, DS-003, DS-004, DS-005, DS-006 | `sh plan/checks/S71b.sh` |
+| S71c | Dev shells for React and Angular reach the level of the Vue dev shell (2 of 2, rest of the ids, proof for all three shells) | open | DS-007, DS-008, DS-009, DS-027, DS-028 | `sh plan/checks/S71c.sh` |
 | S72 | A module built against the VanillaBP kit loads in the cockpit | open | EXT-040 | `sh plan/checks/S72.sh` |
 | S73 | The cockpit is released and deployed (1 of 2) | open | PKG-011, PKG-024, PKG-025, PKG-032, PKG-036, PKG-037 | `sh plan/checks/S73.sh` |
 | S74 | The cockpit is released and deployed (2 of 2) | open | PKG-061, BE-018, BE-019, EXT-058 | `sh plan/checks/S74.sh` |
