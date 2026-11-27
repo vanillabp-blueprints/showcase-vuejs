@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "updateInternalDeps": false,
+  "packageRules": [
+    { "matchPackageNames": ["vue", "vue-router"], "groupName": "vue" },
+    { "matchPackageNames": ["vuetify"], "groupName": "vuetify" },
+    { "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"], "groupName": "react" },
+    { "matchPackageNames": ["/^@angular//"], "groupName": "angular" }
+  ]
+}

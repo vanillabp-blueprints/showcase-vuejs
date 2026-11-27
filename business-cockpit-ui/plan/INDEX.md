@@ -85,7 +85,7 @@ Started: 2026-11-26
 | S71g | Dev shells for React and Angular reach the level of the Vue dev shell (more ids, memory settings, module list, dev shell pages, columns page) | done | DS-023, DS-024, DS-025, DS-026 | `sh plan/checks/S71g.sh` |
 | S71h | Dev shells for React and Angular reach the level of the Vue dev shell (compare tests: chain of elements, inherited styles and theme properties against the cockpit) | done | DS-018, DS-019 | `sh plan/checks/S71h.sh` |
 | S72 | A module built against the VanillaBP kit loads in the cockpit | done | EXT-040 | `sh plan/checks/S72.sh` |
-| S73 | The cockpit is released and deployed (1 of 2) | open | PKG-011, PKG-024, PKG-025, PKG-032, PKG-036, PKG-037 | `sh plan/checks/S73.sh` |
+| S73 | The cockpit is released and deployed (1 of 2) | done | PKG-011, PKG-024, PKG-025, PKG-032, PKG-036, PKG-037 | `sh plan/checks/S73.sh` |
 | S74 | The cockpit is released and deployed (2 of 2) | open | PKG-061, BE-018, BE-019, EXT-058 | `sh plan/checks/S74.sh` |
 | S75 | The wishes of the customer | open | CUST-001, CUST-002 | `sh plan/checks/S75.sh` |
 | S76 | Every checklist item has a passing test | open |  | `sh plan/checks/S76.sh` |

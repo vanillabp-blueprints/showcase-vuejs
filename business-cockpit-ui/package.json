@@ -24,7 +24,9 @@
     "build:jars": "node jars/build-jars.mjs",
     "test": "node --test scripts/*.test.mjs packages/ui/test/*.test.mjs packages/bc-module-kit/test/*.test.mjs packages/bc-module-host/test/*.test.mjs e2e/simulator/test/*.test.mjs",
     "test:modules": "node --test e2e/modules/test/*.test.mjs",
-    "set-version": "node scripts/set-version.mjs"
+    "set-version": "node scripts/set-version.mjs",
+    "publish:jars": "node jars/publish-jars.mjs",
+    "local:maven-repository": "node jars/local-maven-repository.mjs"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",

@@ -9,7 +9,11 @@ import io.vanillabp.cockpit.users.model.PersonAndGroupApiMapper;
 import io.vanillabp.cockpit.users.model.PersonAndGroupMapper;
 import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -20,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +47,8 @@ import org.testcontainers.utility.MountableFile;
  * credential), BE-011 (users and mappers), BE-013 (the realm of the local Keycloak), BE-017 (title,
  * 401 for a list, redirect to the provider), BE-027 (the user directory of the realm), BE-032 and
  * AUTH-007 (the logout at the provider), AUTH-009 (a deep link survives the login) and BE-033
- * (a closed update stream). The start log proves for BE-006 that no chain is missing.
+ * (a closed update stream), and PKG-024 (the route to the user interface, here a stand-in for the nginx, is
+ * behind the login and after the controllers). The start log proves for BE-006 that no chain is missing.
  */
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
@@ -64,15 +70,34 @@ class ALoginAtKeycloakTest {
 
     private static final Pattern ACTION_OF_THE_LOGIN_FORM = Pattern.compile("<form[^>]*action=\"([^\"]*)\"");
 
+    private static final List<String> PATHS_ASKED_AT_THE_USER_INTERFACE = new CopyOnWriteArrayList<>();
+
+    private static HttpServer userInterface;
+
     @BeforeAll
-    static void startTheServices() {
+    static void startTheServices() throws IOException {
+        userInterface = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        userInterface.createContext("/", exchange -> {
+            PATHS_ASKED_AT_THE_USER_INTERFACE.add(exchange.getRequestURI().getPath());
+            final var body = "the user interface".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        userInterface.start();
         MONGODB.start();
         KEYCLOAK.start();
+    }
+
+    @AfterAll
+    static void stopTheUserInterface() {
+        userInterface.stop(0);
     }
 
     @DynamicPropertySource
     static void tellTheApplicationWhereTheServicesAre(final DynamicPropertyRegistry properties) {
         properties.add("spring.mongodb.uri", MONGODB::getReplicaSetUrl);
+        properties.add("user-interface.uri", () -> "http://127.0.0.1:" + userInterface.getAddress().getPort());
         properties.add("spring.security.oauth2.client.provider.keycloak.issuer-uri",
             () -> keycloakUri() + "/realms/business-cockpit");
         properties.add("business-cockpit.user-directory.keycloak.server-url", ALoginAtKeycloakTest::keycloakUri);
@@ -261,6 +286,30 @@ class ALoginAtKeycloakTest {
 
         assertThat(backAtTheCockpit.headers().firstValue("Location").orElseThrow())
             .contains("/some/screen?filter=open");
+    }
+
+    @Test
+    void anUnknownPathIsAnsweredByTheUserInterfaceOnlyAfterTheLogin() throws Exception {
+        PATHS_ASKED_AT_THE_USER_INTERFACE.clear();
+        final var withoutLogin = send(HttpRequest.newBuilder(uri("/tasks/4711")).header("Accept", "text/html"));
+        assertThat(withoutLogin.statusCode()).isEqualTo(302);
+        assertThat(PATHS_ASKED_AT_THE_USER_INTERFACE).isEmpty();
+
+        logInAs("clerk", "clerk");
+        final var withLogin = get("/tasks/4711");
+
+        assertThat(withLogin.statusCode()).isEqualTo(200);
+        assertThat(withLogin.body()).isEqualTo("the user interface");
+        assertThat(PATHS_ASKED_AT_THE_USER_INTERFACE).containsExactly("/tasks/4711");
+    }
+
+    @Test
+    void aPathOfTheCockpitIsNotPassedOnToTheUserInterface() throws Exception {
+        PATHS_ASKED_AT_THE_USER_INTERFACE.clear();
+        logInAs("clerk", "clerk");
+
+        assertThat(get("/gui/api/v1/app/current-user").body()).containsPattern("\"id\"\\s*:\\s*\"clerk\"");
+        assertThat(PATHS_ASKED_AT_THE_USER_INTERFACE).isEmpty();
     }
 
     private void logInAs(final String user, final String password) throws Exception {
