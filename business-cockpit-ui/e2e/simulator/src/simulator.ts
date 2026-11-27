@@ -1,10 +1,13 @@
 import { createHmac } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { extname, join, normalize, sep } from 'node:path';
 import type { AppInformation } from '../../../packages/ui/src/generated/cockpit-gui-api/types.gen.ts';
 import type { UserTask, WorkflowModules, Workflow } from '../../../packages/ui/src/generated/official-gui-api/types.gen.ts';
 
 const guiApiPath = '/gui/api/v1';
 const officialGuiApiPath = '/official-api/gui/api/v1';
+const contentTypes: Record<string, string> = { '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.txt': 'text/plain' };
 const bpmsApiPath = '/bpms/api/v1_1';
 const devShellUserPath = '/dev-shell/user';
 const updateStreamPingMilliseconds = 15_000;
@@ -98,7 +101,12 @@ function pageOf<T extends { createdAt: string; workflowModuleId: string }>(entri
   };
 }
 
-export function createSimulator(users: PretendUser[] = defaultUsers): Simulator {
+export interface SimulatorOptions {
+  /** A folder with the built modules, one folder per workflow module id; the simulator serves them below /wm/<id>/ to a request with the login cookie. */
+  modulesFolder?: string;
+}
+
+export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFolder }: SimulatorOptions = {}): Simulator {
   const workflowModules = new Map<string, RegisteredWorkflowModule>();
   const userTasks = new Map<string, UserTask>();
   const workflows = new Map<string, Workflow>();
@@ -137,6 +145,54 @@ export function createSimulator(users: PretendUser[] = defaultUsers): Simulator 
     const accessibleToGroups = Array.isArray(body.accessibleToGroups) ? (body.accessibleToGroups as string[]) : [];
     workflowModules.set(id, { id, uri: String(body.uri ?? ''), accessibleToGroups });
     answerJson(response, 200, {});
+  };
+
+  const personOf = (id: string) => ({ id, display: id });
+
+  // The event a workflow module sends when it creates a user task; the cockpit keeps it as a user task of the lists.
+  const takeUserTaskCreated = async (request: IncomingMessage, response: ServerResponse) => {
+    const event = await readJsonBody(request);
+    const id = String(event.id);
+    const timestamp = String(event.timestamp ?? new Date().toISOString());
+    const workflowModuleId = String(event.workflowModuleId);
+    const strings = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
+    userTasks.set(id, {
+      id,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      workflowModuleId,
+      workflowModuleUri: workflowModules.get(workflowModuleId)?.uri ?? '',
+      bpmnProcessId: String(event.bpmnProcessId),
+      workflowId: event.workflowId as string | undefined,
+      title: event.title as Record<string, string>,
+      taskDefinition: String(event.taskDefinition),
+      uiUri: String(event.uiUriPath ?? ''),
+      uiUriType: event.uiUriType as UserTask['uiUriType'],
+      assignee: event.assignee ? personOf(String(event.assignee)) : undefined,
+      candidateUsers: strings(event.candidateUsers).map(personOf),
+      candidateGroups: strings(event.candidateGroups).map((group) => ({ id: group })),
+    } as UserTask);
+    answerJson(response, 200, {});
+  };
+
+  const claim = (response: ServerResponse, userTaskId: string, user: ChosenUser) => {
+    const userTask = userTasks.get(userTaskId);
+    if (!userTask) return answerJson(response, 404, { error: 'unknown id ' + userTaskId });
+    userTasks.set(userTaskId, { ...userTask, assignee: personOf(user.id) });
+    answerJson(response, 200, {});
+  };
+
+  // A module is served only to a request with the login of the cockpit, like the gateway of the cockpit does.
+  const serveModuleFile = async (request: IncomingMessage, response: ServerResponse, path: string) => {
+    const token = cookieValueOf(request, loginCookieName);
+    if (!token || !userOfToken(token)) return answerJson(response, 401, { error: 'login first' });
+    const file = normalize(join(modulesFolder!, decodeURIComponent(path.slice('/wm/'.length))));
+    if (!file.startsWith(modulesFolder! + sep)) return answerJson(response, 404, { error: 'unknown file' });
+    try {
+      response.writeHead(200, { 'content-type': contentTypes[extname(file)] ?? 'application/octet-stream' }).end(await readFile(file));
+    } catch {
+      answerJson(response, 404, { error: 'unknown file ' + path });
+    }
   };
 
   // A module without groups is for everybody, one with groups only for a user in one of them.
@@ -214,6 +270,12 @@ export function createSimulator(users: PretendUser[] = defaultUsers): Simulator 
     answerJson(response, 200, { ...paging, [kind]: entries });
   };
 
+  // Every filter of a count asks for the number of all entries: the simulator knows no filters.
+  const answerOfCount = async (request: IncomingMessage, response: ServerResponse, entries: Map<string, unknown>) => {
+    const { filters = [] } = (await readJsonBody(request)) as { filters?: { key: string }[] };
+    answerJson(response, 200, { serverTimestamp: new Date().toISOString(), counts: filters.map(({ key }) => ({ key, count: entries.size })) });
+  };
+
   const answerOfOne = (response: ServerResponse, entries: Map<string, unknown>, id: string) =>
     entries.has(id) ? answerJson(response, 200, entries.get(id)) : answerJson(response, 404, { error: 'unknown id ' + id });
 
@@ -231,15 +293,23 @@ export function createSimulator(users: PretendUser[] = defaultUsers): Simulator 
 
     if (method === 'GET' && path === guiApiPath + '/app/info') return answerJson(response, 200, appInformation);
     if (method === 'GET' && path === guiApiPath + '/updates') return openUpdateStream(response);
-    const officialPath = path.startsWith(officialGuiApiPath + '/') ? path.slice(officialGuiApiPath.length) : undefined;
+    // The cockpit user interface asks the official calls at the path of the cockpit, the dev shells below the prefix of the official API.
+    const officialPrefix = [officialGuiApiPath, guiApiPath + '/current-user', guiApiPath].find((prefix) => path.startsWith(prefix + '/'));
+    const officialPath = officialPrefix ? path.slice(officialPrefix.length) : undefined;
+    const claimMatch = officialPath?.match(/^\/usertask\/([^/]+)\/claim$/);
+    if (method === 'GET' && modulesFolder && path.startsWith('/wm/')) return serveModuleFile(request, response, path);
+    if (method === 'POST' && path === bpmsApiPath + '/usertask/created') return takeUserTaskCreated(request, response);
+    if (method === 'PATCH' && claimMatch) return claim(response, decodeURIComponent(claimMatch[1]), userOf(request));
     const userTasksOfWorkflowMatch = officialPath?.match(/^\/workflow\/([^/]+)\/usertasks$/);
+    if (method === 'POST' && officialPath === '/usertask/count') return answerOfCount(request, response, userTasks);
+    if (method === 'POST' && officialPath === '/workflow/count') return answerOfCount(request, response, workflows);
     if (method === 'POST' && officialPath === '/usertask') return answerOfList(request, response, 'userTasks');
     if (method === 'POST' && officialPath === '/workflow') return answerOfList(request, response, 'workflows');
     if (method === 'POST' && userTasksOfWorkflowMatch) return answerOfUserTasksOfWorkflow(request, response, userTasksOfWorkflowMatch[1]);
     if (method === 'GET' && officialPath?.startsWith('/usertask/')) return answerOfOne(response, userTasks, decodeURIComponent(officialPath.slice('/usertask/'.length)));
     if (method === 'GET' && officialPath?.startsWith('/workflow/')) return answerOfOne(response, workflows, decodeURIComponent(officialPath.slice('/workflow/'.length)));
     if (method === 'POST' && moduleIdMatch) return registerWorkflowModule(request, response, moduleIdMatch[1]);
-    if (method === 'GET' && path === officialGuiApiPath + '/workflow-module') return answerJson(response, 200, workflowModulesOfUser(userOf(request)));
+    if (method === 'GET' && officialPath === '/workflow-module') return answerJson(response, 200, workflowModulesOfUser(userOf(request)));
     if (method === 'GET' && officialPath === '/app/current-user') return answerOfCurrentUser(request, response);
     if (method === 'GET' && path.startsWith(devShellUserPath)) return answerOfUsersCall(request, response, path);
     if ((method === 'PUT' || method === 'POST') && path.startsWith(devShellUserPath + '/')) return chooseUser(url, response);

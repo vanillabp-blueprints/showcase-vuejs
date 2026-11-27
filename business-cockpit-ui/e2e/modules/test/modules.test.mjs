@@ -22,7 +22,15 @@ const packageOf = (id) => JSON.parse(readFileSync(join(modulesFolder, id, 'packa
 function installBrowser() {
   const registry = new Map();
   globalThis.HTMLElement = class {};
-  globalThis.customElements = { get: (name) => registry.get(name), define: (name, element) => registry.set(name, element) };
+  const waiting = new Map();
+  globalThis.customElements = {
+    get: (name) => registry.get(name),
+    define: (name, element) => {
+      registry.set(name, element);
+      waiting.get(name)?.();
+    },
+    whenDefined: (name) => (registry.has(name) ? Promise.resolve() : new Promise((done) => waiting.set(name, done))),
+  };
   globalThis.document = {
     // Frameworks create plain elements, like template, while they load; only a web component has a class.
     createElement: (name) => Object.assign(registry.has(name) ? new (registry.get(name))() : {}, { localName: name }),

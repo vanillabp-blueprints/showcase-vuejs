@@ -19,6 +19,8 @@ export default defineConfig({
     { name: 'dev-shell-angular', testDir: 'packages/bc-dev-shell-angular/test', use: { ...devices['Desktop Chrome'], baseURL: devShellAngularAddress } },
     // The cockpit and the dev shell show the same parts of the vue-module, the react-module and the angular-module, and their chains of elements and styles are compared.
     { name: 'compare', testDir: 'e2e/compare/test', use: { ...devices['Desktop Chrome'] } },
+    // The conformance test of the VanillaBP module kit runs its React, Vue and Angular modules in the cockpit against the simulator.
+    { name: 'conformance', testDir: 'e2e/conformance/test', use: { ...devices['Desktop Chrome'] } },
     // Firefox limits the height of an element more than Chromium, so the end of a long list is proven there too.
     { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: /SRCH-025/ },
   ],
@@ -30,6 +32,8 @@ export default defineConfig({
     { command: 'npx vite e2e/compare/app', url: 'http://127.0.0.1:5175', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app-react', url: 'http://127.0.0.1:5178', reuseExistingServer: true },
     { command: 'npx vite e2e/compare/app-angular', url: 'http://127.0.0.1:5179', reuseExistingServer: true },
+    { command: 'node e2e/conformance/simulator.ts', url: 'http://127.0.0.1:8085/gui/api/v1/app/info', reuseExistingServer: true },
+    { command: 'npx vite --config e2e/conformance/vite.config.ts', url: 'http://127.0.0.1:5180', reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-vue/test-app', url: devShellVueAddress, reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-react/test-app', url: devShellReactAddress, reuseExistingServer: true },
     { command: 'npx vite packages/bc-dev-shell-angular/test-app', url: devShellAngularAddress, reuseExistingServer: true },
