@@ -206,10 +206,11 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
    mvn -B install -DskipTests -Dbc-types.local=$WS/business-cockpit-ui/packages/bc-types
    ```
 
-3. Start MongoDB, Mailpit and Keycloak:
+3. Start MongoDB, Mailpit and Keycloak. In a dev container the browser outside reaches a service at its port plus `$HOST_PORTOFFSET` (see "Browser access"); `local-ports.sh` sets the matching ports, so Keycloak also listens at 8180 + offset and the login works from outside. Source it in every terminal of the steps 3, 5 and 8:
 
    ```sh
    cd $WS/business-cockpit-backend
+   . ./local-ports.sh
    docker compose up -d --wait
    ```
 
@@ -225,10 +226,11 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
 
    ```sh
    cd $WS/business-cockpit-backend
+   . ./local-ports.sh
    mvn -B spring-boot:run -pl application -Dspring-boot.run.profiles=local
    ```
 
-6. Open http://localhost:8080 and log in. Always use this address, never the one of the nginx image. The password of every user equals its name:
+6. Open http://localhost:8080 and log in. Outside the dev container, open `http://localhost:<8080 + HOST_PORTOFFSET>` instead (38080 with the offset 30000); the services listen on 0.0.0.0, and Keycloak is at `<8180 + offset>`, Mailpit at `<8025 + offset>`. Always use this address, never the one of the nginx image. The password of every user equals its name:
 
    | User | Groups | What the user sees |
    |---|---|---|
@@ -266,7 +268,7 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
 
    The cockpit keeps what the applications reported, so the lists stay filled after you stop an application.
 
-8. Develop the user interface with hot reload instead of the nginx image: stop the container (`docker rm -f business-cockpit-ui`), start the backend with the profiles `local,ui-dev-server`, run `npm run dev` in `business-cockpit-ui`, and open http://localhost:8080.
+8. Develop the user interface with hot reload instead of the nginx image: stop the container (`docker rm -f business-cockpit-ui`), start the backend with the profiles `local,ui-dev-server` (after `. ./local-ports.sh`), run `npm run dev` in `business-cockpit-ui` (the dev server listens on 0.0.0.0; its hot reload connects to port 5173 + `$HOST_PORTOFFSET`), and open http://localhost:8080 (outside: 8080 + offset).
 
 9. Stop everything. Press `Ctrl+C` in the terminals of the backend and of the application, then:
 

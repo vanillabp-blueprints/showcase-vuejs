@@ -1,3 +1,7 @@
+# Bind every interface, so a port forward of the dev container reaches the cockpit.
+server:
+  address: 0.0.0.0
+
 spring:
   threads:
     virtual:

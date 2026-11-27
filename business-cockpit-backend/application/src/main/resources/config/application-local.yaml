@@ -13,7 +13,8 @@ spring:
             client-secret: local-client-secret
         provider:
           keycloak:
-            issuer-uri: http://localhost:8180/realms/business-cockpit
+            # The browser and this backend reach Keycloak at the same address (see local-ports.sh).
+            issuer-uri: http://localhost:${KEYCLOAK_PORT:8180}/realms/business-cockpit
 
 bpms-api:
   username: bpms-api
@@ -23,10 +24,10 @@ user-interface:
   uri: http://localhost:8081
 
 business-cockpit:
-  application-uri: http://localhost:8080
+  application-uri: http://localhost:${COCKPIT_PORT:8080}
   user-directory:
     keycloak:
-      server-url: http://localhost:8180
+      server-url: http://localhost:${KEYCLOAK_PORT:8180}
       client-secret: local-directory-secret
   jwt:
     # For local use only: openssl rand -base64 32

@@ -40,6 +40,10 @@ services:
       KC_HTTP_PORT: "8180"
     ports:
       - "8180:8180"
+      # The browser outside the dev container reaches Keycloak at 8180 + HOST_PORTOFFSET. The login
+      # needs the same address for the browser and for the backend, so Keycloak also listens there
+      # inside the container (see local-ports.sh). Without an offset this is the same port.
+      - "${KEYCLOAK_PORT:-8180}:8180"
     volumes:
       - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
 

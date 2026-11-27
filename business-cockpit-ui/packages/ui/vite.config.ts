@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 // The backend names this address, so the dev server must not move to another port.
 const devServerPort = 5173;
+// In a dev container the browser outside reaches the dev server at this port plus HOST_PORTOFFSET.
+const outsidePort = devServerPort + Number(process.env.HOST_PORTOFFSET ?? 0);
 
 export default defineConfig({
   plugins: [vue()],
@@ -10,12 +12,13 @@ export default defineConfig({
   // An unknown path gets index.html, as the nginx image does.
   appType: 'spa',
   server: {
-    // Without a host Vite may listen on ::1 only, which the backend does not try.
-    host: '127.0.0.1',
+    // Listen on every interface, so a port forward of the dev container reaches it. The backend
+    // tries 127.0.0.1, which this includes; Vite alone may listen on ::1 only.
+    host: '0.0.0.0',
     port: devServerPort,
     strictPort: true,
     // The gateway of the backend forwards no WebSocket, so the hot reload connects here directly.
-    hmr: { clientPort: devServerPort },
+    hmr: { clientPort: outsidePort },
   },
   build: {
     // The backend serves every file below /assets/ without a login and index.html for the rest.
