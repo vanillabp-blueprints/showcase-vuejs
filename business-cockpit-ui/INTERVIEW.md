@@ -371,7 +371,7 @@ Answer: a local file repository only, for now (no company repository). No creden
 
 npm scope, names and registry.
 
-Answer: Placeholder: scope `@acme`: `@acme/bc-types`, `@acme/bc-module-kit`, `@acme/bc-module-host`, `@acme/bc-theme`, `@acme/bc-dev-shell-vue`, `@acme/bc-dev-shell-react`, `@acme/bc-dev-shell-angular`. Registry npmjs.org; nothing published for now.
+Answer: scope `@acme`: `@acme/bc-types`, `@acme/bc-module-kit`, `@acme/bc-module-host`, `@acme/bc-theme`, `@acme/bc-dev-shell-vue`, `@acme/bc-dev-shell-react`, `@acme/bc-dev-shell-angular`. Registry for local builds: a local Verdaccio at `http://localhost:4873`, started by the `docker-compose.yaml` in the UI repository (user's addition of 2026-11-27, with its config: user `admin`/`admin`, uplink to npmjs.org without cache, `@vanillabp/*` publishable anonymously, every other package publishable by an authenticated user and proxied to npmjs.org). A local `.npmrc` carries `//localhost:4873/:_authToken=fake`. Nothing is published to npmjs.org.
 
 ## Q-BACKEND-COORDINATES
 
