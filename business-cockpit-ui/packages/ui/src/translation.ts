@@ -92,6 +92,15 @@ export type Texts = {
   partRetry: string;
   partReload: string;
   partUpdated: string;
+  rightsTitle: string;
+  rightsSentence: string;
+  rightName: string;
+  rightKind: string;
+  rightGivenBy: string;
+  kindRole: string;
+  kindRight: string;
+  givenByOrganisation: string;
+  noRightsKnown: string;
 };
 
 export type TextKey = keyof Texts;

@@ -3,7 +3,8 @@ import { mdiBell, mdiFormatListChecks, mdiAccountCheck, mdiBriefcaseOutline, mdi
 import { computed } from 'vue';
 import type { User } from './generated/official-gui-api';
 import { addressOf } from './addresses';
-import { initialsOf, shortFormOf } from './userNames';
+import RightsOverview from './RightsOverview.vue';
+import UserBadge from './UserBadge.vue';
 import { language, languages, texts } from './wording';
 
 const props = defineProps<{ user: User }>();
@@ -21,15 +22,8 @@ const entries = computed(() => [
 <template>
   <v-navigation-drawer v-model="isOpen" temporary location="right" data-testid="menu">
     <div class="user" data-menu-part="user">
-      <v-avatar color="primary" size="40" data-testid="user-badge">
-        {{ initialsOf(props.user) }}
-        <v-tooltip activator="parent" location="bottom">
-          <div>{{ props.user.display ?? props.user.id }}</div>
-          <div>{{ props.user.id }}</div>
-          <div v-if="props.user.email">{{ props.user.email }}</div>
-        </v-tooltip>
-      </v-avatar>
-      <span data-testid="user-short-name">{{ shortFormOf(props.user) }}</span>
+      <UserBadge :user="props.user" test-id="user-badge" />
+      <RightsOverview :user="props.user" />
     </div>
     <v-divider />
     <v-list>

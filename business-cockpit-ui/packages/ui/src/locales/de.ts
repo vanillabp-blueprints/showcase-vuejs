@@ -92,4 +92,13 @@ export const de: Partial<Texts> = {
   caseChangedBy: '{user} hat diesen Vorgang geändert.',
   taskChangedBy: '{user} hat diese Aufgabe geändert.',
   giveBack: 'Zurückgeben',
+  rightsTitle: 'Rollen und Rechte',
+  rightsSentence: 'Die Organisation gibt Ihnen Rollen. Rechte bestimmen, was Sie in einer Anwendung tun dürfen. Jede Anwendung legt ihre eigenen Rechte fest und leitet sie aus Ihren Rollen ab.',
+  rightName: 'Name',
+  rightKind: 'Art',
+  rightGivenBy: 'Vergeben durch',
+  kindRole: 'Rolle',
+  kindRight: 'Recht',
+  givenByOrganisation: 'Organisation',
+  noRightsKnown: 'Es sind keine Rollen oder Rechte bekannt.',
 };

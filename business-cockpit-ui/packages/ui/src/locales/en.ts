@@ -92,4 +92,13 @@ export const en: Texts = {
   caseChangedBy: '{user} changed this case.',
   taskChangedBy: '{user} changed this task.',
   giveBack: 'Give back',
+  rightsTitle: 'Roles and rights',
+  rightsSentence: 'The organisation gives you roles. Rights decide what you may do in an application. Each application defines its own rights and derives them from your roles.',
+  rightName: 'Name',
+  rightKind: 'Kind',
+  rightGivenBy: 'Given by',
+  kindRole: 'Role',
+  kindRight: 'Right',
+  givenByOrganisation: 'Organisation',
+  noRightsKnown: 'No roles or rights are known.',
 };
