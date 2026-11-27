@@ -81,8 +81,9 @@ Started: 2026-11-26
 | S71c | Dev shells for React and Angular reach the level of the Vue dev shell (2 of 5, language, unanswered functions, getUserTasks, dialog, generated client, zoneless Angular) | done | DS-007, DS-008, DS-009, DS-027, DS-028, DS-016 | `sh plan/checks/S71c.sh` |
 | S71d | Dev shell for Angular reaches the level of the Vue dev shell for the ids of S71b (zoneless Angular 20, shell, layout, toasts, dialog, language, actions) | done | DS-001, DS-002, DS-003, DS-004, DS-005, DS-006 | `sh plan/checks/S71d.sh` |
 | S71e | Dev shells for React and Angular reach the level of the Vue dev shell (more ids, user choice, simulator forwarding, header option, messages between areas, drop-down filter) | done | DS-010, DS-011, DS-012, DS-013, DS-014, DS-015 | `sh plan/checks/S71e.sh` |
-| S71f | Dev shells for React and Angular reach the level of the Vue dev shell (more ids, data entry functions, compare tests, refused names, searchable drop-down, start page) | open | DS-017, DS-018, DS-019, DS-020, DS-021, DS-022 | `sh plan/checks/S71f.sh` |
+| S71f | Dev shells for React and Angular reach the level of the Vue dev shell (more ids, data entry functions, refused names, searchable drop-down, start page) | done | DS-017, DS-020, DS-021, DS-022 | `sh plan/checks/S71f.sh` |
 | S71g | Dev shells for React and Angular reach the level of the Vue dev shell (more ids, memory settings, module list, dev shell pages, columns page) | open | DS-023, DS-024, DS-025, DS-026 | `sh plan/checks/S71g.sh` |
+| S71h | Dev shells for React and Angular reach the level of the Vue dev shell (compare tests: chain of elements, inherited styles and theme properties against the cockpit) | open | DS-018, DS-019 | `sh plan/checks/S71h.sh` |
 | S72 | A module built against the VanillaBP kit loads in the cockpit | open | EXT-040 | `sh plan/checks/S72.sh` |
 | S73 | The cockpit is released and deployed (1 of 2) | open | PKG-011, PKG-024, PKG-025, PKG-032, PKG-036, PKG-037 | `sh plan/checks/S73.sh` |
 | S74 | The cockpit is released and deployed (2 of 2) | open | PKG-061, BE-018, BE-019, EXT-058 | `sh plan/checks/S74.sh` |

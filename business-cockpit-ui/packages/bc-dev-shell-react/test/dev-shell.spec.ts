@@ -257,3 +257,64 @@ test('DS-015 the drop-down asks for user tasks and cases with the primary filter
   await expect(page.getByLabel(/filter/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /open|in progress|without follow/i })).toHaveCount(0);
 });
+
+test('DS-017 the dev shell calls the data entry of the module, draws the component handed over for the name it returns, and shows a note for a name without one', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(heading(page)).toHaveText('Review: Review the contract');
+  await page.goto('/tasks/task-filler-18');
+  await expect(page.getByRole('status')).toContainText('No component was handed over for the web component "test-module-review--unhanded--form"');
+  await page.goto('/workflows/case-1');
+  await expect(page.locator('test-module-review--case--page')).toHaveCount(1);
+});
+
+test('DS-020 a web component name without the prefix of the module is refused with the note of the cockpit, and nothing is drawn', async ({ page }) => {
+  await page.goto('/tasks/task-filler-19');
+  await expect(page.getByRole('status')).toHaveText(
+    'The module test-module named the web component other-module-review--foreign--form, which the cockpit does not accept. A name of this module has to start with test-module-.',
+  );
+  await expect(page.locator('other-module-review--foreign--form')).toHaveCount(0);
+});
+
+test('DS-021 the drop-down is searchable by name, also for entries of the blocks not yet loaded', async ({ page }) => {
+  await page.goto('/tasks');
+  const combobox = page.getByRole('combobox', { name: 'User task' });
+  await combobox.click();
+  await combobox.fill('Filler 20');
+  await expect(page.getByRole('listbox', { name: 'User task' }).getByRole('option')).toHaveText(['Filler 20']);
+  await page.getByRole('option', { name: 'Filler 20', exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks\/task-filler-20$/);
+});
+
+test('DS-021 the drop-down loads its entries in blocks of 20 and sorts them by createdAt, the newest first', async ({ page }) => {
+  const asked: { pageSize: number; pageNumber: number; sort: string; sortAscending: boolean }[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/official-api\/gui\/api\/v1\/usertask$/.test(request.url())) asked.push(request.postDataJSON());
+  });
+  await page.goto('/tasks');
+  await page.getByRole('combobox', { name: 'User task' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('button', { name: 'More' })).toBeHidden();
+  expect(asked.map(({ pageSize, pageNumber, sort, sortAscending }) => ({ pageSize, pageNumber, sort, sortAscending }))).toEqual([
+    { pageSize: 20, pageNumber: 0, sort: 'createdAt', sortAscending: false },
+    { pageSize: 20, pageNumber: 1, sort: 'createdAt', sortAscending: false },
+  ]);
+});
+
+const startLink = (page: Page, name: string) => page.locator('main').getByRole('link', { name, exact: true });
+
+test('DS-022 the start page leads to each part and each extension point, and offers the choice of the user with "no user"', async ({ page }) => {
+  await page.goto('/');
+  await expect(startLink(page, 'User tasks')).toHaveAttribute('href', '/tasks');
+  await expect(startLink(page, 'Cases')).toHaveAttribute('href', '/workflows');
+  await expect(startLink(page, 'Header')).toBeVisible();
+  await expect(page.locator('.dev-shell-user option')).toHaveText(['No user', 'john', 'jane', 'joe']);
+});
+
+test('DS-022 the page of a part has the id of the user task or the case in its address', async ({ page }) => {
+  await page.goto('/');
+  await startLink(page, 'User tasks').click();
+  await choose(page, 'User task', 'Review the contract');
+  await expect(page).toHaveURL(/\/tasks\/task-review$/);
+  await page.goto('/workflows/case-1');
+  await expect(heading(page)).toHaveText('Case: Contract 4711');
+});

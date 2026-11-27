@@ -85,7 +85,18 @@ type EntryOfList = { id: string; title: { [language: string]: string } };
           </div>
         </div>
       } @else {
-        <div class="dev-shell-page"><p>Choose a user task or a case of {{ props().workflowModuleId }} above.</p></div>
+        <div class="dev-shell-page dev-shell-start">
+          <h2>Parts of the module</h2>
+          <ul>
+            <li><a href="/tasks" (click)="follow($event, '/tasks')">User tasks</a></li>
+            <li><a href="/workflows" (click)="follow($event, '/workflows')">Cases</a></li>
+          </ul>
+          <h2>Extension points</h2>
+          <ul>
+            <!-- The header of the module is drawn in the header of every page. -->
+            <li><a href="/tasks" (click)="follow($event, '/tasks')">Header</a></li>
+          </ul>
+        </div>
       }
     </main>
     <dev-shell-overlays />

@@ -206,6 +206,9 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
   }, [userKnown, currentUser, header, components, workflowModuleId, actions]);
 
   const entriesOfChooser: ChooserEntry[] = entries.map((entry) => ({ id: entry.id, title: entry.title[language] ?? entry.title.en ?? entry.id }));
+  const linkTo = (path: string, text: string) => (
+    <a href={path} onClick={(event) => { event.preventDefault(); goTo(path); }}>{text}</a>
+  );
   const areaBox = (area: string) => <div data-area={area} className={`area ${area}`} />;
 
   return (
@@ -248,7 +251,18 @@ export function DevShellApp({ simulatorAddress = '', workflowModuleId, userTaskF
             <div className="column">{areaBox('information')}{areaBox('actions')}</div>
           </div>
         ) : (
-          <div className="dev-shell-page"><p>Choose a user task or a case of {workflowModuleId} above.</p></div>
+          <div className="dev-shell-page dev-shell-start">
+            <h2>Parts of the module</h2>
+            <ul>
+              <li>{linkTo('/tasks', 'User tasks')}</li>
+              <li>{linkTo('/workflows', 'Cases')}</li>
+            </ul>
+            <h2>Extension points</h2>
+            <ul>
+              {/* The header of the module is drawn in the header of every page. */}
+              <li>{linkTo('/tasks', 'Header')}</li>
+            </ul>
+          </div>
         )}
       </main>
       <DevShellOverlays />
