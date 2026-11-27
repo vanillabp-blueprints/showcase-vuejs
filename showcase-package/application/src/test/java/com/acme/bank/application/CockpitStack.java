@@ -75,8 +75,10 @@ final class CockpitStack {
       throw new IllegalStateException("The cockpit does not start", e);
     }
     Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-      cockpit.descendants().forEach(ProcessHandle::destroy);
+      final var started = cockpit.descendants().toList();
+      started.forEach(ProcessHandle::destroy);
       cockpit.destroy();
+      started.forEach(CockpitStack::endOrKill);
       if (startedByUs) {
         try {
           run(backend, "docker", "compose", "down");
@@ -86,6 +88,19 @@ final class CockpitStack {
       }
     }));
     waitFor("the Business Cockpit (see " + log + ")", LOGIN_ADDRESS, Duration.ofMinutes(3));
+
+  }
+
+  private static void endOrKill(
+      final ProcessHandle process) {
+
+    try {
+      process.onExit().get(20, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+      process.destroyForcibly();
+    }
 
   }
 
