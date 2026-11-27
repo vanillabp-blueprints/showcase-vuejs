@@ -113,20 +113,25 @@ cd loan-maintenance/ui && npm install && npm run start       # http://127.0.0.1:
 
 The dev shell page "Process driver" brings a new case to a state of its process. The driver plays
 the user who works in the dev shell, so choose an advisor (`alice`) before you use it. It reaches
-`LOAN_REQUESTED` (the call waits for the advisor) and `CALL_CUSTOMER_CONFIRMED` (the process ends
-at its temporary end).
+`LOAN_REQUESTED` (the call waits for the advisor), `CALL_CUSTOMER_CONFIRMED` (the documents go to
+the back office) and `DOCUMENTS_BEING_CHECKED` (three tasks "Check document" are open at the same
+time; the open task of the answer is one of them).
 
 In the dev shell of `loan-approval` choose the user `alice` in the header. She sees the button
 "Request a loan", and the form of requirement 5.1 opens from it. Choose `john` or `lea` and the
 button is gone. The customer numbers of the simulated core banking are `C-100001` to `C-100008`.
 The advisor opens the task "Call customer" in the dev shell at `/tasks/<id>`: the case data is on
 top, the checkbox "Customer agrees to the credit check" below, **Save** keeps a draft and
-**Customer confirmed** completes the task. The form needs the application with `npm run start` pointing at it (default `127.0.0.1:8090`, set
+**Customer confirmed** completes the task. The back office (`frank`) opens one of the three tasks
+"Check document" at `/tasks/<id>`: the document and the amount are on top, the decision (accept or
+reject), the reason for a rejection and a note below; **Save** keeps a draft and **Complete** makes
+the decision count. Find the task ids with
+`GET /wm/loan-approval/api/loan-requests/<number>/check-documents`. The form needs the application with `npm run start` pointing at it (default `127.0.0.1:8090`, set
 `WORKFLOW_MODULE_ADDRESS` for another address) and the simulator on port 8079.
 
-`npm test` in `loan-approval/ui` builds the parts, runs the unit tests and the browser tests. Two
-browser tests load the built parts like the cockpit does (the button, the form of "Call
-customer"), with the module API answered in the browser. The other one starts the simulator, the application and the dev shell on free ports and
+`npm test` in `loan-approval/ui` builds the parts, runs the unit tests and the browser tests. Three
+browser tests load the built parts like the cockpit does (the button, the forms of "Call
+customer" and "Check document"), with the module API answered in the browser. The other one starts the simulator, the application and the dev shell on free ports and
 fills the form in Chromium against them, so run `mvn verify` first, which builds the two jars.
 On a new machine run `npx playwright install chromium` once.
 

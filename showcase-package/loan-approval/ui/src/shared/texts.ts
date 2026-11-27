@@ -190,3 +190,102 @@ export type CallCustomerTexts = (typeof callCustomerTexts)['en'];
  */
 export const callCustomerTextsOf = (language: string | undefined): CallCustomerTexts =>
   (callCustomerTexts[language as Language] ?? callCustomerTexts.en) as CallCustomerTexts;
+
+const checkDocumentTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The document',
+    loanRequest: 'Loan request',
+    customer: 'Customer',
+    documentType: 'Document type',
+    archiveReference: 'Reference in the document archive',
+    amount: 'Amount',
+    decision: 'Decision',
+    accept: 'Accept',
+    reject: 'Reject',
+    reason: 'Reason',
+    reasonChoose: 'Choose a reason',
+    note: 'Note',
+    noteHint: 'At most 500 characters',
+    save: 'Save',
+    complete: 'Complete',
+    saved: 'The draft is saved.',
+    completedNotification: 'The check is recorded.',
+    completed: 'This task is completed.',
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Identity document',
+      PROOF_OF_INCOME: 'Proof of income',
+      BANK_STATEMENTS: 'Bank statements',
+      COLLATERAL_DOCUMENT: 'Collateral document',
+    } as Record<string, string>,
+    reasons: {
+      UNREADABLE: 'Unreadable',
+      EXPIRED: 'Expired',
+      WRONG_PERSON: 'Wrong person',
+      INCOMPLETE: 'Incomplete',
+      OTHER: 'Other',
+    } as Record<string, string>,
+    problems: {
+      decision: 'Choose accept or reject.',
+      reason: 'A rejection needs a reason.',
+      note: 'The reason "Other" needs a note.',
+      tooLong: 'The note is too long.',
+    },
+    notAllowed: 'Only the back office works on this task.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Die Unterlage',
+    loanRequest: 'Kreditantrag',
+    customer: 'Kunde',
+    documentType: 'Art der Unterlage',
+    archiveReference: 'Nummer im Dokumentenarchiv',
+    amount: 'Betrag',
+    decision: 'Entscheidung',
+    accept: 'Annehmen',
+    reject: 'Ablehnen',
+    reason: 'Grund',
+    reasonChoose: 'Grund wählen',
+    note: 'Notiz',
+    noteHint: 'Höchstens 500 Zeichen',
+    save: 'Speichern',
+    complete: 'Abschließen',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Die Prüfung ist festgehalten.',
+    completed: 'Diese Aufgabe ist erledigt.',
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Ausweis',
+      PROOF_OF_INCOME: 'Einkommensnachweis',
+      BANK_STATEMENTS: 'Kontoauszüge',
+      COLLATERAL_DOCUMENT: 'Sicherheitenunterlage',
+    } as Record<string, string>,
+    reasons: {
+      UNREADABLE: 'Unleserlich',
+      EXPIRED: 'Abgelaufen',
+      WRONG_PERSON: 'Falsche Person',
+      INCOMPLETE: 'Unvollständig',
+      OTHER: 'Sonstiges',
+    } as Record<string, string>,
+    problems: {
+      decision: 'Wählen Sie Annehmen oder Ablehnen.',
+      reason: 'Eine Ablehnung braucht einen Grund.',
+      note: 'Der Grund "Sonstiges" braucht eine Notiz.',
+      tooLong: 'Die Notiz ist zu lang.',
+    },
+    notAllowed: 'Nur die Backoffice-Mitarbeiter bearbeiten diese Aufgabe.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type CheckDocumentTexts = (typeof checkDocumentTexts)['en'];
+
+/**
+ * The texts of the form "Check document" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const checkDocumentTextsOf = (language: string | undefined): CheckDocumentTexts =>
+  (checkDocumentTexts[language as Language] ?? checkDocumentTexts.en) as CheckDocumentTexts;

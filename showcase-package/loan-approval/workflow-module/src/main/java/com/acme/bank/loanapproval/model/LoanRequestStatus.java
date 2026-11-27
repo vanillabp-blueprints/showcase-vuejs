@@ -7,7 +7,10 @@ package com.acme.bank.loanapproval.model;
 public enum LoanRequestStatus {
 
   /** The advisor has to call the customer. */
-  REQUESTED("Requested", "Angefragt");
+  REQUESTED("Requested", "Angefragt"),
+
+  /** The back office checks the documents. */
+  CHECKING_DOCUMENTS("Checking documents", "Dokumente werden geprüft");
 
   private final String english;
 

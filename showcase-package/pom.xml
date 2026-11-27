@@ -79,6 +79,13 @@
       like the BPMS adapter it belongs to. The simulator builds on the dev shell simulator of
       the same release.
     -->
+    <!--
+      The engine versions of the BPMS adapters above. The JSON dataformat of the engine has to have
+      the same version as the engine, so these follow the adapters.
+    -->
+    <camunda7-engine.version>7.24.0</camunda7-engine.version>
+    <operaton-engine.version>2.2.1</operaton-engine.version>
+    <cibseven-engine.version>2.2.0</cibseven-engine.version>
     <businesscockpit.version>1.0.0-SNAPSHOT</businesscockpit.version>
     <businesscockpit-camunda8.version>1.0.0-8.10-SNAPSHOT</businesscockpit-camunda8.version>
     <!-- Generates the Java code of every API from its OpenAPI file. -->

@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import com.acme.bank.loanapproval.model.Aggregate;
+import com.acme.bank.loanapproval.model.DocumentType;
 
 /**
  * The words the cockpit shows about a loan request, in English and in German. The cockpit picks
@@ -49,6 +50,48 @@ final class CaseTitle {
     return Map.of(
         "en", "Call " + loanRequest.customerName() + " about " + amount(loanRequest.getAmount(), ENGLISH),
         "de", loanRequest.customerName() + " wegen " + amount(loanRequest.getAmount(), GERMAN) + " anrufen");
+
+  }
+
+  /**
+   * The title of the user task "Check document", for example "Check the proof of income of Jane
+   * Roe".
+   *
+   * @param loanRequest  The loan request.
+   * @param documentType The kind of the document the task is about.
+   * @return The title per language code.
+   */
+  static Map<String, String> checkDocument(
+      final Aggregate loanRequest,
+      final DocumentType documentType) {
+
+    return Map.of(
+        "en", "Check the " + english(documentType) + " of " + loanRequest.customerName(),
+        "de", german(documentType) + " von " + loanRequest.customerName() + " prüfen");
+
+  }
+
+  private static String english(
+      final DocumentType documentType) {
+
+    return switch (documentType) {
+      case IDENTITY_DOCUMENT -> "identity document";
+      case PROOF_OF_INCOME -> "proof of income";
+      case BANK_STATEMENTS -> "bank statements";
+      case COLLATERAL_DOCUMENT -> "collateral document";
+    };
+
+  }
+
+  private static String german(
+      final DocumentType documentType) {
+
+    return switch (documentType) {
+      case IDENTITY_DOCUMENT -> "Ausweisdokument";
+      case PROOF_OF_INCOME -> "Einkommensnachweis";
+      case BANK_STATEMENTS -> "Kontoauszüge";
+      case COLLATERAL_DOCUMENT -> "Sicherheitenunterlage";
+    };
 
   }
 

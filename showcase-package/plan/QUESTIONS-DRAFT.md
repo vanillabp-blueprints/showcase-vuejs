@@ -125,3 +125,36 @@ Date: 2026-11-27
 Default taken: the endpoints of the form, also the one which reads it, answer 403 to everybody who is not an advisor, also for a task which is done. Somebody who worked on a task and left the group reads it only when story S30 (people who worked on a task may read it later) is built.
 Why this default: S30 owns that rule.
 Answer: open
+
+## ASK-017 Everybody who sees a loan request may list which documents wait for a check
+
+Story: S04
+Date: 2026-11-27
+Default taken: `GET .../check-documents` (the open tasks "Check document" of a loan request, with their ids) answers every member of the five groups which see a loan request (`ADVISORS`, `TEAM_LEADS`, `BACK_OFFICE`, `RISK_TEAM`, `APPROVERS`). The forms of the tasks (read, save, complete) answer only `BACK_OFFICE`.
+Why this default: the process driver plays an advisor and has to see that the tasks are open, and the list holds nothing the case page does not show (document type and archive reference). Requirement 11.2 names `BACK_OFFICE` for working on the task, not for knowing that it exists.
+Answer: open
+
+## ASK-018 The result of a document check is written when the last task of the round is complete
+
+Story: S04
+Date: 2026-11-27
+Default taken: a clerk's decision stays in the row of its task. The documents of the loan request get their decision, and the result "documents complete" is computed, by the transaction which completes the last open task of the round. That transaction locks the loan request first, so clerks who complete at the same moment pass one after the other. "Documents complete" means every document of the round is accepted and every required type (requirement 6) has an accepted document, also one accepted in an earlier round. A rejected document is not checked again, a new document replaces it.
+Why this default: requirement 6 says "every checked document is accepted and every required document type is there" and "a document that was accepted once stays accepted". It does not say what a rejected document of an earlier round means for the next check, and a rejected document which could never be accepted again would make the check fail for ever.
+Answer: open
+
+## ASK-019 The status is reported to the cockpit when the call is confirmed
+
+Story: S04
+Date: 2026-11-27
+Default taken: the cockpit adapter reports a case when it starts and when it ends. For a status that changes in between, `Workflow.caseChanged` asks the cockpit adapter for a report (`BusinessCockpitService.aggregateChanged`), after the transaction is committed. Every later story that sets a status calls it.
+Why this default: the requirement shows the status in the case list during the whole case.
+Answer: open
+
+## ASK-020 The document check ends at a temporary end in both directions
+
+Story: S04
+Date: 2026-11-27
+Default taken: until the next steps exist, the model copy has a second temporary end `End_DocumentsMissingTemporary` behind the boundary error event "Documents missing", next to the first one `End_Temporary` behind the call activity. The requirement says the next steps (request the missing documents, credit check) come with their own slices; the process ends the normal way there for now.
+Why this default: without the boundary event an error end event which nobody catches ends the called process and lets the call activity go on as if all were fine on Camunda 7.
+Answer: open
+

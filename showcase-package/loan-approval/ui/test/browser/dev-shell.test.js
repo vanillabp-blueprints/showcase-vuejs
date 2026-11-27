@@ -146,7 +146,11 @@ async function requestLoanAs(page, customerNumber = 'C-100001') {
       amount: 25000,
       termMonths: 60,
       purpose: 'A new kitchen',
-      documents: [{ documentType: 'PROOF_OF_INCOME', archiveReference: 'ARC-1001' }],
+      documents: [
+        { documentType: 'IDENTITY_DOCUMENT', archiveReference: 'ARC-1001' },
+        { documentType: 'PROOF_OF_INCOME', archiveReference: 'ARC-1002' },
+        { documentType: 'BANK_STATEMENTS', archiveReference: 'ARC-1003' },
+      ],
     },
   });
   assert.equal(created.status(), 201);
@@ -167,6 +171,29 @@ async function callOf(page, loanRequestNumber) {
 async function openTask(page, taskId) {
   await page.goto(`${devShell}/tasks/${taskId}`);
   await page.getByTestId('call-customer').waitFor();
+}
+
+/** The open tasks "Check document" of a loan request, once the BPMS has opened all three. */
+async function documentTasksOf(page, loanRequestNumber) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const answer = await page.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${loanRequestNumber}/check-documents`);
+    if (answer.ok() && (await answer.json()).length === 3) return answer.json();
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the loan request ${loanRequestNumber} has not got three tasks "Check document"`);
+}
+
+/** Requests a loan as alice and confirms the call, so the three documents wait for the back office. */
+async function loanWithDocumentsToCheck() {
+  const alice = await openAs('alice');
+  const number = await requestLoanAs(alice);
+  const answer = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer/${await callOf(alice, number)}`, {
+    data: { creditCheckConsent: true },
+  });
+  assert.equal(answer.status(), 204);
+  const tasks = await documentTasksOf(alice, number);
+  await alice.close();
+  return { number, income: tasks.find((task) => task.documentType === 'PROOF_OF_INCOME') };
 }
 
 describe('the dev shell shows the button "Request a loan"', () => {
@@ -288,7 +315,7 @@ describe('the form of the task "Call customer" in the dev shell', () => {
     await page.close();
   });
 
-  it('AC-01 "Customer confirmed" completes the task and the process ends at its temporary end', async () => {
+  it('AC-01 "Customer confirmed" completes the task and the documents go to the back office', async () => {
     const page = await openAs('alice');
     const number = await requestLoanAs(page);
     await openTask(page, await callOf(page, number));
@@ -299,12 +326,7 @@ describe('the form of the task "Call customer" in the dev shell', () => {
     await page.getByTestId('completed').waitFor();
     assert.equal(await page.getByTestId('customer-confirmed').isDisabled(), true);
     await page.locator('.v-snackbar', { hasText: 'The call is recorded' }).waitFor();
-    let ended;
-    for (let attempt = 0; attempt < 60 && !ended; attempt += 1) {
-      ended = (await caseOf(number))?.endedAt;
-      if (!ended) await page.waitForTimeout(500);
-    }
-    assert.ok(ended, `the cockpit reports the end of the case ${number}`);
+    assert.equal((await documentTasksOf(page, number)).length, 3, 'one task per document');
     await page.close();
   });
 
@@ -356,5 +378,90 @@ describe('the columns of the task list in the dev shell', () => {
     const text = titles.join(' ');
     for (const title of ['Customer', 'Amount', 'Advisor', 'Promised answer']) assert.ok(text.includes(title), `${title} in: ${text}`);
     await page.close();
+  });
+});
+
+describe('the form of the task "Check document" in the dev shell', () => {
+  it('AC-08 shows the document to read, and the clerk saves a draft which the next visit finds', async () => {
+    const { number, income } = await loanWithDocumentsToCheck();
+    const frank = await openAs('frank');
+
+    await frank.goto(`${devShell}/tasks/${income.taskId}`);
+    await frank.getByTestId('check-document').waitFor();
+
+    assert.equal(await frank.getByTestId('loan-request').textContent(), number);
+    assert.equal(await frank.getByTestId('customer-name').textContent(), 'Jane Roe');
+    assert.equal(await frank.getByTestId('document-type').textContent(), 'Proof of income');
+    assert.equal(await frank.getByTestId('archive-reference').textContent(), 'ARC-1002');
+    assert.equal(await frank.getByTestId('amount').textContent(), '25,000.00 EUR');
+    assert.equal(await frank.getByTestId('complete').isDisabled(), true, 'the button needs a decision');
+
+    await frank.getByTestId('decision-reject').check();
+    await frank.getByTestId('reason').selectOption('EXPIRED');
+    await frank.getByTestId('note').fill('Out of date');
+    await frank.getByTestId('save').click();
+    await frank.getByTestId('saved').waitFor();
+
+    await frank.goto(`${devShell}/tasks/${income.taskId}`);
+    await frank.getByTestId('decision-reject').waitFor();
+    assert.equal(await frank.getByTestId('decision-reject').isChecked(), true, 'the draft is back');
+    assert.equal(await frank.getByTestId('reason').inputValue(), 'EXPIRED');
+    assert.equal(await frank.getByTestId('note').inputValue(), 'Out of date');
+    assert.equal((await documentTasksOf(frank, number)).length, 3, 'a draft completes nothing');
+    await frank.close();
+  });
+
+  it('AC-08 a rejection needs a reason, and the three documents are checked one by one until the case ends', async () => {
+    const { number, income } = await loanWithDocumentsToCheck();
+    const frank = await openAs('frank');
+    await frank.goto(`${devShell}/tasks/${income.taskId}`);
+    await frank.getByTestId('decision-reject').check();
+    await frank.getByTestId('complete').click();
+    await frank.getByTestId('problem-reason').waitFor();
+    assert.equal(await frank.getByTestId('completed').count(), 0);
+
+    await frank.getByTestId('decision-accept').check();
+    await frank.getByTestId('complete').click();
+    await frank.getByTestId('completed').waitFor();
+    await frank.locator('.v-snackbar', { hasText: 'The check is recorded' }).waitFor();
+
+    const others = (await (await frank.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents`)).json()).filter((open) => open.taskId !== income.taskId);
+    assert.equal(others.length, 2);
+    for (const task of others) {
+      const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
+      assert.equal(answer.status(), 204);
+    }
+    let ended;
+    for (let attempt = 0; attempt < 120 && !ended; attempt += 1) {
+      ended = (await caseOf(number))?.endedAt;
+      if (!ended) await frank.waitForTimeout(500);
+    }
+    assert.ok(ended, `the cockpit reports the end of the case ${number}`);
+    await frank.close();
+  });
+
+  it('shows the form in German when the user chooses German', async () => {
+    const { income } = await loanWithDocumentsToCheck();
+    const frank = await openAs('frank');
+    await frank.goto(`${devShell}/tasks/${income.taskId}`);
+    await frank.getByTestId('check-document').waitFor();
+    await frank.locator('.dev-shell-language').click();
+    await frank.getByRole('option', { name: 'Deutsch' }).click();
+
+    await frank.getByTestId('complete').getByText('Abschließen').waitFor();
+    assert.equal(await frank.getByTestId('document-type').textContent(), 'Einkommensnachweis');
+    assert.equal(await frank.getByTestId('amount').textContent(), '25.000,00 EUR');
+    assert.equal(await frank.getByTestId('save').textContent(), 'Speichern');
+    await frank.close();
+  });
+
+  it('AC-08 only the back office: an advisor gets the note and no document data', async () => {
+    const { income } = await loanWithDocumentsToCheck();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/tasks/${income.taskId}`);
+    await alice.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the back office works on this task.');
+    assert.equal(await alice.getByTestId('customer-name').count(), 0);
+    await alice.close();
   });
 });

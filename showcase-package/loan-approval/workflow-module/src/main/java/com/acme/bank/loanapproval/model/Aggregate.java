@@ -11,9 +11,11 @@ import java.util.Optional;
 
 import org.hibernate.annotations.DynamicUpdate;
 
+import com.acme.bank.loanapproval.model.usertask.CheckDocumentTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
 
 import io.vanillabp.spi.service.NoSyncWithBPMS;
+import io.vanillabp.spi.service.SyncWithBPMS;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
@@ -124,6 +126,13 @@ public class Aggregate {
   private List<DocumentHandedIn> documents = new ArrayList<>();
 
   /**
+   * The result of the latest document check: true if every document of the round is accepted and
+   * every required document type has an accepted document. Empty until a check is complete. The
+   * one transaction which completes the last check of a round writes it.
+   */
+  private Boolean documentsComplete;
+
+  /**
    * Whether the customer agreed to the credit check on the phone. Empty until the advisor
    * completes "Call customer", which is the only thing which writes it: a draft never reaches
    * this attribute.
@@ -180,6 +189,83 @@ public class Aggregate {
       final Task task) {
 
     tasks.put(task.getTaskId(), task);
+
+  }
+
+  /**
+   * The documents the next check has to look at: those nobody checked yet. The multi-instance
+   * task "Check document" opens one task per entry. Only the archive references reach the BPMS,
+   * because each task is handed one of them and the business code finds the rest here.
+   *
+   * @return The archive references of the documents without a decision.
+   */
+  @SyncWithBPMS
+  public List<String> getDocumentsToCheck() {
+
+    return documents
+        .stream()
+        .filter(DocumentHandedIn::isUnchecked)
+        .map(DocumentHandedIn::archiveReference)
+        .toList();
+
+  }
+
+  /**
+   * What the gateway "All documents accepted?" asks. A result nobody computed does not count as an
+   * acceptance: a value which is missing leads to the path which commits to nothing.
+   *
+   * @return True only after a check found the documents complete.
+   */
+  @SyncWithBPMS
+  public boolean isDocumentsAccepted() {
+
+    return Boolean.TRUE.equals(documentsComplete);
+
+  }
+
+  /**
+   * The document types the loan needs and has no accepted document of.
+   *
+   * @return The missing types, in the order of the requirement.
+   */
+  public List<DocumentType> missingDocumentTypes() {
+
+    return RequiredDocuments
+        .forAmount(amount)
+        .stream()
+        .filter(type -> documents
+            .stream()
+            .noneMatch(document -> (document.documentType() == type) && document.isAccepted()))
+        .toList();
+
+  }
+
+  /**
+   * Writes what the clerks decided into the documents and decides whether the documents are
+   * complete. Called once per round, by the transaction which completes the last check. A
+   * document which was accepted before keeps its decision, and a document without a result
+   * counts as not accepted.
+   *
+   * @param results The completed form per archive reference.
+   */
+  public void takeCheckResults(
+      final Map<String, CheckDocumentTaskData> results) {
+
+    var everyCheckedDocumentIsAccepted = true;
+    for (var index = 0; index < documents.size(); index++) {
+      final var document = documents.get(index);
+      if (!document.isUnchecked()) {
+        continue;
+      }
+      final var result = results.get(document.archiveReference());
+      if ((result == null) || (result.decision() == null)) {
+        everyCheckedDocumentIsAccepted = false;
+        continue;
+      }
+      documents.set(index, document.checkedAs(result.decision(), result.reason(), result.note()));
+      everyCheckedDocumentIsAccepted &= result.decision() == CheckDecision.ACCEPT;
+    }
+    documentsComplete = everyCheckedDocumentIsAccepted && missingDocumentTypes().isEmpty();
 
   }
 

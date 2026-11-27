@@ -12,11 +12,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param promisedAnswer     How long after the request the bank promises an answer. The unit is a day.
  * @param callCustomerWithin How long after the request the advisor has to call the customer. The
  *                           unit is a day.
+ * @param checkDocumentWithin How long after the task opened a clerk has to check a document. The
+ *                           unit is a day.
  */
 @ConfigurationProperties("loan-approval")
 public record LoanApprovalProperties(
     Duration promisedAnswer,
-    Duration callCustomerWithin) {
+    Duration callCustomerWithin,
+    Duration checkDocumentWithin) {
 
   public LoanApprovalProperties {
 
@@ -25,6 +28,9 @@ public record LoanApprovalProperties(
     }
     if (callCustomerWithin == null) {
       callCustomerWithin = Duration.ofDays(1);
+    }
+    if (checkDocumentWithin == null) {
+      checkDocumentWithin = Duration.ofDays(2);
     }
 
   }

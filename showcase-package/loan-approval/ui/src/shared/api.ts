@@ -10,7 +10,18 @@
 
 import { client, LoanApprovalApi } from '@loan-approval-client';
 
-export type { CallCustomerForm, CallCustomerInput, DocumentHandedIn, DocumentType, LoanRequest, Problem } from '@loan-approval-client';
+export type {
+  CallCustomerForm,
+  CallCustomerInput,
+  CheckDocumentForm,
+  CheckDocumentInput,
+  DocumentDecision,
+  DocumentHandedIn,
+  DocumentType,
+  LoanRequest,
+  Problem,
+  RejectionReason,
+} from '@loan-approval-client';
 
 /**
  * An answer which is not a success. The generated client throws only the body of such an answer,

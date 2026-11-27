@@ -8,8 +8,10 @@ info:
     The start form behind the button 'Request a loan' in the header of the cockpit calls the two
     operations 'customerOf' and 'requestLoan'. The form of the user task 'Call customer' calls
     'getCallCustomerForm', 'saveCallCustomerDraft' and 'completeCallCustomer'; 'openCallCustomer' names its
-    task. Who calls is the user
-    the Business Cockpit says is logged in: the module answers 403 to everybody else than an advisor.
+    task. The form of the user task 'Check document' calls 'getCheckDocumentForm', 'saveCheckDocumentDraft'
+    and 'completeCheckDocument'; 'openCheckDocuments' names its tasks. Who calls is the user the Business
+    Cockpit says is logged in: the module answers 403 to everybody who is not in the group of the task
+    (advisors for 'Call customer', the back office for 'Check document').
   version: 1.0.0
 servers:
   - url: http://localhost:8090
@@ -178,6 +180,109 @@ paths:
           description: The user is no advisor
         '404':
           description: The task is not open on this loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/check-documents:
+    get:
+      tags:
+        - loan-approval
+      operationId: openCheckDocuments
+      summary: Lists the user tasks 'Check document' of a loan request
+      description: >
+        There is one task per document which was not accepted yet, all open at the same time. The
+        answer holds the tasks of the latest check which are still open, and the process driver and a
+        link from a case page use it to find the id the BPMS gave each task. Everybody who sees the loan
+        request in the cockpit may ask, the forms of the tasks are for the back office.
+      parameters:
+        - name: loanRequestNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The open tasks, in no order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpenDocumentTask'
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/check-documents/{taskId}:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    get:
+      tags:
+        - loan-approval
+      operationId: getCheckDocumentForm
+      summary: What the form of the user task 'Check document' shows
+      description: The case data to read, and the draft somebody saved before.
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckDocumentForm'
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The task is not open on this loan request
+    put:
+      tags:
+        - loan-approval
+      operationId: saveCheckDocumentDraft
+      summary: Keeps what the form holds, without completing the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckDocumentInput'
+      responses:
+        '204':
+          description: The draft is kept with the task
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The task is not open on this loan request
+    post:
+      tags:
+        - loan-approval
+      operationId: completeCheckDocument
+      summary: The clerk accepts or rejects the document. Completes the task.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckDocumentInput'
+      responses:
+        '204':
+          description: The task is completed
+        '400':
+          description: The decision, the reason or the note is wrong, so the task stays open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not in the back office
+        '404':
+          description: The task is not open on this loan request
 components:
   schemas:
     CallCustomerForm:
@@ -233,6 +338,69 @@ components:
         creditCheckConsent:
           type: boolean
           description: Whether the customer agrees to the credit check
+    OpenDocumentTask:
+      type: object
+      required:
+        - taskId
+        - documentType
+        - archiveReference
+      properties:
+        taskId:
+          type: string
+          description: The id of the user task, as the cockpit knows it
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        archiveReference:
+          type: string
+    DocumentDecision:
+      type: string
+      enum:
+        - ACCEPT
+        - REJECT
+    RejectionReason:
+      type: string
+      enum:
+        - UNREADABLE
+        - EXPIRED
+        - WRONG_PERSON
+        - INCOMPLETE
+        - OTHER
+    CheckDocumentForm:
+      type: object
+      required:
+        - loanRequestNumber
+        - customerName
+        - documentType
+        - archiveReference
+        - amount
+      properties:
+        loanRequestNumber:
+          type: string
+        customerName:
+          type: string
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        archiveReference:
+          type: string
+        amount:
+          type: number
+        decision:
+          $ref: '#/components/schemas/DocumentDecision'
+        reason:
+          $ref: '#/components/schemas/RejectionReason'
+        note:
+          type: string
+          description: The draft of the note, at most 500 characters
+    CheckDocumentInput:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DocumentDecision'
+        reason:
+          $ref: '#/components/schemas/RejectionReason'
+        note:
+          type: string
+          description: Needed for the reason OTHER, at most 500 characters
     CustomerName:
       type: object
       required:

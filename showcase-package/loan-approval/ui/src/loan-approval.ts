@@ -20,6 +20,9 @@ export const BPMN_PROCESS_ID = 'loan_approval';
  */
 export const START_FORM = 'StartForm';
 
+/** The id of the BPMN process of the document check, called from the loan request. Its tasks belong to the loan request. */
+export const BPMN_PROCESS_ID_DOCUMENT_CHECK = 'document_check';
+
 /** The task definition of the user task "Call customer", as the BPMN file names it. */
 export const CALL_CUSTOMER = 'callCustomer';
 
@@ -28,6 +31,15 @@ export const CALL_CUSTOMER = 'callCustomer';
  * it only when somebody opens that task.
  */
 export const CALL_CUSTOMER_FORM = 'CallCustomerForm';
+
+/** The task definition of the user task "Check document", as the BPMN file names it. */
+export const CHECK_DOCUMENT = 'checkDocument';
+
+/**
+ * The visual entry of the form of "Check document". It is a file of its own, so the cockpit loads
+ * it only when somebody opens that task.
+ */
+export const CHECK_DOCUMENT_FORM = 'CheckDocumentForm';
 
 /**
  * The group whose members see the button "Request a loan". A user of another group of the module
@@ -69,3 +81,6 @@ export const DETAILS = {
  * module id and the id of the build in front.
  */
 export const CALL_CUSTOMER_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CALL_CUSTOMER, 'form');
+
+/** The web component of the form of "Check document", built as the one of "Call customer" is. */
+export const CHECK_DOCUMENT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_DOCUMENT_CHECK, CHECK_DOCUMENT, 'form');

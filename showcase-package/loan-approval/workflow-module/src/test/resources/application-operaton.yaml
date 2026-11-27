@@ -7,3 +7,11 @@ vanillabp:
       # configuration the project ships. Without this line the test would fall back to the
       # default 'by-adapter' and address Operaton differently than the application does.
       name-clash-avoidance: use-prefix
+      # The list the model loops over has no variable type in the engine, so it is stored as an
+      # object. Without a format that object is Java serialization, which the web applications
+      # cannot show. JSON can be read. The SPIN plugin, a dependency of this profile, provides the
+      # format, and the engine learns about the plugin here.
+      serialization-format: application/json
+      engine-plugins:
+        spin:
+          plugin-class: org.operaton.spin.plugin.impl.SpinProcessEnginePlugin

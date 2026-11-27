@@ -26,3 +26,20 @@ vanillabp:
         bpmn-description-language: en
         # Who caused a report: the application says so, with the user the cockpit says is logged in.
         initiator-source: by-application
+      workflows:
+        loan_approval:
+          # The multi-instance task "Check document" loops over the documents which nobody checked
+          # yet. A list is neither a boolean nor a text, so the value is declared: the engine counts
+          # the entries to know how many tasks it opens, and hands each task one of them.
+          declared-aggregate-values:
+            - documentsToCheck
+          # The tasks "Check document" are open at the same time and each of them is completed by a
+          # transaction of its own. A task writes its own row (the draft and the decision), never a
+          # column the others write. The documents of the loan request are written once per round,
+          # by the transaction which completes the last task, and that transaction holds a lock on
+          # the loan request, so the completions pass one after the other. VanillaBP cannot see
+          # that in the code, so the review is stated here. Whoever changes the document check
+          # reads the code of Service.completeCheckDocument again.
+          concurrent-branches-reviewed: true
+        document_check:
+          concurrent-branches-reviewed: true

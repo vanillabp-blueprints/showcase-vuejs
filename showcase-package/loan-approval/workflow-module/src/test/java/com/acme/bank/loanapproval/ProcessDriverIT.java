@@ -49,7 +49,7 @@ class ProcessDriverIT extends ScenarioTest {
   @Test
   void theDevShellListsTheStatesAndBringsACaseToOneOfThem() {
 
-    assertThat(processDriver.states()).containsExactly("MODULE_READY", "LOAN_REQUESTED", "CALL_CUSTOMER_CONFIRMED");
+    assertThat(processDriver.states()).containsExactly("MODULE_READY", "LOAN_REQUESTED", "CALL_CUSTOMER_CONFIRMED", "DOCUMENTS_BEING_CHECKED");
     assertThat(processDriver.advanceTo("MODULE_READY").state()).isEqualTo("MODULE_READY");
 
   }
@@ -74,6 +74,30 @@ class ProcessDriverIT extends ScenarioTest {
     assertThat(scenario.openUserTaskId()).isEmpty();
     final var loanRequest = awaitAggregate(loanRequests, scenario.getCaseId(), found -> found.getCreditCheckConsent() != null);
     assertThat(loanRequest.getCreditCheckConsent()).isTrue();
+
+  }
+
+  @Test
+  void aCaseIsBroughtToTheStateWhereEveryDocumentHasATaskInJava() {
+
+    final var scenario = driver.advanceTo(ProcessState.DOCUMENTS_BEING_CHECKED, CockpitUsers.cookieOf("alice"));
+
+    assertThat(scenario.getState()).isEqualTo(ProcessState.DOCUMENTS_BEING_CHECKED);
+    assertThat(scenario.openUserTaskId()).as("one of the tasks Check document").isPresent();
+    assertThat(CockpitUsers
+        .callingAs("frank", PORT)
+        .openCheckDocuments(scenario.getCaseId())).hasSize(3);
+
+  }
+
+  @Test
+  void theDevShellBringsACaseToTheStateWhereEveryDocumentHasATask() {
+
+    final var reached = processDriver.advanceTo("DOCUMENTS_BEING_CHECKED");
+
+    assertThat(reached.state()).isEqualTo("DOCUMENTS_BEING_CHECKED");
+    assertThat(reached.caseId()).matches("LR-[0-9]{4}-[0-9]{6}");
+    assertThat(reached.userTaskId()).isNotBlank();
 
   }
 

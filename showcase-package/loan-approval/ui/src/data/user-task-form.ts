@@ -6,15 +6,34 @@
 // and 'actions' takes it as it is: the case data on top, the fields and the buttons below.
 
 import type { BcPageParts, GuiApiData, UserTaskFormFunction } from '@acme/bc-module-kit';
-import { BPMN_PROCESS_ID, CALL_CUSTOMER, CALL_CUSTOMER_ELEMENT, CALL_CUSTOMER_FORM } from '@loan-approval';
+import {
+  BPMN_PROCESS_ID,
+  BPMN_PROCESS_ID_DOCUMENT_CHECK,
+  CALL_CUSTOMER,
+  CALL_CUSTOMER_ELEMENT,
+  CALL_CUSTOMER_FORM,
+  CHECK_DOCUMENT,
+  CHECK_DOCUMENT_ELEMENT,
+  CHECK_DOCUMENT_FORM,
+} from '@loan-approval';
 
 /** The forms of the process loan_approval, by task definition. */
 const loanApprovalForms: Record<string, BcPageParts> = {
   [CALL_CUSTOMER]: { entry: CALL_CUSTOMER_FORM, element: CALL_CUSTOMER_ELEMENT },
 };
 
+/** The forms of the process document_check, a section of the loan request, by task definition. */
+const documentCheckForms: Record<string, BcPageParts> = {
+  [CHECK_DOCUMENT]: { entry: CHECK_DOCUMENT_FORM, element: CHECK_DOCUMENT_ELEMENT },
+};
+
 /** undefined tells the cockpit that this user task is not one of this module. */
+const formsOf = (bpmnProcessId: string | undefined) => {
+  if (bpmnProcessId === BPMN_PROCESS_ID) return loanApprovalForms;
+  return bpmnProcessId === BPMN_PROCESS_ID_DOCUMENT_CHECK ? documentCheckForms : undefined;
+};
+
 export const userTaskForm: UserTaskFormFunction<GuiApiData> = (userTask) => {
-  if (userTask.bpmnProcessId !== BPMN_PROCESS_ID) return undefined;
-  return Object.hasOwn(loanApprovalForms, userTask.taskDefinition) ? loanApprovalForms[userTask.taskDefinition] : undefined;
+  const forms = formsOf(userTask.bpmnProcessId);
+  return forms !== undefined && Object.hasOwn(forms, userTask.taskDefinition) ? forms[userTask.taskDefinition] : undefined;
 };

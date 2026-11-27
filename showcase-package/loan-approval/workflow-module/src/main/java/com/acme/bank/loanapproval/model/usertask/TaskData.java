@@ -15,7 +15,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "taskType")
 @JsonSubTypes({
-    @JsonSubTypes.Type(value = CallCustomerTaskData.class, name = "callCustomer")
+    @JsonSubTypes.Type(value = CallCustomerTaskData.class, name = "callCustomer"),
+    @JsonSubTypes.Type(value = CheckDocumentTaskData.class, name = "checkDocument")
 })
 public interface TaskData {
 }

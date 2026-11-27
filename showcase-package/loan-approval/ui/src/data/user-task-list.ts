@@ -7,7 +7,7 @@
 // the cockpit shows the one of the user ('i18n').
 
 import type { ColumnsOfUserTaskFunction, GuiApiData } from '@acme/bc-module-kit';
-import { BPMN_PROCESS_ID, DETAILS } from '@loan-approval';
+import { BPMN_PROCESS_ID, BPMN_PROCESS_ID_DOCUMENT_CHECK, DETAILS } from '@loan-approval';
 
 const column = (title: { en: string; de: string }, key: string, priority: number, width: string, type?: 'i18n') => ({
   title,
@@ -22,7 +22,8 @@ const column = (title: { en: string; de: string }, key: string, priority: number
 });
 
 export const userTaskListColumns: ColumnsOfUserTaskFunction<GuiApiData> = (userTask) => {
-  if (userTask.bpmnProcessId !== BPMN_PROCESS_ID) return undefined;
+  // The tasks of the document check belong to the loan request and show the same columns.
+  if (userTask.bpmnProcessId !== BPMN_PROCESS_ID && userTask.bpmnProcessId !== BPMN_PROCESS_ID_DOCUMENT_CHECK) return undefined;
   return [
     column({ en: 'Customer', de: 'Kunde' }, DETAILS.customer, 10, '14rem'),
     column({ en: 'Amount', de: 'Betrag' }, DETAILS.amount, 20, '10rem', 'i18n'),

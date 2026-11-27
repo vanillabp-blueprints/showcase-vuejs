@@ -11,6 +11,11 @@ import org.springframework.web.server.ResponseStatusException;
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
+import com.acme.bank.loanapproval.api.server.model.CheckDocumentForm;
+import com.acme.bank.loanapproval.api.server.model.CheckDocumentInput;
+import com.acme.bank.loanapproval.api.server.model.DocumentDecision;
+import com.acme.bank.loanapproval.api.server.model.OpenDocumentTask;
+import com.acme.bank.loanapproval.api.server.model.RejectionReason;
 import com.acme.bank.loanapproval.api.server.model.CustomerName;
 import com.acme.bank.loanapproval.api.server.model.LoanRequest;
 import com.acme.bank.loanapproval.api.server.model.ModuleStatus;
@@ -18,8 +23,11 @@ import com.acme.bank.loanapproval.api.server.model.OpenTask;
 import com.acme.bank.loanapproval.api.server.model.Problem;
 import com.acme.bank.loanapproval.api.server.model.Refusal;
 import com.acme.bank.loanapproval.api.server.model.RequestedLoan;
+import com.acme.bank.loanapproval.model.CheckDecision;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.DocumentType;
+
+import java.util.List;
 
 import io.vanillabp.cockpit.support.usertask.BcUserTaskExceptionHandler;
 
@@ -147,6 +155,89 @@ public class ApiController implements LoanApprovalApi {
 
     final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
     loanApproval.completeCallCustomer(loanRequestNumber, taskId, input.creditCheckConsent(), advisor.id());
+
+  }
+
+  @Override
+  public List<OpenDocumentTask> openCheckDocuments(
+      final String loanRequestNumber) {
+
+    // Everybody who sees the loan request in the cockpit may see which of its documents wait for a
+    // check. The form of a task is for the back office only.
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    return loanApproval
+        .openCheckDocuments(loanRequestNumber)
+        .stream()
+        .map(open -> new OpenDocumentTask(
+            open.taskId(),
+            com.acme.bank.loanapproval.api.server.model.DocumentType.valueOf(open
+                .documentType()
+                .name()),
+            open.archiveReference()))
+        .toList();
+
+  }
+
+  @Override
+  public CheckDocumentForm getCheckDocumentForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    final var form = loanApproval.checkDocumentForm(loanRequestNumber, taskId);
+    return new CheckDocumentForm(
+        form.loanRequestNumber(),
+        form.customerName(),
+        com.acme.bank.loanapproval.api.server.model.DocumentType.valueOf(form
+            .documentType()
+            .name()),
+        form.archiveReference(),
+        form.amount(),
+        form.decision() == null ? null : DocumentDecision.valueOf(form
+            .decision()
+            .name()),
+        form.reason() == null ? null : RejectionReason.valueOf(form
+            .reason()
+            .name()),
+        form.note());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void saveCheckDocumentDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckDocumentInput input) {
+
+    cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    loanApproval.saveCheckDocumentDraft(loanRequestNumber, taskId, entryOf(input));
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void completeCheckDocument(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckDocumentInput input) {
+
+    final var clerk = cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    loanApproval.completeCheckDocument(loanRequestNumber, taskId, entryOf(input), clerk.id());
+
+  }
+
+  private static CheckDocumentEntry entryOf(
+      final CheckDocumentInput input) {
+
+    return new CheckDocumentEntry(
+        input.decision() == null ? null : CheckDecision.valueOf(input
+            .decision()
+            .name()),
+        input.reason() == null ? null : com.acme.bank.loanapproval.model.RejectionReason.valueOf(input
+            .reason()
+            .name()),
+        input.note());
 
   }
 

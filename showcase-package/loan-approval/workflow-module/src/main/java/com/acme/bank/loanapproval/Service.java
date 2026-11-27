@@ -3,7 +3,9 @@ package com.acme.bank.loanapproval;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,10 +17,13 @@ import com.acme.bank.loanapproval.LoanRequestRefusedException.Problem;
 import com.acme.bank.loanapproval.config.LoanApprovalAutoConfiguration;
 import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 import com.acme.bank.loanapproval.model.Aggregate;
+import com.acme.bank.loanapproval.model.CheckDecision;
+import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.LoanRequestCounter;
 import com.acme.bank.loanapproval.model.LoanRequestCounters;
 import com.acme.bank.loanapproval.model.LoanRequestStatus;
 import com.acme.bank.loanapproval.model.usertask.CallCustomerTaskData;
+import com.acme.bank.loanapproval.model.usertask.CheckDocumentTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
 import com.acme.bank.loanapproval.model.AggregateRepository;
 
@@ -267,10 +272,225 @@ public class Service {
     task.complete(form.consentGiven(true), user);
     loanRequest.setCreditCheckConsent(true);
     loanRequest.setLastActionBy(user);
+    // The call activity "Check documents" follows, and its status is set from here on.
+    loanRequest.setStatus(LoanRequestStatus.CHECKING_DOCUMENTS);
+    workflow.caseChanged(loanRequest);
     workflow.completeUserTask(loanRequest, taskId);
 
     log.info("'{}' called the customer of loan request '{}', who agrees to the credit check", user,
         loanRequestNumber);
+
+  }
+
+  /**
+   * The process opened a user task "Check document". It becomes a row of its own next to the
+   * loan request, for the document it is about. The tasks of a round are opened at the same
+   * time, and each of them adds its own row.
+   *
+   * @param loanRequest      The loan request.
+   * @param taskId           The id of the user task just created.
+   * @param archiveReference The document the task is about.
+   */
+  public void checkDocumentOpened(
+      final Aggregate loanRequest,
+      final String taskId,
+      final String archiveReference) {
+
+    final var document = documentOf(loanRequest, archiveReference);
+    loanRequest.addTask(Task.opened(taskId, CheckDocumentTaskData.empty(archiveReference, document.documentType())));
+
+    log.info("Loan request '{}' waits for the back office to check the document '{}'",
+        loanRequest.getLoanRequestNumber(), archiveReference);
+
+  }
+
+  /**
+   * The documents of a loan request which wait for a clerk.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @return The open tasks, in no order. Empty if nothing is open.
+   * @throws BcUnknownTaskException If there is no such loan request.
+   */
+  @Transactional(readOnly = true)
+  public List<OpenCheckDocument> openCheckDocuments(
+      final String loanRequestNumber) {
+
+    final var loanRequest = loanRequests
+        .findById(loanRequestNumber)
+        .orElseThrow(() -> new BcUnknownTaskException(loanRequestNumber, "checkDocument"));
+    return loanRequest
+        .getTasks()
+        .values()
+        .stream()
+        .filter(Task::isOpen)
+        .filter(task -> task.holds(CheckDocumentTaskData.class))
+        .map(task -> {
+          final CheckDocumentTaskData form = task.getData();
+          return new OpenCheckDocument(task.getTaskId(), form.documentType(), form.archiveReference());
+        })
+        .toList();
+
+  }
+
+  /**
+   * What the form of "Check document" shows.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @return The case data to read and the draft.
+   * @throws BcUnknownTaskException If the loan request has no such task.
+   * @throws BcTaskNotOpenException If the task is done.
+   */
+  @Transactional(readOnly = true)
+  public CheckDocumentView checkDocumentForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final CheckDocumentTaskData draft = openCheckTask(loanRequest, taskId).getData();
+    return new CheckDocumentView(
+        loanRequest.getLoanRequestNumber(),
+        loanRequest.customerName(),
+        draft.documentType(),
+        draft.archiveReference(),
+        loanRequest.getAmount(),
+        draft.decision(),
+        draft.reason(),
+        draft.note());
+
+  }
+
+  /**
+   * Keeps the form of "Check document" with the task. It changes the task only: the documents
+   * and the process know nothing about a draft.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @param entry             What the clerk entered so far.
+   */
+  public void saveCheckDocumentDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckDocumentEntry entry) {
+
+    final var task = openCheckTask(loanRequestOf(loanRequestNumber, taskId), taskId);
+    final CheckDocumentTaskData draft = task.getData();
+    task.saveDraft(draft.decided(entry.decision(), entry.reason(), entry.note()));
+
+  }
+
+  /**
+   * The clerk accepts or rejects the document. The task is completed. The documents of the loan
+   * request are written by the clerk who completes the last task of the round, and that
+   * transaction also decides whether the documents are complete.
+   *
+   * <p>
+   * The loan request is locked first. Clerks complete their tasks at the same time, and without
+   * the lock none of them would see the others as done, so nobody would write the result.
+   * </p>
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @param entry             What the clerk entered.
+   * @param user              The clerk who completes the task.
+   * @throws LoanRequestRefusedException If the decision, the reason or the note is wrong. The task
+   *                                     stays open then.
+   */
+  public void completeCheckDocument(
+      final String loanRequestNumber,
+      final String taskId,
+      final CheckDocumentEntry entry,
+      final String user) {
+
+    final var loanRequest = loanRequests
+        .lockedById(loanRequestNumber)
+        .filter(found -> found
+            .getTasks()
+            .containsKey(taskId))
+        .orElseThrow(() -> new BcUnknownTaskException(loanRequestNumber, taskId));
+    final var task = openCheckTask(loanRequest, taskId);
+    final var problems = CheckDocumentRules.problemsOf(entry);
+    if (!problems.isEmpty()) {
+      throw new LoanRequestRefusedException(problems);
+    }
+
+    final CheckDocumentTaskData draft = task.getData();
+    // An accepted document needs no reason.
+    final var reason = entry.decision() == CheckDecision.REJECT ? entry.reason() : null;
+    task.complete(draft.decided(entry.decision(), reason, entry.note()), user);
+    loanRequest.setLastActionBy(user);
+    if (noCheckIsOpen(loanRequest)) {
+      loanRequest.takeCheckResults(completedChecksOf(loanRequest));
+    }
+    workflow.completeUserTask(loanRequest, taskId);
+
+    log.info("'{}' checked the document '{}' of loan request '{}': {}", user, draft.archiveReference(),
+        loanRequestNumber, entry.decision());
+
+  }
+
+  private static boolean noCheckIsOpen(
+      final Aggregate loanRequest) {
+
+    return loanRequest
+        .getTasks()
+        .values()
+        .stream()
+        .noneMatch(task -> task.isOpen() && task.holds(CheckDocumentTaskData.class));
+
+  }
+
+  private static Map<String, CheckDocumentTaskData> completedChecksOf(
+      final Aggregate loanRequest) {
+
+    final var results = new HashMap<String, CheckDocumentTaskData>();
+    loanRequest
+        .getTasks()
+        .values()
+        .stream()
+        .filter(task -> !task.isOpen() && !task.isCanceled())
+        .filter(task -> task.holds(CheckDocumentTaskData.class))
+        .forEach(task -> {
+          final CheckDocumentTaskData result = task.getData();
+          results.put(result.archiveReference(), result);
+        });
+    return results;
+
+  }
+
+  private static DocumentHandedIn documentOf(
+      final Aggregate loanRequest,
+      final String archiveReference) {
+
+    return loanRequest
+        .getDocuments()
+        .stream()
+        .filter(document -> document
+            .archiveReference()
+            .equals(archiveReference))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("The loan request '"
+            + loanRequest.getLoanRequestNumber()
+            + "' has no document '"
+            + archiveReference
+            + "'"));
+
+  }
+
+  private static Task openCheckTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = loanRequest
+        .getTask(taskId)
+        .orElseThrow(() -> new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId));
+    if (!task.holds(CheckDocumentTaskData.class)) {
+      throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
+    }
+    if (!task.isOpen()) {
+      throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
+    }
+    return task;
 
   }
 

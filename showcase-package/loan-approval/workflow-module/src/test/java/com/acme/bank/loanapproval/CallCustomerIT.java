@@ -270,7 +270,7 @@ class CallCustomerIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("AC-01 Customer confirmed completes the task, keeps the consent and ends the process at its temporary end")
+  @DisplayName("AC-01 Customer confirmed completes the task, keeps the consent and hands the documents to the back office")
   void customerConfirmedCompletesTheTask() {
 
     final var number = requestedBy("alice", "C-100001");
@@ -288,7 +288,13 @@ class CallCustomerIT extends ScenarioTest {
     assertThat(task.canceled()).isFalse();
     assertThat(task.completedBy()).isEqualTo("alice");
     assertThat(task.data()).isEqualTo(new CallCustomerTaskData(0, true));
-    CockpitCases.awaitCase(cockpit, number, workflow -> workflow.getEndedAt() != null);
+    await()
+        .atMost(Duration.ofMinutes(1))
+        .until(() -> stored()
+            .tasksOf(number)
+            .stream()
+            .filter(StoredTask::open)
+            .count() == 1);
 
   }
 

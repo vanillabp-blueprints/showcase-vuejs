@@ -1,5 +1,7 @@
 package com.acme.bank.loanapproval;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +20,7 @@ import io.vanillabp.spi.cockpit.workflow.PrefilledWorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetailsProvider;
 import io.vanillabp.spi.service.BpmnProcess;
+import io.vanillabp.spi.service.MultiInstanceElement;
 import io.vanillabp.spi.service.TaskEvent;
 import io.vanillabp.spi.service.TaskId;
 import io.vanillabp.spi.service.WorkflowService;
@@ -40,12 +43,18 @@ import io.vanillabp.spi.service.WorkflowTask;
 @Component
 @WorkflowService(
     workflowAggregateClass = Aggregate.class,
-    bpmnProcess = @BpmnProcess(bpmnProcessId = "loan_approval"))
+    bpmnProcess = @BpmnProcess(bpmnProcessId = "loan_approval"),
+    // The document check is a section of the loan request, called from it. It has no aggregate of
+    // its own, so its tasks belong to this class.
+    secondaryBpmnProcesses = @BpmnProcess(bpmnProcessId = "document_check"))
 public class WorkflowTaskHandler {
 
   /** The groups whose members see a loan request in the case list. */
   static final List<String> GROUPS_WHO_SEE_A_LOAN_REQUEST =
       List.of("ADVISORS", "TEAM_LEADS", "BACK_OFFICE", "RISK_TEAM", "APPROVERS");
+
+  /** The id of the multi-instance user task "Check document" in the model. */
+  private static final String CHECK_DOCUMENT = "Task_CheckDocument";
 
   /** The key of the customer's name in the details of a case. A column of the case list reads it. */
   public static final String CUSTOMER = "customer";
@@ -67,6 +76,9 @@ public class WorkflowTaskHandler {
 
   @Autowired
   private LoanApprovalProperties properties;
+
+  @Autowired
+  private Clock clock;
 
   /**
    * The BPMS opens the user task "Call customer", and may take it away again. The business code
@@ -122,6 +134,72 @@ public class WorkflowTaskHandler {
         .plus(properties.callCustomerWithin()));
     details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
     details.setTitle(CaseTitle.callCustomer(loanRequest));
+    details.setDetails(taskColumns(loanRequest));
+
+    return details;
+
+  }
+
+  /**
+   * The BPMS opens one user task "Check document" per document which was not checked yet, all of
+   * them at the same time, and may take one away again. The business code adds a row for the task
+   * on {@code CREATED} and marks it on {@code CANCELED}. Returning does not complete the task: the
+   * form does, through {@link ApiController}.
+   *
+   * @param loanRequest      The loan request.
+   * @param taskId           The id the BPMS gave the user task.
+   * @param event            Whether the task was created or canceled.
+   * @param archiveReference The document of this task: the element of the loop.
+   */
+  @WorkflowTask
+  public void checkDocument(
+      final Aggregate loanRequest,
+      @TaskId final String taskId,
+      @TaskEvent final TaskEvent.Event event,
+      @MultiInstanceElement(CHECK_DOCUMENT) final String archiveReference) {
+
+    switch (event) {
+      case CREATED -> loanApproval.checkDocumentOpened(loanRequest, taskId, archiveReference);
+      case CANCELED -> loanApproval.taskCanceled(loanRequest, taskId);
+      default -> throw new IllegalStateException("The user task 'Check document' of loan request '"
+          + loanRequest.getLoanRequestNumber()
+          + "' got the event "
+          + event);
+    }
+
+  }
+
+  /**
+   * What the cockpit shows about the user task "Check document". The task belongs to the back
+   * office, so the candidate group is {@code BACK_OFFICE} and nobody is assigned: the first clerk
+   * who claims it works on it. It is due two days after it opened.
+   *
+   * @param loanRequest      The loan request.
+   * @param details          What the BPMS reported, to be completed here.
+   * @param archiveReference The document of this task.
+   * @return The details to report.
+   */
+  @UserTaskDetailsProvider(taskDefinition = "checkDocument")
+  public UserTaskDetails checkDocumentDetails(
+      final Aggregate loanRequest,
+      final PrefilledUserTaskDetails details,
+      @MultiInstanceElement(CHECK_DOCUMENT) final String archiveReference) {
+
+    final var document = loanRequest
+        .getDocuments()
+        .stream()
+        .filter(handedIn -> handedIn
+            .archiveReference()
+            .equals(archiveReference))
+        .findFirst()
+        .orElseThrow();
+    details.setInitiator(loanRequest.getLastActionBy());
+    details.setCandidateGroups(List.of(Groups.BACK_OFFICE));
+    details.setDueDate(OffsetDateTime
+        .now(clock)
+        .plus(properties.checkDocumentWithin()));
+    details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
+    details.setTitle(CaseTitle.checkDocument(loanRequest, document.documentType()));
     details.setDetails(taskColumns(loanRequest));
 
     return details;

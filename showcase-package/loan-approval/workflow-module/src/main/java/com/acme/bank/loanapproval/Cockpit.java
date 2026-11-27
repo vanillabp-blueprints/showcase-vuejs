@@ -1,5 +1,6 @@
 package com.acme.bank.loanapproval;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -111,6 +112,25 @@ public class Cockpit {
             .contains(group))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
             "Only members of the group " + group + " may do this."));
+
+  }
+
+  /**
+   * The user who sent the request, if the user is a member of at least one of the groups.
+   *
+   * @param groups The ids of the groups, for example the ones whose members see a loan request.
+   * @return The user.
+   * @throws ResponseStatusException With 403 if nobody is logged in or the user is in none of them.
+   */
+  public LoggedInUser requireMemberOfOneOf(
+      final Collection<String> groups) {
+
+    return loggedIn()
+        .filter(user -> groups
+            .stream()
+            .anyMatch(user.groups()::contains))
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+            "Only members of one of the groups " + groups + " may do this."));
 
   }
 

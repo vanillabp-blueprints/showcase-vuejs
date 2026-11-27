@@ -12,8 +12,14 @@ public enum ProcessState {
   /** An advisor requested a loan. The case has the status Requested and the advisor has to call. */
   LOAN_REQUESTED(LoanRequestedStep.class),
 
-  /** The advisor called the customer, who agrees to the credit check. The process ends for now. */
-  CALL_CUSTOMER_CONFIRMED(CallCustomerConfirmedStep.class);
+  /** The advisor called the customer, who agrees to the credit check. The documents go to the back office. */
+  CALL_CUSTOMER_CONFIRMED(CallCustomerConfirmedStep.class),
+
+  /**
+   * The back office has one task "Check document" per document, all open at the same time. The
+   * open user task of the state is one of them.
+   */
+  DOCUMENTS_BEING_CHECKED(DocumentsBeingCheckedStep.class);
 
   private final Class<? extends Step> finishedBy;
 

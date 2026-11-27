@@ -19,6 +19,7 @@
       "@data/*": ["./src/data/*"],
       "@start-form/*": ["./src/start-form/*"],
       "@call-customer/*": ["./src/call-customer/*"],
+      "@check-document/*": ["./src/check-document/*"],
       "@gui-client": ["./src/shared/api.ts"],
       "@loan-approval-client": ["./src/generated/loan-approval/index.ts"],
       "@generated": ["./src/generated/process-driver/index.ts"]

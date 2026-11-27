@@ -3,7 +3,7 @@ import { header } from '../src/data/header';
 import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
-import { CALL_CUSTOMER_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { CALL_CUSTOMER_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -44,8 +44,17 @@ describe('the data entry UserTaskForm', () => {
     expect(CALL_CUSTOMER_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--call-customer--form$/);
   });
 
+  it('names the form of "Check document" for the document check, a section of the loan request', () => {
+    expect(userTaskForm({ bpmnProcessId: 'document_check', taskDefinition: 'checkDocument' })).toEqual({
+      entry: 'CheckDocumentForm',
+      element: CHECK_DOCUMENT_ELEMENT,
+    });
+    expect(CHECK_DOCUMENT_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-document-check--check-document--form$/);
+  });
+
   it('names no form for another task or another process', () => {
     expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'checkDocument' })).toBeUndefined();
+    expect(userTaskForm({ bpmnProcessId: 'document_check', taskDefinition: 'callCustomer' })).toBeUndefined();
     expect(userTaskForm({ bpmnProcessId: 'credit_check', taskDefinition: 'callCustomer' })).toBeUndefined();
   });
 });
@@ -56,6 +65,12 @@ describe('the data entry UserTaskList', () => {
 
     expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate']);
     expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.amount']);
+  });
+
+  it('adds the same columns to the tasks of the document check', () => {
+    expect(userTaskListColumns({ bpmnProcessId: 'document_check' })?.map((column) => column.path)).toEqual([
+      'details.customer', 'details.amount', 'details.advisor', 'details.promisedAnswerDate',
+    ]);
   });
 
   it('adds nothing to the tasks of other processes', () => {

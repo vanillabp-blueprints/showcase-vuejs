@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_loan_approval" targetNamespace="https://example.org/bpmn">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_loan_approval" targetNamespace="https://example.org/bpmn">
   <bpmn:process id="loan_approval" name="Loan approval" isExecutable="true" camunda:historyTimeToLive="P30D">
     <bpmn:startEvent id="Start_LoanRequested" name="Loan requested">
       <bpmn:outgoing>F01</bpmn:outgoing>
@@ -10,13 +10,29 @@
       <bpmn:incoming>F01</bpmn:incoming>
       <bpmn:outgoing>F03</bpmn:outgoing>
     </bpmn:userTask>
-    <!-- The rest of the process comes with the steps which need it. For now the process ends after the call. -->
-    <bpmn:endEvent id="End_Temporary">
+    <!-- The back office checks the documents. The called process works on the same loan request. -->
+    <bpmn:callActivity id="Call_CheckDocuments" name="Check documents" calledElement="document_check">
+      <bpmn:documentation>The documents are checked, one task per document. The section is a process of its own which shares the aggregate of the loan request.</bpmn:documentation>
       <bpmn:incoming>F03</bpmn:incoming>
+      <bpmn:outgoing>F11</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:boundaryEvent id="Event_DocumentsMissing" name="Documents missing" attachedToRef="Call_CheckDocuments">
+      <bpmn:outgoing>F04</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="Event_DocumentsMissing_def" errorRef="Err_DocumentsMissing" />
+    </bpmn:boundaryEvent>
+    <!-- The rest of the process comes with the steps which need it. For now the process ends after the check. -->
+    <bpmn:endEvent id="End_Temporary">
+      <bpmn:incoming>F11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_DocumentsMissingTemporary">
+      <bpmn:incoming>F04</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="F01" sourceRef="Start_LoanRequested" targetRef="Task_CallCustomer" />
-    <bpmn:sequenceFlow id="F03" sourceRef="Task_CallCustomer" targetRef="End_Temporary" />
+    <bpmn:sequenceFlow id="F03" sourceRef="Task_CallCustomer" targetRef="Call_CheckDocuments" />
+    <bpmn:sequenceFlow id="F04" sourceRef="Event_DocumentsMissing" targetRef="End_DocumentsMissingTemporary" />
+    <bpmn:sequenceFlow id="F11" sourceRef="Call_CheckDocuments" targetRef="End_Temporary" />
   </bpmn:process>
+  <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
     <bpmndi:BPMNPlane id="Plane_loan_approval" bpmnElement="loan_approval">
       <bpmndi:BPMNShape id="Start_LoanRequested_di" bpmnElement="Start_LoanRequested">
@@ -28,8 +44,20 @@
       <bpmndi:BPMNShape id="Task_CallCustomer_di" bpmnElement="Task_CallCustomer">
         <dc:Bounds x="160" y="360" width="100" height="80" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Call_CheckDocuments_di" bpmnElement="Call_CheckDocuments">
+        <dc:Bounds x="360" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DocumentsMissing_di" bpmnElement="Event_DocumentsMissing">
+        <dc:Bounds x="362" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="288" y="462" width="75" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Temporary_di" bpmnElement="End_Temporary">
-        <dc:Bounds x="312" y="382" width="36" height="36" />
+        <dc:Bounds x="512" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_DocumentsMissingTemporary_di" bpmnElement="End_DocumentsMissingTemporary">
+        <dc:Bounds x="362" y="500" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="F01_di" bpmnElement="F01">
         <di:waypoint x="128" y="400" />
@@ -37,7 +65,15 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F03_di" bpmnElement="F03">
         <di:waypoint x="260" y="400" />
-        <di:waypoint x="312" y="400" />
+        <di:waypoint x="360" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F04_di" bpmnElement="F04">
+        <di:waypoint x="380" y="458" />
+        <di:waypoint x="380" y="500" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11">
+        <di:waypoint x="460" y="400" />
+        <di:waypoint x="512" y="400" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
