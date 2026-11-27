@@ -11,7 +11,7 @@ import {
 
 export * from '@acme/bc-module-kit';
 export { whyNameIsRefused } from './elementNames.ts';
-export { answerRequests, type ActionHandler, type Actions } from './answer.ts';
+export { answerRequests, type ActionHandler, type Actions, type UnknownActionHandler } from './answer.ts';
 export { createPageBus } from './pageBus.ts';
 export { propertiesOfPart, type PartContext, type PartKind } from './partProperties.ts';
 

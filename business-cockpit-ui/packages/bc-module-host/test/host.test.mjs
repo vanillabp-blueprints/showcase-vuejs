@@ -334,6 +334,19 @@ test('EXT-054 a request that does not get through is answered with FAILED', asyn
   assert.match(answer.error.message, /Failed to fetch/);
 });
 
+test('DS-008 an action without a handler goes to the fallback of the host, which names it in its refusal', async () => {
+  const newElement = installEvents();
+  const { answerRequests } = await import('../src/index.ts');
+  const element = newElement();
+  answerRequests(element, {}, (action) => { throw { code: 'UNKNOWN_ACTION', message: `Not here: ${action}` }; });
+
+  const answer = await asked(element, 'cockpit.somethingElse', {});
+
+  assert.equal(answer.ok, false);
+  assert.equal(answer.error.code, 'UNKNOWN_ACTION');
+  assert.equal(answer.error.message, 'Not here: cockpit.somethingElse');
+});
+
 test('EXT-055 the page bus answers page.sendTo, page.subscribe and page.unsubscribe, and keeps a message until the area subscribes', async () => {
   const newElement = installEvents();
   const { createPageBus, answerRequests } = await import('../src/index.ts');

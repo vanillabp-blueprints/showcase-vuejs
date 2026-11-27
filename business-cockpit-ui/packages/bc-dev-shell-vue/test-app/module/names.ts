@@ -1,5 +1,10 @@
 export const PROCESS = 'review';
 export const REVIEW_TASK = 'review-document';
+export const AREAS_TASK = 'areas';
 export const reviewFormName = 'test-module-review--review-document--form';
 export const approveFormName = 'test-module-review--approve--form';
 export const casePageName = 'test-module-review--case--page';
+export const confirmDialogName = 'test-module-review--confirm--dialog';
+export const bodyPartName = 'test-module-review--areas--body';
+export const informationPartName = 'test-module-review--areas--information';
+export const actionsPartName = 'test-module-review--areas--actions';

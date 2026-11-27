@@ -31,3 +31,11 @@ export async function loadBlockOfWorkflows(pageNumber: number): Promise<BlockOf<
 export const loadUserTask = (id: string): Promise<UserTask> => tasklist.getUserTask({ userTaskId: id });
 
 export const loadWorkflow = (id: string): Promise<Workflow> => workflowlist.getWorkflow({ workflowId: id });
+
+/** The user tasks of one case; `activeOnly` leaves out the finished ones. */
+export const loadUserTasksOfWorkflow = (workflowId: string, activeOnly: boolean, limitToPermissions: boolean): Promise<UserTask[]> =>
+  workflowlist.getUserTasksOfWorkflow({
+    workflowId,
+    llatcup: limitToPermissions,
+    userTasksRequest: { mode: activeOnly ? 'OpenTasksWithFollowUp' : 'All' },
+  });

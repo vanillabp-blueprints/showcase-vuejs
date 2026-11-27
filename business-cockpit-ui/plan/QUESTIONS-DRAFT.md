@@ -75,3 +75,9 @@ Default taken: in process, `simulator.reportUserTask(...)` and `reportWorkflow(.
 Is the Vue dev shell written in single file components?
 
 Default taken: no, TypeScript with render functions, so `tsc` builds the published package without the Vue compiler. The package is used from its source in the tests (Vite alias); the test module's own components are `.vue` files.
+
+## Q-DRAFT-DEV-SHELL-ACTIONS (S68)
+
+What does the dev shell do for a request it cannot answer?
+
+Default taken: claim, unclaim, assign and unassign show an info toast and resolve; any other unknown action (the page bus until it is built) is refused with `UNKNOWN_ACTION` naming the action, and a warning toast shows the same text. A different choice changes `shellActions.ts` alone.

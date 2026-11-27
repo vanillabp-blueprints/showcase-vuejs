@@ -1,1 +1,1 @@
-export {};
+export { vuetifyThemes } from './vuetifyThemes.js';

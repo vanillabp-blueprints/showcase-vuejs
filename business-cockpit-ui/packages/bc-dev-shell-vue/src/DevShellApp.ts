@@ -1,8 +1,14 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue';
+import { VApp, VAppBar, VBtn, VMain, VSelect } from 'vuetify/components';
+import { propertiesOfPart } from '@acme/bc-module-host';
 import type { BcPageParts, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
 import { AREA_ALL } from '@acme/bc-module-kit';
 import { connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadUserTask, loadWorkflow, type BlockOf } from './devShellClients.js';
 import { createPartElement } from './hostElements.js';
+import { languagesOfCockpit } from './languages.js';
+import { DevShellOverlays } from './DevShellOverlays.js';
+import { createShellActions } from './shellActions.js';
+import { installShellStyle } from './shellStyle.js';
 import { addressOf, kindsOfAddress, parseAddress, type EntryKind } from './shellAddress.js';
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
@@ -33,22 +39,27 @@ export const DevShellApp = defineComponent({
     workflowPage: { type: Function as PropType<WorkflowPageFunction>, default: undefined },
     /** The components of the module by web component name, imported from their source files. */
     components: { type: Object as PropType<Record<string, Component>>, required: true },
+    /** The language the dev shell starts in; the developer chooses another one in the header. */
     language: { type: String, default: 'en' },
   },
   setup(props) {
     connectToSimulator(props.simulatorAddress);
+    installShellStyle();
+    const language = ref(props.language);
     const address = ref(parseAddress(location.pathname));
     const entries = ref<EntryOfList[]>([]);
     const hasMore = ref(false);
     const nextPage = ref(0);
     const note = ref('');
-    const stage = ref<HTMLElement>();
+    const page = ref<HTMLElement>();
+    const drawn: HTMLElement[] = [];
     const kind = (): EntryKind => address.value.kind;
 
     const goTo = (path: string) => {
       history.pushState({}, '', path);
       address.value = parseAddress(path);
     };
+    const actions = createShellActions({ workflowModuleId: props.workflowModuleId, components: props.components, language: () => language.value, goTo });
     const followBrowser = () => (address.value = parseAddress(location.pathname));
     onMounted(() => addEventListener('popstate', followBrowser));
     onBeforeUnmount(() => removeEventListener('popstate', followBrowser));
@@ -67,11 +78,15 @@ export const DevShellApp = defineComponent({
       await loadMore();
     };
 
-    const drawPart = async () => {
-      stage.value?.replaceChildren();
+    const clearAreas = () => {
+      drawn.splice(0).forEach((element) => element.remove());
       note.value = '';
+    };
+
+    const drawPart = async () => {
+      clearAreas();
       const { id } = address.value;
-      if (id === undefined || !stage.value) return;
+      if (id === undefined || !page.value) return;
       const isTask = kind() === 'tasks';
       const data = isTask ? await loadUserTask(id) : await loadWorkflow(id);
       const parts = isTask ? props.userTaskForm?.(data) : props.workflowPage?.(data);
@@ -85,40 +100,62 @@ export const DevShellApp = defineComponent({
           note.value = `No component was handed over for the web component "${name}".`;
           continue;
         }
-        const host = createPartElement(name, component, {
-          [isTask ? 'userTask' : 'workflow']: data,
-          area,
-          language: props.language,
-          workflowModule: { id: props.workflowModuleId },
-        });
-        const box = document.createElement('div');
-        box.dataset.area = area;
-        box.append(host);
-        stage.value.append(box);
+        const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: language.value, workflowModule: { id: props.workflowModuleId } };
+        const host = createPartElement(name, component, { ...propertiesOfPart(isTask ? 'userTaskArea' : 'workflowArea', context), workflowModule: context.workflowModule }, actions);
+        page.value.querySelector(`[data-area="${area}"]`)?.append(host);
+        drawn.push(host);
       }
     };
+
+    // A part which stays on the page while the developer chooses another language gets it.
+    watch(language, (changed) => drawn.forEach((element) => Object.assign(element, { language: changed })));
 
     watch(() => address.value.kind, startList, { immediate: true });
     watch(() => address.value.id, drawPart, { flush: 'post' });
     onMounted(drawPart);
 
-    return () =>
-      h('div', { class: 'dev-shell' }, [
-        h('header', { class: 'dev-shell-header' }, [
+    const pageClass = () => (kind() === 'tasks' ? 'task-page' : 'case-page');
+    const areaBox = (area: string) => h('div', { 'data-area': area, class: `area ${area}` });
+
+    const header = () =>
+      h(VAppBar, { flat: true, border: true }, () => [
+        h('span', { class: 'dev-shell-title' }, `Dev shell of ${props.workflowModuleId}`),
+        h('div', { class: 'dev-shell-header-controls' }, [
           ...kindsOfAddress.map(({ kind: shown, label, path }) =>
-            h('a', { href: path, 'aria-current': kind() === shown ? 'page' : undefined, onClick: (event: Event) => { event.preventDefault(); goTo(path); } }, label)),
+            h(VBtn, { href: path, variant: 'text', 'aria-current': kind() === shown ? 'page' : undefined, onClick: (event: Event) => { event.preventDefault(); goTo(path); } }, () => label)),
           h(
             'select',
             { 'aria-label': kind() === 'tasks' ? 'User task' : 'Case', value: address.value.id ?? '', onChange: (event: Event) => goTo(addressOf(kind(), (event.target as HTMLSelectElement).value)) },
             [
               h('option', { value: '' }, '-'),
-              ...entries.value.map((entry) => h('option', { value: entry.id }, entry.title[props.language] ?? entry.id)),
+              ...entries.value.map((entry) => h('option', { value: entry.id }, entry.title[language.value] ?? entry.title.en ?? entry.id)),
             ],
           ),
           hasMore.value ? h('button', { type: 'button', onClick: loadMore }, 'More') : undefined,
         ]),
-        note.value ? h('p', { class: 'dev-shell-note', role: 'status' }, note.value) : undefined,
-        h('main', { ref: stage, class: 'dev-shell-stage' }),
+        h('div', { style: { flex: 1 } }),
+        h(VSelect, {
+          class: 'dev-shell-language',
+          label: 'Language',
+          items: languagesOfCockpit,
+          modelValue: language.value,
+          density: 'compact',
+          hideDetails: true,
+          'onUpdate:modelValue': (chosen: string) => (language.value = chosen),
+        }),
+      ]);
+
+    return () =>
+      h(VApp, null, () => [
+        header(),
+        h(VMain, null, () =>
+          h('div', { ref: page, class: pageClass(), 'data-testid': kind() === 'tasks' ? 'task-page' : 'case-page' }, [
+            note.value ? h('p', { class: 'dev-shell-note', role: 'status' }, note.value) : undefined,
+            areaBox('all'),
+            areaBox('body'),
+            h('div', { class: 'column' }, [areaBox('information'), areaBox('actions')]),
+          ])),
+        h(DevShellOverlays),
       ]);
   },
 });
