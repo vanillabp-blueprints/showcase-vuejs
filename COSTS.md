@@ -111,3 +111,4 @@ The story rows run one after another, so the story times add up to the sub-agent
 | S80 | 17 min 36 s | 36 | 72 | 84,146 | 3,177,355 | 21,244 | 0.74 |
 | S81 | 28 min 12 s | 61 | 122 | 163,044 | 8,411,275 | 56,570 | 1.81 |
 | S82 | 1 min 15 s | 12 | 24 | 43,655 | 713,908 | 6,892 | 0.25 |
+| S83 | 5 min 47 s | 33 | 66 | 87,788 | 2,933,815 | 27,939 | 0.79 |
