@@ -8,3 +8,4 @@ export const confirmDialogName = 'test-module-review--confirm--dialog';
 export const bodyPartName = 'test-module-review--areas--body';
 export const informationPartName = 'test-module-review--areas--information';
 export const actionsPartName = 'test-module-review--areas--actions';
+export const headerButtonName = 'test-module-header--button';

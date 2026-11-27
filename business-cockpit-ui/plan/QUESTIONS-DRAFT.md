@@ -81,3 +81,9 @@ Default taken: no, TypeScript with render functions, so `tsc` builds the publish
 What does the dev shell do for a request it cannot answer?
 
 Default taken: claim, unclaim, assign and unassign show an info toast and resolve; any other unknown action (the page bus until it is built) is refused with `UNKNOWN_ACTION` naming the action, and a warning toast shows the same text. A different choice changes `shellActions.ts` alone.
+
+## Q-DRAFT-SIMULATOR-USERS (S69)
+
+Which users and groups does the TypeScript simulator offer the dev shell?
+
+Default taken: `john` (ADMIN, RISK_ASSESSMENT), `jane` (RISK_ASSESSMENT), `joe` (ADMIN), as in the dev shell simulator of VanillaBP; the JWT secret is plain text in `e2e/simulator/src/simulator.ts`. `createSimulator(users)` takes other users.

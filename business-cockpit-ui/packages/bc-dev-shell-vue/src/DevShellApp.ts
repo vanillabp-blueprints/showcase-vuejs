@@ -1,9 +1,9 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type Component, type PropType } from 'vue';
 import { VApp, VAppBar, VBtn, VMain, VSelect } from 'vuetify/components';
-import { propertiesOfPart } from '@acme/bc-module-host';
-import type { BcPageParts, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
+import { createPageBus, propertiesOfPart } from '@acme/bc-module-host';
+import type { BcPageParts, GuiApiData, HeaderFunction, UserTaskFormFunction, WorkflowPageFunction } from '@acme/bc-module-kit';
 import { AREA_ALL } from '@acme/bc-module-kit';
-import { connectToSimulator, loadBlockOfUserTasks, loadBlockOfWorkflows, loadUserTask, loadWorkflow, type BlockOf } from './devShellClients.js';
+import { chooseUser, connectToSimulator, loadBlockOfUserTasks, loadChosenUserId, loadCurrentUser, loadUsers, loadBlockOfWorkflows, loadUserTask, loadWorkflow, type BlockOf } from './devShellClients.js';
 import { createPartElement } from './hostElements.js';
 import { languagesOfCockpit } from './languages.js';
 import { DevShellOverlays } from './DevShellOverlays.js';
@@ -12,6 +12,9 @@ import { installShellStyle } from './shellStyle.js';
 import { addressOf, kindsOfAddress, parseAddress, type EntryKind } from './shellAddress.js';
 
 type EntryOfList = { id: string; title: { [language: string]: string } };
+
+// The id which the simulator takes for "sign out".
+const NO_USER = '---';
 
 const AREAS_OF_PAGE = ['body', 'information', 'actions'];
 
@@ -39,6 +42,8 @@ export const DevShellApp = defineComponent({
     workflowPage: { type: Function as PropType<WorkflowPageFunction>, default: undefined },
     /** The components of the module by web component name, imported from their source files. */
     components: { type: Object as PropType<Record<string, Component>>, required: true },
+    /** The data entry of the module which names the web components for the header, asked with the user chosen. */
+    header: { type: Function as PropType<HeaderFunction>, default: undefined },
     /** The language the dev shell starts in; the developer chooses another one in the header. */
     language: { type: String, default: 'en' },
   },
@@ -53,13 +58,26 @@ export const DevShellApp = defineComponent({
     const note = ref('');
     const page = ref<HTMLElement>();
     const drawn: HTMLElement[] = [];
+    const headerPlace = ref<HTMLElement>();
+    const drawnInHeader: HTMLElement[] = [];
+    const users = ref<string[]>([]);
+    const chosenUserId = ref(NO_USER);
+    const currentUser = ref<GuiApiData>();
+    const pageBus = createPageBus();
     const kind = (): EntryKind => address.value.kind;
 
     const goTo = (path: string) => {
       history.pushState({}, '', path);
       address.value = parseAddress(path);
     };
-    const actions = createShellActions({ workflowModuleId: props.workflowModuleId, components: props.components, language: () => language.value, goTo });
+    const actions = createShellActions({
+      workflowModuleId: props.workflowModuleId,
+      components: props.components,
+      language: () => language.value,
+      currentUser: () => currentUser.value,
+      pageActions: pageBus.actions,
+      goTo,
+    });
     const followBrowser = () => (address.value = parseAddress(location.pathname));
     onMounted(() => addEventListener('popstate', followBrowser));
     onBeforeUnmount(() => removeEventListener('popstate', followBrowser));
@@ -79,6 +97,7 @@ export const DevShellApp = defineComponent({
     };
 
     const clearAreas = () => {
+      pageBus.clear();
       drawn.splice(0).forEach((element) => element.remove());
       note.value = '';
     };
@@ -100,19 +119,55 @@ export const DevShellApp = defineComponent({
           note.value = `No component was handed over for the web component "${name}".`;
           continue;
         }
-        const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: language.value, workflowModule: { id: props.workflowModuleId } };
+        const context = { [isTask ? 'userTask' : 'workflow']: data, area, language: language.value, currentUser: currentUser.value, workflowModule: { id: props.workflowModuleId } };
         const host = createPartElement(name, component, { ...propertiesOfPart(isTask ? 'userTaskArea' : 'workflowArea', context), workflowModule: context.workflowModule }, actions);
+        pageBus.join(area, host);
         page.value.querySelector(`[data-area="${area}"]`)?.append(host);
         drawn.push(host);
       }
     };
 
+    // The parts of the module's header: asked again for every user, as the cockpit asks again for every login.
+    const drawHeader = async () => {
+      drawnInHeader.splice(0).forEach((element) => element.remove());
+      const context = { language: language.value, currentUser: currentUser.value, workflowModule: { id: props.workflowModuleId } };
+      for (const parts of (await props.header?.(currentUser.value)) ?? []) {
+        for (const name of Object.values(areasOf(parts))) {
+          const component = props.components[name];
+          if (component === undefined) {
+            note.value = `No component was handed over for the web component "${name}".`;
+            continue;
+          }
+          const host = createPartElement(name, component, propertiesOfPart('other', context), actions);
+          headerPlace.value?.append(host);
+          drawnInHeader.push(host);
+        }
+      }
+    };
+
+    const refreshUser = async () => {
+      users.value = (await loadUsers()).map(({ id }) => id);
+      chosenUserId.value = (await loadChosenUserId()) ?? NO_USER;
+      currentUser.value = await loadCurrentUser();
+    };
+
+    const switchUser = async (userId: string) => {
+      await chooseUser(userId);
+      currentUser.value = await loadCurrentUser();
+      chosenUserId.value = currentUser.value?.id ?? NO_USER;
+      [...drawn, ...drawnInHeader].forEach((element) => Object.assign(element, { currentUser: currentUser.value }));
+      await drawHeader();
+    };
+
     // A part which stays on the page while the developer chooses another language gets it.
-    watch(language, (changed) => drawn.forEach((element) => Object.assign(element, { language: changed })));
+    watch(language, (changed) => [...drawn, ...drawnInHeader].forEach((element) => Object.assign(element, { language: changed })));
 
     watch(() => address.value.kind, startList, { immediate: true });
     watch(() => address.value.id, drawPart, { flush: 'post' });
-    onMounted(drawPart);
+    onMounted(async () => {
+      await refreshUser();
+      await Promise.all([drawPart(), drawHeader()]);
+    });
 
     const pageClass = () => (kind() === 'tasks' ? 'task-page' : 'case-page');
     const areaBox = (area: string) => h('div', { 'data-area': area, class: `area ${area}` });
@@ -133,7 +188,17 @@ export const DevShellApp = defineComponent({
           ),
           hasMore.value ? h('button', { type: 'button', onClick: loadMore }, 'More') : undefined,
         ]),
+        h('div', { ref: headerPlace, class: 'dev-shell-header-parts' }),
         h('div', { style: { flex: 1 } }),
+        h(VSelect, {
+          class: 'dev-shell-user',
+          label: 'User',
+          items: [{ value: NO_USER, title: 'No user' }, ...users.value.map((id) => ({ value: id, title: id }))],
+          modelValue: chosenUserId.value,
+          density: 'compact',
+          hideDetails: true,
+          'onUpdate:modelValue': switchUser,
+        }),
         h(VSelect, {
           class: 'dev-shell-language',
           label: 'Language',

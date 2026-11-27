@@ -13,7 +13,7 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     hmr: { clientPort: 5174 },
-    // The simulator answers below /official-api and /dev-shell, so the page calls it on its own origin.
-    proxy: { '/official-api': 'http://127.0.0.1:8082', '/dev-shell': 'http://127.0.0.1:8082' },
+    // The simulator answers below /official-api and /dev-shell, the workflow module below /wm/<id>, so the page calls both on its own origin.
+    proxy: { '/official-api': 'http://127.0.0.1:8082', '/dev-shell': 'http://127.0.0.1:8082', '/wm': 'http://127.0.0.1:8083' },
   },
 });

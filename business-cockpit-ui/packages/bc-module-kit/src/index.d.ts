@@ -49,6 +49,8 @@ export type ColumnsOfWorkflowFunction<W = GuiApiData> = (workflow: W) => Column[
 export type UserTaskFormFunction<U = GuiApiData> = (userTask: U) => BcPageParts | undefined;
 /** undefined: this case is not the module's. */
 export type WorkflowPageFunction<W = GuiApiData> = (workflow: W) => BcPageParts | undefined;
+/** The parts for the header of the cockpit, for the user who is signed in (`undefined`: nobody); `undefined`: none for this user. */
+export type HeaderFunction<U = GuiApiData> = (user: U | undefined) => BcPageParts[] | undefined | Promise<BcPageParts[] | undefined>;
 
 // --- manifest --------------------------------------------------------------------------------
 

@@ -84,3 +84,31 @@ test('DS-003 the official GUI API answers one case and the user tasks of a case'
   assert.deepEqual(tasks.map((entry) => entry.id), ['task-of-case']);
   assert.equal((await call(guiApi + '/workflow/none')).status, 404);
 });
+
+const cookieOf = (answer) => (answer.headers.get('set-cookie') ?? '').split(';')[0];
+
+test('DS-012 the simulator offers its users and a pick sets the login cookie with a signed token', async () => {
+  assert.deepEqual(await (await call('/dev-shell/user/all/id')).json(), ['john', 'jane', 'joe']);
+  assert.equal((await (await call('/dev-shell/user/all')).json())[0].groups.join(), 'ADMIN,RISK_ASSESSMENT');
+  const picked = await call('/dev-shell/user/jane', { method: 'POST' });
+  const cookie = cookieOf(picked);
+  assert.match(cookie, /^bc=[\w-]+\.[\w-]+\.[\w-]+$/);
+  assert.equal(JSON.parse(Buffer.from(cookie.split('.')[1], 'base64url')).sub, 'jane');
+  assert.equal(await (await call('/dev-shell/user/', { headers: { cookie } })).text(), 'jane');
+  assert.equal((await call('/dev-shell/user/nobody', { method: 'POST' })).status, 404);
+});
+
+test('DS-012 the id --- signs out and removes the cookie', async () => {
+  const answer = await call('/dev-shell/user/---', { method: 'POST' });
+  assert.match(answer.headers.get('set-cookie'), /^bc=; .*Max-Age=0/);
+});
+
+test('DS-011 current-user answers the user of the cookie with the groups, and ignores a token it did not sign', async () => {
+  const cookie = cookieOf(await call('/dev-shell/user/john', { method: 'POST' }));
+  const user = await (await call(guiApi + '/app/current-user', { headers: { cookie } })).json();
+  assert.equal(user.id, 'john');
+  assert.deepEqual(user.groups.map((group) => group.id), ['ADMIN', 'RISK_ASSESSMENT']);
+  const forgedPayload = Buffer.from(JSON.stringify({ sub: 'mallory', groups: ['ADMIN'] })).toString('base64url');
+  const forged = await call(guiApi + '/app/current-user', { headers: { cookie: `bc=e30.${forgedPayload}.bad` } });
+  assert.doesNotMatch(await forged.text(), /mallory/);
+});

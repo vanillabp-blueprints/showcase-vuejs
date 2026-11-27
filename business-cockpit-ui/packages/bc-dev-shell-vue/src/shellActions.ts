@@ -1,5 +1,5 @@
 import type { Component } from 'vue';
-import { ACTIONS, ERROR_CODES, type BcElementRef } from '@acme/bc-module-kit';
+import { ACTIONS, ERROR_CODES, type BcElementRef, type GuiApiData } from '@acme/bc-module-kit';
 import { propertiesOfPart, type Actions, type BcNotification, type UnknownActionHandler } from '@acme/bc-module-host';
 import { loadUserTask, loadUserTasksOfWorkflow } from './devShellClients.js';
 import { createPartElement } from './hostElements.js';
@@ -18,6 +18,10 @@ export interface ShellContext {
   /** The components of the module by web component name. */
   components: Record<string, Component>;
   language: () => string;
+  /** The user chosen in the simulator; `undefined` when nobody is chosen. */
+  currentUser: () => GuiApiData | undefined;
+  /** What the areas of the page ask of each other, like `page.sendTo`. */
+  pageActions: Actions;
   /** Goes to a page of the dev shell. */
   goTo: (path: string) => void;
 }
@@ -49,13 +53,14 @@ export function createShellActions(context: ShellContext): ShellActions {
     if (component === undefined) throw { code: ERROR_CODES.FAILED, message: `No component was handed over for the dialog "${text(element)}" of the entry ${entry}.` };
     let close: (result: unknown) => void = () => {};
     const closed = new Promise<unknown>((resolve) => (close = resolve));
-    const properties = propertiesOfPart('dialog', { workflowModule: { id: context.workflowModuleId }, language: context.language(), data });
+    const properties = propertiesOfPart('dialog', { workflowModule: { id: context.workflowModuleId }, language: context.language(), currentUser: context.currentUser(), data });
     const dialog = createPartElement(text(element), component, properties, actions);
     overlays.dialog = { element: dialog, close };
     return closed;
   };
 
   const byName: Actions = {
+    ...context.pageActions,
     [ACTIONS.USER_TASK_OPEN]: ({ userTaskId }) => context.goTo(addressOf('tasks', text(userTaskId))),
     [ACTIONS.USER_TASK_NAVIGATE_TO_WORKFLOW]: async ({ userTaskId }) => {
       const { workflowId } = await loadUserTask(text(userTaskId));

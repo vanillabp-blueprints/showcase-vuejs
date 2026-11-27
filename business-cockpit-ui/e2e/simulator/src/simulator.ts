@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AppInformation } from '../../../packages/ui/src/generated/cockpit-gui-api/types.gen.ts';
 import type { UserTask, WorkflowModules, Workflow } from '../../../packages/ui/src/generated/official-gui-api/types.gen.ts';
@@ -18,6 +19,44 @@ interface ChosenUser {
   id: string;
   groups: string[];
 }
+
+/** A pretend user of the dev shell: the entry of its user choice, and the groups which become its rights. */
+export interface PretendUser {
+  id: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  groups: string[];
+}
+
+const loginCookieName = 'bc';
+// The secret is in plain text: the token has the right shape, it protects nothing.
+const secretOfToken = 'dev-shell-simulator-secret';
+
+export const defaultUsers: PretendUser[] = [
+  { id: 'john', email: 'john@example.com', firstName: 'John', lastName: 'Doe', groups: ['ADMIN', 'RISK_ASSESSMENT'] },
+  { id: 'jane', email: 'jane@example.com', firstName: 'Jane', lastName: 'Doe', groups: ['RISK_ASSESSMENT'] },
+  { id: 'joe', email: 'joe@example.com', firstName: 'Joe', lastName: 'Doe', groups: ['ADMIN'] },
+];
+
+const base64Url = (value: string) => Buffer.from(value).toString('base64url');
+const signatureOf = (content: string) => createHmac('sha256', secretOfToken).update(content).digest('base64url');
+
+const tokenOf = (user: ChosenUser): string => {
+  const content = base64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' })) + '.' + base64Url(JSON.stringify({ sub: user.id, groups: user.groups, iat: Math.floor(Date.now() / 1000) }));
+  return content + '.' + signatureOf(content);
+};
+
+/** The user a valid token names; `undefined` for a token the simulator did not sign. */
+const userOfToken = (token: string): ChosenUser | undefined => {
+  const [header, payload, signature] = token.split('.');
+  if (signature === undefined || signatureOf(header + '.' + payload) !== signature) return undefined;
+  const { sub, groups } = JSON.parse(Buffer.from(payload, 'base64url').toString());
+  return { id: sub, groups };
+};
+
+const cookieValueOf = (request: IncomingMessage, name: string): string | undefined =>
+  (request.headers.cookie ?? '').split(';').map((pair) => pair.trim().split('=')).find(([key]) => key === name)?.[1];
 
 const appInformation: AppInformation = {
   titleShort: 'acme',
@@ -59,7 +98,7 @@ function pageOf<T extends { createdAt: string; workflowModuleId: string }>(entri
   };
 }
 
-export function createSimulator(): Simulator {
+export function createSimulator(users: PretendUser[] = defaultUsers): Simulator {
   const workflowModules = new Map<string, RegisteredWorkflowModule>();
   const userTasks = new Map<string, UserTask>();
   const workflows = new Map<string, Workflow>();
@@ -101,17 +140,73 @@ export function createSimulator(): Simulator {
   };
 
   // A module without groups is for everybody, one with groups only for a user in one of them.
-  const workflowModulesOfChosenUser = (): WorkflowModules => ({
+  const workflowModulesOfUser = (user: ChosenUser): WorkflowModules => ({
     modules: [...workflowModules.values()]
-      .filter((module) => module.accessibleToGroups.length === 0 || module.accessibleToGroups.some((group) => chosenUser.groups.includes(group)))
+      .filter((module) => module.accessibleToGroups.length === 0 || module.accessibleToGroups.some((group) => user.groups.includes(group)))
       .map((module) => ({ id: module.id, version: 1, uri: module.uri })),
   });
 
+  // The user is the one of the login cookie; a request without it gets the user chosen with the groups in the address.
+  const userOf = (request: IncomingMessage): ChosenUser => {
+    const token = cookieValueOf(request, loginCookieName);
+    return (token && userOfToken(token)) || chosenUser;
+  };
+
+  const detailsOf = (user: PretendUser) => ({ id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, groups: user.groups });
+
+  const signIn = (response: ServerResponse, user: ChosenUser) => {
+    response.setHeader('set-cookie', `${loginCookieName}=${tokenOf(user)}; Path=/; HttpOnly; SameSite=Lax`);
+    answerJson(response, 200, user);
+  };
+
+  const signOut = (response: ServerResponse) => {
+    response.setHeader('set-cookie', `${loginCookieName}=; Path=/; Max-Age=0`);
+    answerJson(response, 200, anonymousUser);
+  };
+
   const chooseUser = (url: URL, response: ServerResponse) => {
     const id = decodeURIComponent(url.pathname.slice(devShellUserPath.length + 1));
-    const groups = (url.searchParams.get('groups') ?? '').split(',').filter((group) => group !== '');
-    chosenUser = { id, groups };
-    answerJson(response, 200, chosenUser);
+    if (id === '') return answerJson(response, 400, { error: 'the id is empty' });
+    if (id === '---') return signOut(response);
+    const known = users.find((user) => user.id === id);
+    if (known) return signIn(response, known);
+    // An id the simulator does not know is a user of the test itself, with the groups it names.
+    if (!url.searchParams.has('groups')) return answerJson(response, 404, { error: 'unknown user ' + id });
+    chosenUser = { id, groups: url.searchParams.get('groups')!.split(',').filter((group) => group !== '') };
+    signIn(response, chosenUser);
+  };
+
+  const answerOfUserDetails = (response: ServerResponse, user: ChosenUser) => {
+    const known = users.find((one) => one.id === user.id);
+    if (known) return answerJson(response, 200, detailsOf(known));
+    answerJson(response, user === anonymousUser ? 404 : 200, user === anonymousUser ? { error: 'nobody is signed in' } : user);
+  };
+
+  const answerOfCurrentUser = (request: IncomingMessage, response: ServerResponse) => {
+    const user = userOf(request);
+    if (user === anonymousUser) return response.writeHead(200).end();
+    const known = users.find((one) => one.id === user.id);
+    answerJson(response, 200, {
+      id: user.id,
+      display: known ? `${known.firstName} ${known.lastName}` : user.id,
+      email: known?.email,
+      groups: user.groups.map((group) => ({ id: group })),
+    });
+  };
+
+  const answerOfUsersCall = (request: IncomingMessage, response: ServerResponse, path: string) => {
+    const rest = path.slice(devShellUserPath.length);
+    if (rest === '/all/id') return answerJson(response, 200, users.map((user) => user.id));
+    if (rest === '/all') return answerJson(response, 200, users.map(detailsOf));
+    const signedIn = userOf(request);
+    if (rest === '/') {
+      if (signedIn === anonymousUser) return answerJson(response, 404, { error: 'nobody is signed in' });
+      response.writeHead(200, { 'content-type': 'text/plain' }).end(signedIn.id);
+      return;
+    }
+    if (rest === '/details') return answerOfUserDetails(response, signedIn);
+    const known = users.find((user) => user.id === decodeURIComponent(rest.slice(1)));
+    known ? answerJson(response, 200, detailsOf(known)) : answerJson(response, 404, { error: 'unknown user' });
   };
 
   const answerOfList = async (request: IncomingMessage, response: ServerResponse, kind: 'userTasks' | 'workflows') => {
@@ -144,7 +239,9 @@ export function createSimulator(): Simulator {
     if (method === 'GET' && officialPath?.startsWith('/usertask/')) return answerOfOne(response, userTasks, decodeURIComponent(officialPath.slice('/usertask/'.length)));
     if (method === 'GET' && officialPath?.startsWith('/workflow/')) return answerOfOne(response, workflows, decodeURIComponent(officialPath.slice('/workflow/'.length)));
     if (method === 'POST' && moduleIdMatch) return registerWorkflowModule(request, response, moduleIdMatch[1]);
-    if (method === 'GET' && path === officialGuiApiPath + '/workflow-module') return answerJson(response, 200, workflowModulesOfChosenUser());
+    if (method === 'GET' && path === officialGuiApiPath + '/workflow-module') return answerJson(response, 200, workflowModulesOfUser(userOf(request)));
+    if (method === 'GET' && officialPath === '/app/current-user') return answerOfCurrentUser(request, response);
+    if (method === 'GET' && path.startsWith(devShellUserPath)) return answerOfUsersCall(request, response, path);
     if ((method === 'PUT' || method === 'POST') && path.startsWith(devShellUserPath + '/')) return chooseUser(url, response);
     answerJson(response, 404, { error: 'the simulator does not know ' + method + ' ' + path });
   };

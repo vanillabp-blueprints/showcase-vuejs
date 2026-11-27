@@ -1,4 +1,5 @@
 // The simulator the tests of the Vue dev shell run against, with the data a workflow module would report.
+import { createServer } from 'node:http';
 import { createSimulator } from '../../../e2e/simulator/src/simulator.ts';
 
 const simulator = createSimulator();
@@ -16,3 +17,9 @@ for (let number = 1; number <= 20; number++) {
 }
 
 console.log('The simulator of the Vue dev shell listens on http://127.0.0.1:' + (await simulator.listen(8082)));
+
+// The backend of the workflow module, which the dev server reaches below /wm/<id>.
+createServer((request, response) => {
+  const found = request.url === '/wm/test-module/greeting';
+  response.writeHead(found ? 200 : 404, { 'content-type': 'text/plain' }).end(found ? 'hello from the workflow module' : 'not found');
+}).listen(8083, '127.0.0.1');

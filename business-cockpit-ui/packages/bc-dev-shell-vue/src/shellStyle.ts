@@ -9,7 +9,8 @@ const shellStyle = `
 .area.information { flex: 1; }
 .dev-shell-note { margin: 0; }
 .dev-shell-header-controls { display: flex; align-items: center; gap: var(--space-3); margin-left: var(--space-4); }
-.dev-shell-language { width: 10rem; }
+.dev-shell-language, .dev-shell-user { width: 10rem; margin-left: var(--space-3); }
+.dev-shell-header-parts { display: flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); }
 `;
 
 /** Puts the layout rules into the page once. */
