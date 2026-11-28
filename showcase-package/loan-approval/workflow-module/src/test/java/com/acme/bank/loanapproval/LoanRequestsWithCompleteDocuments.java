@@ -27,6 +27,8 @@ final class LoanRequestsWithCompleteDocuments {
 
   private static final DocumentHandedIn BANK_STATEMENTS = new DocumentHandedIn(DocumentType.BANK_STATEMENTS, "ARC-2003");
 
+  private static final DocumentHandedIn COLLATERAL = new DocumentHandedIn(DocumentType.COLLATERAL_DOCUMENT, "ARC-2004");
+
   private final StoredLoanRequests stored;
 
   private final int port;
@@ -56,7 +58,8 @@ final class LoanRequestsWithCompleteDocuments {
 
   /**
    * As {@link #of(String)}, for a loan of another amount. From 10,000.00 EUR on the loan needs the
-   * bank statements as well, and the back office accepts them too.
+   * bank statements as well, from 100,000.00 EUR on a collateral document too, and the back office
+   * accepts them.
    *
    * @param customerNumber The customer the loan is for.
    * @param amount         The amount in EUR.
@@ -66,9 +69,11 @@ final class LoanRequestsWithCompleteDocuments {
       final String customerNumber,
       final BigDecimal amount) {
 
-    final var documents = (amount.compareTo(new BigDecimal("10000.00")) >= 0)
-        ? List.of(IDENTITY, INCOME, BANK_STATEMENTS)
-        : List.of(IDENTITY, INCOME);
+    final var documents = (amount.compareTo(new BigDecimal("100000.00")) >= 0)
+        ? List.of(IDENTITY, INCOME, BANK_STATEMENTS, COLLATERAL)
+        : (amount.compareTo(new BigDecimal("10000.00")) >= 0)
+            ? List.of(IDENTITY, INCOME, BANK_STATEMENTS)
+            : List.of(IDENTITY, INCOME);
     final var number = CockpitUsers
         .callingAs("alice", port)
         .requestLoan(new LoanRequest("alice", customerNumber, amount, 24, "A new bike", documents))

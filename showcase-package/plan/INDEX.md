@@ -138,7 +138,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S13 | Missing or rejected documents are requested, registered and rechecked | done | `sh plan/checks/S13.sh` |
 | S14 | The agency does not answer and the risk team rates the customer manually | done | `sh plan/checks/S14.sh` |
 | S15 | A loan request with a low score is rejected with a letter | done | `sh plan/checks/S15.sh` |
-| S16 | The risk team assesses medium and high risk loans | open | `sh plan/checks/S16.sh` |
+| S16 | The risk team assesses medium and high risk loans | done | `sh plan/checks/S16.sh` |
 | S17 | The head of lending is told about a very large loan | open | `sh plan/checks/S17.sh` |
 | S18 | An approver approves or rejects, with four eyes | open | `sh plan/checks/S18.sh` |
 | S19 | A very large loan needs partner banks that offer in parallel | open | `sh plan/checks/S19.sh` |

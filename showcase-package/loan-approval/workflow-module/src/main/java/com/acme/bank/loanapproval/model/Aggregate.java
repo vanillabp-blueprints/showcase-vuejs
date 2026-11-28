@@ -71,6 +71,9 @@ public class Aggregate {
   /** From this amount on the bank keeps only half of the loan and needs a partner bank for the other half. */
   private static final BigDecimal PARTNER_SHARE_FROM = new BigDecimal("100000.00");
 
+  /** From this amount on a loan is very large, and the head of lending has to know. */
+  private static final BigDecimal VERY_LARGE_FROM = new BigDecimal("100000.00");
+
   /** The recipient of the first copy of the contract: the customer of the loan request. */
   public static final String COPY_TO_CUSTOMER = "CUSTOMER";
 
@@ -472,6 +475,20 @@ public class Aggregate {
   public boolean isPartnerShareNeeded() {
 
     return (amount != null) && (amount.compareTo(PARTNER_SHARE_FROM) >= 0);
+
+  }
+
+  /**
+   * What the gateway "Very large loan?" asks. A loan request without an amount counts as not very
+   * large, because a value which is missing leads to the path which spends nothing and commits to
+   * nothing.
+   *
+   * @return True from 100,000.00 EUR on.
+   */
+  @SyncWithBPMS
+  public boolean isVeryLargeLoan() {
+
+    return (amount != null) && (amount.compareTo(VERY_LARGE_FROM) >= 0);
 
   }
 

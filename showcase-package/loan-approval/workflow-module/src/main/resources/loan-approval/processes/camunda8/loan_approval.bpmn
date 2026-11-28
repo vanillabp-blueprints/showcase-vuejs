@@ -73,6 +73,7 @@
     </bpmn:exclusiveGateway>
     <bpmn:exclusiveGateway id="Gw_J1">
       <bpmn:incoming>F15</bpmn:incoming>
+      <bpmn:incoming>F20</bpmn:incoming>
       <bpmn:outgoing>F25</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <!-- Very large loans (100,000.00 EUR or more) need a partner bank. A value which is missing takes the flow "no". -->
@@ -213,9 +214,46 @@
     <bpmn:endEvent id="End_PartnerOffersTemporary">
       <bpmn:incoming>F26</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="End_RiskAssessmentTemporary">
+    <!-- Only for the risk classes medium and high. -->
+    <bpmn:subProcess id="Sub_AssessRisk" name="Assess risk">
+      <bpmn:documentation>Only for the risk classes medium and high.</bpmn:documentation>
       <bpmn:incoming>F16</bpmn:incoming>
-    </bpmn:endEvent>
+      <bpmn:outgoing>F20</bpmn:outgoing>
+      <bpmn:startEvent id="AR_Start">
+        <bpmn:outgoing>A1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <!-- Yes when the amount is 100,000.00 EUR or more. A value which is missing takes the flow "no". The escalation of the "yes" flow comes with the story of the head of lending. -->
+      <bpmn:exclusiveGateway id="Gw_VeryLargeLoan" name="Very large loan?" default="A5">
+        <bpmn:documentation>Yes when the amount is 100,000.00 EUR or more. Decided before the task opens, so the head of lending knows while the risk is being assessed.</bpmn:documentation>
+        <bpmn:incoming>A1</bpmn:incoming>
+        <bpmn:outgoing>A3</bpmn:outgoing>
+        <bpmn:outgoing>A5</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:exclusiveGateway id="Gw_VeryLargeLoanJoin">
+        <bpmn:incoming>A3</bpmn:incoming>
+        <bpmn:incoming>A5</bpmn:incoming>
+        <bpmn:outgoing>A2</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:userTask id="Task_AssessRisk" name="Assess risk">
+        <bpmn:documentation>A risk analyst assesses the risk and gives a recommendation. Due 2 days after the task opens.</bpmn:documentation>
+        <bpmn:extensionElements>
+          <zeebe:userTask />
+          <zeebe:formDefinition externalReference="assessRisk" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>A2</bpmn:incoming>
+        <bpmn:outgoing>A6</bpmn:outgoing>
+      </bpmn:userTask>
+      <bpmn:endEvent id="AR_End" name="Risk assessed">
+        <bpmn:incoming>A6</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="A1" sourceRef="AR_Start" targetRef="Gw_VeryLargeLoan" />
+      <bpmn:sequenceFlow id="A3" name="yes" sourceRef="Gw_VeryLargeLoan" targetRef="Gw_VeryLargeLoanJoin">
+        <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=veryLargeLoan</bpmn:conditionExpression>
+      </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="A5" name="no" sourceRef="Gw_VeryLargeLoan" targetRef="Gw_VeryLargeLoanJoin" />
+      <bpmn:sequenceFlow id="A2" sourceRef="Gw_VeryLargeLoanJoin" targetRef="Task_AssessRisk" />
+      <bpmn:sequenceFlow id="A6" sourceRef="Task_AssessRisk" targetRef="AR_End" />
+    </bpmn:subProcess>
     <bpmn:serviceTask id="Task_SendRejectionLetter" name="Send rejection letter">
       <bpmn:documentation>Letter LOAN_REJECTED to the customer, with the reason the aggregate gives as the parameter reason. The status becomes Rejected.</bpmn:documentation>
       <bpmn:extensionElements>
@@ -286,9 +324,10 @@
     <bpmn:sequenceFlow id="F15" name="low" sourceRef="Gw_RiskClass" targetRef="Gw_J1">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=riskClass = "LOW"</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="F16" name="medium or high" sourceRef="Gw_RiskClass" targetRef="End_RiskAssessmentTemporary">
+    <bpmn:sequenceFlow id="F16" name="medium or high" sourceRef="Gw_RiskClass" targetRef="Sub_AssessRisk">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=riskClass = "MEDIUM" or riskClass = "HIGH"</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F20" sourceRef="Sub_AssessRisk" targetRef="Gw_J1" />
     <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="Task_SendRejectionLetter" />
     <bpmn:sequenceFlow id="F24" sourceRef="Task_SendRejectionLetter" targetRef="End_LoanRejected" />
     <bpmn:sequenceFlow id="F25" sourceRef="Gw_J1" targetRef="Gw_PartnerShareNeeded" />
@@ -445,8 +484,23 @@
       <bpmndi:BPMNShape id="End_OfferExpiredTemporary_di" bpmnElement="End_OfferExpiredTemporary">
         <dc:Bounds x="2132" y="502" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_RiskAssessmentTemporary_di" bpmnElement="End_RiskAssessmentTemporary">
-        <dc:Bounds x="1047" y="490" width="36" height="36" />
+      <bpmndi:BPMNShape id="Sub_AssessRisk_di" bpmnElement="Sub_AssessRisk" isExpanded="true">
+        <dc:Bounds x="1050" y="520" width="530" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AR_Start_di" bpmnElement="AR_Start">
+        <dc:Bounds x="1072" y="592" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_VeryLargeLoan_di" bpmnElement="Gw_VeryLargeLoan" isMarkerVisible="true">
+        <dc:Bounds x="1135" y="585" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_VeryLargeLoanJoin_di" bpmnElement="Gw_VeryLargeLoanJoin" isMarkerVisible="true">
+        <dc:Bounds x="1320" y="585" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_AssessRisk_di" bpmnElement="Task_AssessRisk">
+        <dc:Bounds x="1400" y="570" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AR_End_di" bpmnElement="AR_End">
+        <dc:Bounds x="1532" y="592" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_SendRejectionLetter_di" bpmnElement="Task_SendRejectionLetter">
         <dc:Bounds x="1015" y="180" width="100" height="80" />
@@ -565,9 +619,38 @@
         <di:waypoint x="1090" y="400" />
         <di:waypoint x="1150" y="400" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A1_di" bpmnElement="A1">
+        <di:waypoint x="1108" y="610" />
+        <di:waypoint x="1135" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A3_di" bpmnElement="A3">
+        <di:waypoint x="1185" y="610" />
+        <di:waypoint x="1320" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A5_di" bpmnElement="A5">
+        <di:waypoint x="1160" y="635" />
+        <di:waypoint x="1160" y="670" />
+        <di:waypoint x="1345" y="670" />
+        <di:waypoint x="1345" y="635" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A2_di" bpmnElement="A2">
+        <di:waypoint x="1370" y="610" />
+        <di:waypoint x="1400" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A6_di" bpmnElement="A6">
+        <di:waypoint x="1500" y="610" />
+        <di:waypoint x="1532" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F20_di" bpmnElement="F20">
+        <di:waypoint x="1580" y="610" />
+        <di:waypoint x="1600" y="610" />
+        <di:waypoint x="1600" y="490" />
+        <di:waypoint x="1175" y="490" />
+        <di:waypoint x="1175" y="425" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F16_di" bpmnElement="F16">
         <di:waypoint x="1065" y="425" />
-        <di:waypoint x="1065" y="490" />
+        <di:waypoint x="1065" y="520" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17">
         <di:waypoint x="1065" y="375" />

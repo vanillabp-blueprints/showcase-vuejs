@@ -559,3 +559,35 @@ Date: 2026-11-28
 Default taken: `Rejected` is set by the same task which sends the letter, before the end event "Loan rejected". `isOpen()` of the loan request is false from then on, so the case page offers no action. German text: "Abgelehnt". The case page and the Vue parts needed no change, because they show the localized status they get; a browser test shows both languages.
 Why this default: 5.7 gives the status for the end "Loan rejected"; the German word is not in the requirement.
 Answer: open
+
+## ASK-071 The decision "Very large loan?" has a default flow "no", and its "yes" flow leads to the join until the escalation is built
+
+Story: S16
+Date: 2026-11-28
+Default taken: `Gw_VeryLargeLoan` reads `veryLargeLoan` of the aggregate (`isVeryLargeLoan()`, 100,000.00 EUR or more, an amount which is missing counts as not very large) and has the default flow "no". The flow "yes" goes straight to the join in front of "Assess risk", because the escalation throw event, the boundary event and the mail to the head of lending are a later step. The task "Assess risk" opens for a very large loan as for any other.
+Why this default: 5.2 names the gateway and its default for a missing value; the escalation is a separate element group, and a throw event without a catcher would add an engine detail nobody tests yet.
+Answer: open
+
+## ASK-072 The mail RISK_TEAM_NEW_ASSESSMENT is sent when the task opens, once per loan request, in English
+
+Story: S16
+Date: 2026-11-28
+Default taken: when the BPMS opens "Assess risk", the module writes one mail to the internal mailbox `RISK_TEAM` through the correspondence port, with the reference `<loan request number>-RISK_TEAM_NEW_ASSESSMENT` (a task which the BPMS delivers twice sends one mail). The data are the loan request number, the customer name, the amount (`4000.00 EUR`) and the risk class. The language is `en`, since a shared mailbox has no preferred language. The cockpit sends no notification for the task: its delivery is `SUPPRESS`.
+Why this default: 11.2 asks for the mail on opening and for no cockpit message; it gives no content, no reference and no language.
+Answer: open
+
+## ASK-073 The rules of the form "Assess risk" are checked by the module, only RISK_TEAM works on it, the result stays on the task row
+
+Story: S16
+Date: 2026-11-28
+Default taken: a missing recommendation is `recommendation: MISSING`; a blank comment is `comment: MISSING`, one longer than 1,000 characters is `comment: TOO_LONG`; the collateral is `collateral: MISSING` when the risk class is `HIGH` and the text is blank, and `collateral: TOO_LONG` above 500 characters for any class (all 400 with the list of the wrong fields, the task stays open). Texts are stored stripped, a blank collateral as nothing. The endpoints answer 403 to everybody who is not in `RISK_TEAM` (the risk managers do not assess loans, 11.2). The recommendation, collateral, comment and who completed the task stay on the row of the task; the approval step reads them from there.
+Why this default: 11.3 names the rules and the length limits and 4 says what a missing value does; it does not say who else may work on the task.
+Answer: open
+
+## ASK-074 After the assessment the loan request goes on as a LOW loan does, and the due date is a property
+
+Story: S16
+Date: 2026-11-28
+Default taken: the flow out of the section leads to `Gw_J1`, as the story names it, so a completed assessment of a loan below 100,000.00 EUR goes on to wait for the interest rates (the status changes there). The recommendation changes nothing yet: a recommendation `Reject` is handled by the approval step. The two days are the property `loan-approval.assess-risk-within`. The status `Risk assessment` ("Risikobewertung") is set when the task opens.
+Why this default: approval is not built; 5.7 gives the status for the section and no German word.
+Answer: open

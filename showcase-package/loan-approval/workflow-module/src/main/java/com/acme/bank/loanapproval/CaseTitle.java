@@ -106,6 +106,22 @@ final class CaseTitle {
 
   }
 
+  /**
+   * The title of the user task "Assess risk", for example "Assess the risk of 25,000.00 EUR for Jane Roe".
+   *
+   * @param loanRequest The loan request.
+   * @return The title per language code.
+   */
+  static Map<String, String> assessRisk(
+      final Aggregate loanRequest) {
+
+    return Map.of(
+        "en", "Assess the risk of " + amount(loanRequest.getAmount(), ENGLISH) + " for " + loanRequest.customerName(),
+        "de", "Risiko von " + amount(loanRequest.getAmount(), GERMAN) + " für " + loanRequest.customerName()
+            + " bewerten");
+
+  }
+
   private static String english(
       final DocumentType documentType) {
 

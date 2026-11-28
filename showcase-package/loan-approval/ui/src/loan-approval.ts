@@ -65,6 +65,15 @@ export const CHECK_DOCUMENT = 'checkDocument';
  */
 export const CHECK_DOCUMENT_FORM = 'CheckDocumentForm';
 
+/** The task definition of the user task "Assess risk", as the BPMN file names it. */
+export const ASSESS_RISK = 'assessRisk';
+
+/**
+ * The visual entry of the form of "Assess risk". It is a file of its own, so the cockpit loads
+ * it only when somebody opens that task.
+ */
+export const ASSESS_RISK_FORM = 'AssessRiskForm';
+
 /** The task definition of the user task "Check contract", as the BPMN file names it. */
 export const CHECK_CONTRACT = 'checkContract';
 
@@ -122,6 +131,9 @@ export const CHECK_DOCUMENT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_DOCUM
 
 /** The web component of the form of "Check contract", built as the one of "Call customer" is. */
 export const CHECK_CONTRACT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CHECK_CONTRACT, 'form');
+
+/** The web component of the form of "Assess risk", built as the one of "Call customer" is. */
+export const ASSESS_RISK_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, ASSESS_RISK, 'form');
 
 /** The web component of the form of "Rate customer manually", built as the one of "Call customer" is. */
 export const RATE_MANUALLY_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_CREDIT_CHECK, RATE_MANUALLY, 'form');

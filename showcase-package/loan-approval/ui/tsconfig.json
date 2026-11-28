@@ -22,6 +22,7 @@
       "@call-customer/*": ["./src/call-customer/*"],
       "@check-document/*": ["./src/check-document/*"],
       "@check-contract/*": ["./src/check-contract/*"],
+      "@assess-risk/*": ["./src/assess-risk/*"],
       "@rate-manually/*": ["./src/rate-manually/*"],
       "@credit-check-page/*": ["./src/credit-check-page/*"],
       "@gui-client": ["./src/shared/api.ts"],

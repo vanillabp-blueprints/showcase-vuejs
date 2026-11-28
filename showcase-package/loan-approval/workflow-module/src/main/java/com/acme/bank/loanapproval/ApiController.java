@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
+import com.acme.bank.loanapproval.api.server.model.AssessRiskForm;
+import com.acme.bank.loanapproval.api.server.model.AssessRiskInput;
 import com.acme.bank.loanapproval.api.server.model.CallAgain;
 import com.acme.bank.loanapproval.api.server.model.CaseDocument;
 import com.acme.bank.loanapproval.api.server.model.ChangeAdvisorInput;
@@ -76,6 +78,9 @@ public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private ContractService contracts;
+
+  @Autowired
+  private RiskAssessmentService riskAssessments;
 
   @Autowired
   private CaseService cases;
@@ -377,6 +382,69 @@ public class ApiController implements LoanApprovalApi {
   }
 
   @Override
+  public OpenTask openAssessRisk(
+      final String loanRequestNumber) {
+
+    cockpit.requireMemberOf(Groups.RISK_TEAM);
+    return new OpenTask(riskAssessments.openAssessRiskTask(loanRequestNumber));
+
+  }
+
+  @Override
+  public AssessRiskForm getAssessRiskForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    cockpit.requireMemberOf(Groups.RISK_TEAM);
+    final var form = riskAssessments.assessRiskForm(loanRequestNumber, taskId);
+    return new AssessRiskForm(
+        form.loanRequestNumber(),
+        form.customerName(),
+        form.amount(),
+        form.termMonths(),
+        form.purpose(),
+        form.score(),
+        com.acme.bank.loanapproval.api.server.model.RiskClass.valueOf(form
+            .riskClass()
+            .name()),
+        form
+            .documents()
+            .stream()
+            .map(ApiController::caseDocumentOf)
+            .toList(),
+        form.recommendation() == null ? null : com.acme.bank.loanapproval.api.server.model.Recommendation.valueOf(form
+            .recommendation()
+            .name()),
+        form.collateral(),
+        form.comment());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void saveAssessRiskDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final AssessRiskInput input) {
+
+    cockpit.requireMemberOf(Groups.RISK_TEAM);
+    riskAssessments.saveAssessRiskDraft(loanRequestNumber, taskId, entryOf(input));
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void completeAssessRisk(
+      final String loanRequestNumber,
+      final String taskId,
+      final AssessRiskInput input) {
+
+    final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
+    riskAssessments.completeAssessRisk(loanRequestNumber, taskId, entryOf(input), analyst.id());
+
+  }
+
+  @Override
   public CreditCheckCase getCreditCheckCase(
       final String creditCheckNumber) {
 
@@ -453,6 +521,18 @@ public class ApiController implements LoanApprovalApi {
     final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
     creditChecks.completeRateManually(creditCheckNumber, taskId, new RateManuallyEntry(input.score(), input.source()),
         analyst.id());
+
+  }
+
+  private static AssessRiskEntry entryOf(
+      final AssessRiskInput input) {
+
+    return new AssessRiskEntry(
+        input.recommendation() == null ? null : com.acme.bank.loanapproval.model.Recommendation.valueOf(input
+            .recommendation()
+            .name()),
+        input.collateral(),
+        input.comment());
 
   }
 

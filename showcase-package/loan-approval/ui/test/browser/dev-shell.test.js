@@ -978,3 +978,94 @@ describe('the form of the task "Rate customer manually" in the dev shell', () =>
     await alice.close();
   });
 });
+
+/**
+ * Brings the loan request of Mark Medium (score 520, 25,000.00 EUR, so the risk class High) to the
+ * task "Assess risk": the call is confirmed and the three documents are accepted.
+ */
+async function loanWithRiskToAssess() {
+  const alice = await openAs('alice');
+  const number = await requestLoanAs(alice, 'C-100007');
+  const call = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer/${await callOf(alice, number)}`, {
+    data: { creditCheckConsent: true },
+  });
+  assert.equal(call.status(), 204);
+  await alice.close();
+  const frank = await openAs('frank');
+  for (const task of await documentTasksOf(frank, number)) {
+    const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
+    assert.equal(answer.status(), 204);
+  }
+  await frank.close();
+  const bob = await openAs('bob');
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const answer = await bob.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/assess-risk`);
+    if (answer.ok()) return { number, taskId: (await answer.json()).taskId, bob };
+    await bob.waitForTimeout(500);
+  }
+  throw new Error(`the loan request ${number} has no open task "Assess risk"`);
+}
+
+describe('the form of the task "Assess risk" in the dev shell', () => {
+  it('AC-19 shows the loan request, refuses a High loan without collateral, and completes with it', async () => {
+    const { number, taskId, bob } = await loanWithRiskToAssess();
+    assert.equal((await caseOf(number)).details.status.en, 'Risk assessment');
+
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('assess-risk').waitFor();
+    assert.equal(await bob.getByTestId('loan-request').textContent(), number);
+    assert.equal(await bob.getByTestId('customer-name').textContent(), 'Mark Medium');
+    assert.equal(await bob.getByTestId('amount').textContent(), '25,000.00 EUR');
+    assert.equal(await bob.getByTestId('score').textContent(), '520');
+    assert.equal(await bob.getByTestId('risk-class').textContent(), 'High');
+    assert.equal(await bob.getByTestId('document').count(), 3);
+    assert.deepEqual(await bob.getByTestId('document-result').allTextContents(), ['Accepted', 'Accepted', 'Accepted']);
+    await bob.getByTestId('collateral-required').waitFor();
+
+    const refused = await bob.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/assess-risk/${taskId}`, { data: { recommendation: 'APPROVE', comment: 'Stable income' } });
+    assert.equal(refused.status(), 400);
+    assert.deepEqual((await refused.json()).problems, [{ field: 'collateral', code: 'MISSING' }]);
+
+    await bob.getByTestId('recommendation-approve').check();
+    await bob.getByTestId('comment').fill('Stable income');
+    assert.equal(await bob.getByTestId('complete').isDisabled(), true, 'collateral is needed for High');
+    await bob.getByTestId('collateral').fill('A mortgage on the flat');
+    await bob.getByTestId('save').click();
+    await bob.getByTestId('saved').waitFor();
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('comment').waitFor();
+    assert.equal(await bob.getByTestId('comment').inputValue(), 'Stable income', 'the draft is back');
+    await bob.getByTestId('complete').click();
+
+    await bob.getByTestId('completed').waitFor();
+    await bob.locator('.v-snackbar', { hasText: 'The risk assessment is recorded' }).waitFor();
+    await awaitStatus(bob, number, 'Waiting for interest rates');
+    await bob.close();
+  });
+
+  it('shows the form in German when the user chooses German', async () => {
+    const { taskId, bob } = await loanWithRiskToAssess();
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('assess-risk').waitFor();
+    await bob.locator('.dev-shell-language').click();
+    await bob.getByRole('option', { name: 'Deutsch' }).click();
+
+    await bob.getByTestId('complete').getByText('Abschließen').waitFor();
+    assert.equal(await bob.getByTestId('amount').textContent(), '25.000,00 EUR');
+    assert.equal(await bob.getByTestId('term').textContent(), '60 Monate');
+    assert.equal(await bob.getByTestId('risk-class').textContent(), 'Hoch');
+    assert.equal(await bob.getByTestId('save').textContent(), 'Speichern');
+    await bob.close();
+  });
+
+  it('11.2 only the risk team: an advisor gets the note and no loan data', async () => {
+    const { taskId, bob } = await loanWithRiskToAssess();
+    await bob.close();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/tasks/${taskId}`);
+    await alice.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the risk team works on this task.');
+    assert.equal(await alice.getByTestId('customer-name').count(), 0);
+    await alice.close();
+  });
+});

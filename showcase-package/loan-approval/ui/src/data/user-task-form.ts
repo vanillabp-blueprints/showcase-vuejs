@@ -10,6 +10,9 @@ import {
   BPMN_PROCESS_ID,
   BPMN_PROCESS_ID_CREDIT_CHECK,
   BPMN_PROCESS_ID_DOCUMENT_CHECK,
+  ASSESS_RISK,
+  ASSESS_RISK_ELEMENT,
+  ASSESS_RISK_FORM,
   CALL_CUSTOMER,
   CALL_CUSTOMER_ELEMENT,
   CALL_CUSTOMER_FORM,
@@ -28,6 +31,7 @@ import {
 const loanApprovalForms: Record<string, BcPageParts> = {
   [CALL_CUSTOMER]: { entry: CALL_CUSTOMER_FORM, element: CALL_CUSTOMER_ELEMENT },
   [CHECK_CONTRACT]: { entry: CHECK_CONTRACT_FORM, element: CHECK_CONTRACT_ELEMENT },
+  [ASSESS_RISK]: { entry: ASSESS_RISK_FORM, element: ASSESS_RISK_ELEMENT },
 };
 
 /** The forms of the process document_check, a section of the loan request, by task definition. */

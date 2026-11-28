@@ -33,6 +33,8 @@ import org.springframework.scheduling.support.CronExpression;
  *                           manually. The unit is a day.
  * @param rateManuallyWithin How long after the task opened the risk team has to rate the customer
  *                           manually. The unit is a day.
+ * @param assessRiskWithin   How long after the task opened the risk team has to assess the risk of a
+ *                           loan request. The unit is a day.
  * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
  *                           default is every working day at 16:00.
  * @param payoutRunZone      The time zone of the bank's business day. The cron counts in it, and so does
@@ -51,6 +53,7 @@ public record LoanApprovalProperties(
     Duration missingDocumentsWithin,
     Duration agencyAnswerWithin,
     Duration rateManuallyWithin,
+    Duration assessRiskWithin,
     String payoutRunCron,
     ZoneId payoutRunZone) {
 
@@ -85,6 +88,9 @@ public record LoanApprovalProperties(
     }
     if (rateManuallyWithin == null) {
       rateManuallyWithin = Duration.ofDays(1);
+    }
+    if (assessRiskWithin == null) {
+      assessRiskWithin = Duration.ofDays(2);
     }
     if (payoutRunCron == null) {
       payoutRunCron = "0 0 16 * * MON-FRI";

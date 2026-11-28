@@ -11,6 +11,8 @@
 import { client, LoanApprovalApi } from '@loan-approval-client';
 
 export type {
+  AssessRiskForm,
+  AssessRiskInput,
   CallCustomerForm,
   CaseAction,
   CaseDocument,
@@ -30,7 +32,9 @@ export type {
   Problem,
   RateManuallyForm,
   RateManuallyInput,
+  Recommendation,
   RejectionReason,
+  RiskClass,
 } from '@loan-approval-client';
 
 /**

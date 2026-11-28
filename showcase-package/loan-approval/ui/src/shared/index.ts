@@ -4,6 +4,7 @@
 export { defineVueElement } from './vue-element.ts';
 export { STYLE } from './style.ts';
 export {
+  assessRiskTextsOf,
   callCustomerTextsOf,
   caseTextsOf,
   checkContractTextsOf,
@@ -12,6 +13,7 @@ export {
   rateManuallyTextsOf,
   startFormTextsOf,
   textsOf,
+  type AssessRiskTexts,
   type CallCustomerTexts,
   type CaseTexts,
   type CheckContractTexts,

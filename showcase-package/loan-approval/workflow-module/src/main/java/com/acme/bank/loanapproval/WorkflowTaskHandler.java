@@ -100,6 +100,9 @@ public class WorkflowTaskHandler {
   private RejectionService rejections;
 
   @Autowired
+  private RiskAssessmentService riskAssessments;
+
+  @Autowired
   private LoanApprovalProperties properties;
 
   @Autowired
@@ -321,6 +324,61 @@ public class WorkflowTaskHandler {
           + "' got the event "
           + event);
     }
+
+  }
+
+  /**
+   * The BPMS opens the user task "Assess risk", and may take it away again. The business code adds
+   * a row for the task on {@code CREATED} and marks it on {@code CANCELED}. Returning does not
+   * complete the task: the form does, through {@link ApiController}.
+   *
+   * @param loanRequest The loan request.
+   * @param taskId      The id the BPMS gave the user task.
+   * @param event       Whether the task was created or canceled.
+   */
+  @WorkflowTask
+  public void assessRisk(
+      final Aggregate loanRequest,
+      @TaskId final String taskId,
+      @TaskEvent final TaskEvent.Event event) {
+
+    switch (event) {
+      case CREATED -> riskAssessments.assessRiskOpened(loanRequest, taskId);
+      case CANCELED -> loanApproval.taskCanceled(loanRequest, taskId);
+      default -> throw new IllegalStateException("The user task 'Assess risk' of loan request '"
+          + loanRequest.getLoanRequestNumber()
+          + "' got the event "
+          + event);
+    }
+
+  }
+
+  /**
+   * What the cockpit shows about the user task "Assess risk". The task belongs to the risk team,
+   * so the candidate group is {@code RISK_TEAM} and nobody is assigned. The cockpit sends no
+   * notification: the risk team works from its shared mailbox and gets one mail when the task
+   * opens, and two messages about one task teach people to ignore both. It is due two days after
+   * it opened.
+   *
+   * @param loanRequest The loan request.
+   * @param details     What the BPMS reported, to be completed here.
+   * @return The details to report.
+   */
+  @UserTaskDetailsProvider(taskDefinition = "assessRisk")
+  public UserTaskDetails assessRiskDetails(
+      final Aggregate loanRequest,
+      final PrefilledUserTaskDetails details) {
+
+    details.setInitiator(loanRequest.getLastActionBy());
+    details.setCandidateGroups(List.of(Groups.RISK_TEAM));
+    details.setDueDate(OffsetDateTime
+        .now(clock)
+        .plus(properties.assessRiskWithin()));
+    details.setNotificationDelivery(NotificationDelivery.SUPPRESS);
+    details.setTitle(CaseTitle.assessRisk(loanRequest));
+    details.setDetails(taskColumns(loanRequest));
+
+    return details;
 
   }
 

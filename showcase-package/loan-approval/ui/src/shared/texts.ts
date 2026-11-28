@@ -669,3 +669,142 @@ export type CaseTexts = (typeof caseTexts)['en'];
  */
 export const caseTextsOf = (language: string | undefined): CaseTexts =>
   (caseTexts[language as Language] ?? caseTexts.en) as CaseTexts;
+
+const assessRiskTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The loan request',
+    loanRequest: 'Loan request',
+    customer: 'Customer',
+    amount: 'Amount',
+    term: 'Term',
+    months: 'months',
+    purpose: 'Purpose',
+    score: 'Credit score',
+    riskClass: 'Risk class',
+    documents: 'Documents',
+    documentType: 'Document type',
+    archiveReference: 'Reference in the document archive',
+    result: 'Result of the check',
+    notChecked: 'Not checked',
+    accepted: 'Accepted',
+    rejected: 'Rejected',
+    recommendation: 'Recommendation',
+    approve: 'Approve',
+    reject: 'Reject',
+    collateral: 'Collateral',
+    collateralHint: 'At most 500 characters',
+    collateralRequiredForHigh: 'A loan of the risk class High needs collateral.',
+    comment: 'Comment',
+    commentHint: 'Required, at most 1,000 characters',
+    save: 'Save',
+    complete: 'Complete',
+    saved: 'The draft is saved.',
+    completedNotification: 'The risk assessment is recorded.',
+    completed: 'This task is completed.',
+    riskClasses: {
+      LOW: 'Low',
+      MEDIUM: 'Medium',
+      HIGH: 'High',
+      REJECT: 'Reject',
+    } as Record<string, string>,
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Identity document',
+      PROOF_OF_INCOME: 'Proof of income',
+      BANK_STATEMENTS: 'Bank statements',
+      COLLATERAL_DOCUMENT: 'Collateral document',
+    } as Record<string, string>,
+    reasons: {
+      UNREADABLE: 'Unreadable',
+      EXPIRED: 'Expired',
+      WRONG_PERSON: 'Wrong person',
+      INCOMPLETE: 'Incomplete',
+      OTHER: 'Other',
+    } as Record<string, string>,
+    problems: {
+      recommendation: 'Choose approve or reject.',
+      collateral: 'A loan of the risk class High needs collateral.',
+      comment: 'The comment is required.',
+      tooLong: {
+        collateral: 'The collateral is too long.',
+        comment: 'The comment is too long.',
+      },
+    },
+    notAllowed: 'Only the risk team works on this task.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Der Kreditantrag',
+    loanRequest: 'Kreditantrag',
+    customer: 'Kunde',
+    amount: 'Betrag',
+    term: 'Laufzeit',
+    months: 'Monate',
+    purpose: 'Verwendungszweck',
+    score: 'Bonitätsscore',
+    riskClass: 'Risikoklasse',
+    documents: 'Unterlagen',
+    documentType: 'Art der Unterlage',
+    archiveReference: 'Nummer im Dokumentenarchiv',
+    result: 'Ergebnis der Prüfung',
+    notChecked: 'Nicht geprüft',
+    accepted: 'Angenommen',
+    rejected: 'Abgelehnt',
+    recommendation: 'Empfehlung',
+    approve: 'Genehmigen',
+    reject: 'Ablehnen',
+    collateral: 'Sicherheiten',
+    collateralHint: 'Höchstens 500 Zeichen',
+    collateralRequiredForHigh: 'Ein Kredit der Risikoklasse Hoch braucht Sicherheiten.',
+    comment: 'Kommentar',
+    commentHint: 'Pflichtfeld, höchstens 1.000 Zeichen',
+    save: 'Speichern',
+    complete: 'Abschließen',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Die Risikobewertung ist festgehalten.',
+    completed: 'Diese Aufgabe ist erledigt.',
+    riskClasses: {
+      LOW: 'Niedrig',
+      MEDIUM: 'Mittel',
+      HIGH: 'Hoch',
+      REJECT: 'Ablehnung',
+    } as Record<string, string>,
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Ausweis',
+      PROOF_OF_INCOME: 'Einkommensnachweis',
+      BANK_STATEMENTS: 'Kontoauszüge',
+      COLLATERAL_DOCUMENT: 'Sicherheitenunterlage',
+    } as Record<string, string>,
+    reasons: {
+      UNREADABLE: 'Unleserlich',
+      EXPIRED: 'Abgelaufen',
+      WRONG_PERSON: 'Falsche Person',
+      INCOMPLETE: 'Unvollständig',
+      OTHER: 'Sonstiges',
+    } as Record<string, string>,
+    problems: {
+      recommendation: 'Wählen Sie Genehmigen oder Ablehnen.',
+      collateral: 'Ein Kredit der Risikoklasse Hoch braucht Sicherheiten.',
+      comment: 'Der Kommentar ist ein Pflichtfeld.',
+      tooLong: {
+        collateral: 'Die Sicherheiten sind zu lang.',
+        comment: 'Der Kommentar ist zu lang.',
+      },
+    },
+    notAllowed: 'Nur das Risikoteam bearbeitet diese Aufgabe.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type AssessRiskTexts = (typeof assessRiskTexts)['en'];
+
+/**
+ * The texts of the form "Assess risk" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const assessRiskTextsOf = (language: string | undefined): AssessRiskTexts =>
+  (assessRiskTexts[language as Language] ?? assessRiskTexts.en) as AssessRiskTexts;

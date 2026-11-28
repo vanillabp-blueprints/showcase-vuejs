@@ -18,6 +18,9 @@ public enum LoanRequestStatus {
   /** The loan request waits for the score of its credit check. */
   CREDIT_CHECK("Credit check", "Bonitätsprüfung"),
 
+  /** The risk team assesses the risk of a loan of the class medium or high. */
+  RISK_ASSESSMENT("Risk assessment", "Risikobewertung"),
+
   /** The loan request waits for the next publication of the interest rates by treasury. */
   WAITING_FOR_INTEREST_RATES("Waiting for interest rates", "Warten auf Zinssätze"),
 
