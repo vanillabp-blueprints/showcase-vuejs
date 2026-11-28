@@ -421,7 +421,7 @@ class AssessRiskIT extends ScenarioTest {
     assertThat(done.data()).isEqualTo(new AssessRiskTaskData(
         com.acme.bank.loanapproval.model.Recommendation.APPROVE, "A guarantor", "Stable income"));
     awaitAggregate(loanRequests, assessment.number(),
-        found -> found.getStatus() == LoanRequestStatus.WAITING_FOR_INTEREST_RATES);
+        found -> found.getStatus() == LoanRequestStatus.WAITING_FOR_APPROVAL);
     assertThat(letterOf(assessment.number() + "-RISK_TEAM_NEW_ASSESSMENT").timesSent()).isEqualTo(1);
 
   }

@@ -18,6 +18,9 @@ public final class Groups {
   /** The risk team rates customers and assesses the risk of loans. */
   public static final String RISK_TEAM = "RISK_TEAM";
 
+  /** Approvers approve or reject loans. */
+  public static final String APPROVERS = "APPROVERS";
+
   /** The risk managers look at credit checks and portfolio reviews. */
   public static final String RISK_MANAGERS = "RISK_MANAGERS";
 

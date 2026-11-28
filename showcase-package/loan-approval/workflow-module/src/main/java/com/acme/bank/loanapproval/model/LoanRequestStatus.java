@@ -21,6 +21,9 @@ public enum LoanRequestStatus {
   /** The risk team assesses the risk of a loan of the class medium or high. */
   RISK_ASSESSMENT("Risk assessment", "Risikobewertung"),
 
+  /** The task "Approve loan" is open: an approver decides. */
+  WAITING_FOR_APPROVAL("Waiting for approval", "Warten auf Genehmigung"),
+
   /** The loan request waits for the next publication of the interest rates by treasury. */
   WAITING_FOR_INTEREST_RATES("Waiting for interest rates", "Warten auf Zinssätze"),
 

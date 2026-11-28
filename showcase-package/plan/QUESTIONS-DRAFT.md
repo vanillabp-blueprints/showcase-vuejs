@@ -607,3 +607,35 @@ Date: 2026-11-28
 Default taken: the throw event "Very large loan" in the section and the non-interrupting boundary event on the section use the same escalation, with the code `veryLargeLoan` (an engine attribute, the business content is the model's). The path "Inform head of lending" leads to the end event "Head of lending informed", which ends only that path: "Assess risk" and the rest of the case go on. The flow "yes" of "Very large loan?" now passes the throw event before the join. The mail is not sent for a loan below 100,000.00 EUR, and a very large loan is always of the risk class HIGH or REJECT in practice, but the module does not depend on it.
 Why this default: the engines match throw and catch by the code; the model has none, the requirement says the assessment goes on at the same time.
 Answer: open
+
+## ASK-077 Four eyes: the analyst and the requester are excluded in the cockpit and refused by the module
+
+Story: S18
+Date: 2026-11-28
+Default taken: "the person who assessed the risk" is the user who completed the task "Assess risk" of this loan request, and "the person who requested it" is the user who requested the loan request (`requestedBy`). The details of the task "Approve loan" name both as excluded candidate users, so the cockpit does not offer the task to them. The module enforces the rule itself, for every endpoint of the form: both of them get the form read only (`readOnly: true`, everything shown, a note, no buttons), and "Save" and "Complete" answer 403 and change nothing. Somebody who is not in `APPROVERS` gets 403 on every endpoint, also for reading. The excluded users are fixed when the task opens; the module checks again at each call, with the data of that moment. A user who is both analyst and requester is listed once. A loan request without an assessment (a path the model does not have) excludes only the requester.
+Why this default: 11.4 gives the rule and its two effects (not offered, read only, refused) and leaves open who counts as the person who did the assessment, when the list is made, and what a draft does.
+Answer: open
+
+## ASK-078 The task "Approve loan" is due at the end of the promised answer date, in the time zone of the bank
+
+Story: S18
+Date: 2026-11-28
+Default taken: the due date is the promised answer date at 23:59:59 in the time zone of the bank's business day (`loan-approval.payout-run-zone`, default `Europe/Vienna`), sent as a point in time. The notification is forced (`NotificationDelivery.FORCE`): every approver is notified, whatever their settings say. The title names the amount, the customer and the date: "Approve 25,000.00 EUR for Jane Roe by 24 Nov 2026", "25.000,00 EUR für Jane Roe bis 24.11.2026 genehmigen" (English `d MMM yyyy`, German `dd.MM.yyyy`). The columns are those of the other loan request tasks. The status "Waiting for approval" ("Warten auf Genehmigung") is set when the task opens.
+Why this default: 11.2 says "due: the promised answer date" and the model has a date, not a point in time; the end of that day is the latest moment which still keeps the promise. The zone is the one the module already uses for business days; the German word is the requirement's title.
+Answer: open
+
+## ASK-079 Decision, reason and the letter of the approval step
+
+Story: S18
+Date: 2026-11-28
+Default taken: a missing decision is `decision: MISSING`; a rejection without a reason (blank counts as none) is `reason: MISSING`; a reason longer than 1,000 characters is `reason: TOO_LONG`, also for an approval (all 400 with the list of the wrong fields, the task stays open). The reason is stripped, a blank one is stored as nothing, and it stays on the row of the task with the decision and who completed it. The letter `LOAN_REJECTED` carries the reason code `NOT_APPROVED` only, not the text of the reason. A recommendation `Reject` of the analyst forces nothing: the approver decides. The form shows the assessment (recommendation, collateral, comment, who) read only.
+Why this default: 11.3 names the rules and the length limit; 5.2 and AC-24 name the letter and its code but not what the letter says about the reason, and a free text of an internal approver is not written to the customer.
+Answer: open
+
+## ASK-080 A decision which is missing is a rejection, and "Approved?" reads the aggregate
+
+Story: S18
+Date: 2026-11-28
+Default taken: the flow "yes" of "Approved?" has the condition `approved`, a property of the aggregate which is true only after an approval was completed. The flow "no" is the default flow and leads to "Send rejection letter", so a decision which is missing commits to nothing. The reason of the letter is `NOT_APPROVED` when the approver rejected and stays `CREDIT_SCORE_TOO_LOW` otherwise. The flow out of "Assess risk" now leads to "Approve loan" (it led to the join), the flow "yes" leads to the join "Gw_J1" and from there to "Partner share needed?", as before. A very large loan which was approved still ends at the temporary end of the partner banks until that part exists.
+Why this default: the requirement names the gateway and the letter but no rule for a missing value beyond section 4; the full model gives the flows.
+Answer: open

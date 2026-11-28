@@ -11,6 +11,9 @@
 import { client, LoanApprovalApi } from '@loan-approval-client';
 
 export type {
+  ApprovalDecision,
+  ApproveLoanForm,
+  ApproveLoanInput,
   AssessRiskForm,
   AssessRiskInput,
   CallCustomerForm,

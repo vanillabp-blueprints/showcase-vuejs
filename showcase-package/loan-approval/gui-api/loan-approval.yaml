@@ -15,7 +15,9 @@ info:
     user task 'Check contract' calls 'getCheckContractForm', 'saveCheckContractDraft' and
     'completeCheckContract'; 'openCheckContract' names its task. The form of the user task 'Assess risk'
     calls 'getAssessRiskForm', 'saveAssessRiskDraft' and 'completeAssessRisk' (the risk team);
-    'openAssessRisk' names its task.
+    'openAssessRisk' names its task. The form of the user task 'Approve loan' calls
+    'getApproveLoanForm', 'saveApproveLoanDraft' and 'completeApproveLoan' (the approvers, not the person who
+    assessed the risk of the loan and not the person who requested it); 'openApproveLoan' names its task.
   version: 1.0.0
 servers:
   - url: http://localhost:8090
@@ -623,6 +625,112 @@ paths:
           description: The user is not in the risk team
         '404':
           description: The task is not open on this loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/approve-loan:
+    get:
+      tags:
+        - loan-approval
+      operationId: openApproveLoan
+      summary: Names the open user task 'Approve loan' of a loan request
+      description: >
+        The form of the task needs its id, which the BPMS gave it. The process driver asks for it,
+        and so does a link from a case page which has no task id at hand.
+      parameters:
+        - name: loanRequestNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The open task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenTask'
+        '403':
+          description: The user is not an approver
+        '404':
+          description: The loan request has no open task 'Approve loan'
+  /loan-approval/api/loan-requests/{loanRequestNumber}/approve-loan/{taskId}:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    get:
+      tags:
+        - loan-approval
+      operationId: getApproveLoanForm
+      summary: What the form of the user task 'Approve loan' shows
+      description: >
+        The case data, the risk assessment with who did it, and the draft somebody saved before. The
+        answer says whether the form is read only for this user: the person who assessed the risk of
+        the loan and the person who requested it may read the task and may not decide it.
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveLoanForm'
+        '403':
+          description: The user is not an approver
+        '404':
+          description: The task is not open on this loan request
+    put:
+      tags:
+        - loan-approval
+      operationId: saveApproveLoanDraft
+      summary: Keeps what the form holds, without completing the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveLoanInput'
+      responses:
+        '204':
+          description: The draft is kept with the task
+        '403':
+          description: The user is not an approver, or assessed the risk of this loan, or requested it
+        '404':
+          description: The task is not open on this loan request
+    post:
+      tags:
+        - loan-approval
+      operationId: completeApproveLoan
+      summary: The approver decided. Completes the task.
+      description: >
+        The decision is required, and so is the reason for a rejection. The answer 400 names every
+        wrong field, and the task stays open. Four eyes: the answer 403 comes to the person who
+        assessed the risk of this loan and to the person who requested it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveLoanInput'
+      responses:
+        '204':
+          description: The task is completed
+        '400':
+          description: An entry is missing or too long, so the task stays open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not an approver, or assessed the risk of this loan, or requested it
+        '404':
+          description: The task is not open on this loan request
   /loan-approval/api/credit-checks/{creditCheckNumber}:
     get:
       tags:
@@ -1064,6 +1172,73 @@ components:
         comment:
           type: string
           description: Required, at most 1000 characters
+    ApprovalDecision:
+      type: string
+      enum:
+        - APPROVE
+        - REJECT
+    ApproveLoanForm:
+      type: object
+      required:
+        - loanRequestNumber
+        - customerName
+        - amount
+        - termMonths
+        - purpose
+        - score
+        - riskClass
+        - documents
+        - readOnly
+      properties:
+        loanRequestNumber:
+          type: string
+        customerName:
+          type: string
+        amount:
+          type: number
+        termMonths:
+          type: integer
+        purpose:
+          type: string
+        score:
+          type: integer
+          description: The credit score from 0 to 1000
+        riskClass:
+          $ref: '#/components/schemas/RiskClass'
+        documents:
+          type: array
+          description: The documents with the results of their checks
+          items:
+            $ref: '#/components/schemas/CaseDocument'
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        collateral:
+          type: string
+          description: The collateral of the risk assessment, read only
+        comment:
+          type: string
+          description: The comment of the risk assessment, read only
+        assessedBy:
+          type: string
+          description: The user who assessed the risk
+        readOnly:
+          type: boolean
+          description: >
+            True for the user who assessed the risk of this loan and for the user who requested it
+            (four eyes). The form shows everything and no buttons.
+        decision:
+          $ref: '#/components/schemas/ApprovalDecision'
+        reason:
+          type: string
+          description: The draft of the reason, at most 1000 characters
+    ApproveLoanInput:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/ApprovalDecision'
+        reason:
+          type: string
+          description: Optional for APPROVE, required for REJECT, at most 1000 characters
     CheckDocumentInput:
       type: object
       properties:

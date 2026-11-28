@@ -4,7 +4,7 @@ import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
 import { workflowPage } from '../src/data/workflow-page';
-import { ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -69,6 +69,15 @@ describe('the data entry UserTaskForm', () => {
     });
     expect(RATE_MANUALLY_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-credit-check--rate-customer-manually--form$/);
     expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'rateCustomerManually' })).toBeUndefined();
+  });
+
+  it('names the form of "Approve loan" for the loan request', () => {
+    expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'approveLoan' })).toEqual({
+      entry: 'ApproveLoanForm',
+      element: APPROVE_LOAN_ELEMENT,
+    });
+    expect(APPROVE_LOAN_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--approve-loan--form$/);
+    expect(userTaskForm({ bpmnProcessId: 'document_check', taskDefinition: 'approveLoan' })).toBeUndefined();
   });
 
   it('names the form of "Assess risk" for the loan request', () => {

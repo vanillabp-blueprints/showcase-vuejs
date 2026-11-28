@@ -22,6 +22,7 @@
       "@call-customer/*": ["./src/call-customer/*"],
       "@check-document/*": ["./src/check-document/*"],
       "@check-contract/*": ["./src/check-contract/*"],
+      "@approve-loan/*": ["./src/approve-loan/*"],
       "@assess-risk/*": ["./src/assess-risk/*"],
       "@rate-manually/*": ["./src/rate-manually/*"],
       "@credit-check-page/*": ["./src/credit-check-page/*"],

@@ -3,6 +3,7 @@ import { createApp, h } from 'vue';
 import ActionsArea from '@case-page/ActionsArea.vue';
 import AllArea from '@case-page/AllArea.vue';
 import InformationArea from '@case-page/InformationArea.vue';
+import ApproveLoanForm from '@approve-loan/ApproveLoanForm.vue';
 import AssessRiskForm from '@assess-risk/AssessRiskForm.vue';
 import CallCustomerForm from '@call-customer/CallCustomerForm.vue';
 import CreditCheckAllArea from '@credit-check-page/CreditCheckAllArea.vue';
@@ -15,7 +16,7 @@ import { userTaskForm } from '@data/user-task-form';
 import { workflowPage } from '@data/workflow-page';
 import { userTaskListColumns } from '@data/user-task-list';
 import { workflowListColumns } from '@data/workflow-list';
-import { ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
+import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
 import { STYLE } from '@shared';
 import RequestLoanButton from '@start-form/RequestLoanButton.vue';
 import RequestLoanForm from '@start-form/RequestLoanForm.vue';
@@ -31,6 +32,7 @@ const components = {
   [CHECK_DOCUMENT_ELEMENT]: CheckDocumentForm,
   [CHECK_CONTRACT_ELEMENT]: CheckContractForm,
   [ASSESS_RISK_ELEMENT]: AssessRiskForm,
+  [APPROVE_LOAN_ELEMENT]: ApproveLoanForm,
   [RATE_MANUALLY_ELEMENT]: RateManuallyForm,
   [CREDIT_CHECK_PAGE_ELEMENTS.all]: CreditCheckAllArea,
   [CREDIT_CHECK_PAGE_ELEMENTS.information]: CreditCheckInformationArea,

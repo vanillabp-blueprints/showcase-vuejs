@@ -2,6 +2,7 @@ package com.acme.bank.loanapproval;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
 
@@ -17,6 +18,10 @@ final class CaseTitle {
   private static final Locale ENGLISH = Locale.ENGLISH;
 
   private static final Locale GERMAN = Locale.GERMANY;
+
+  private static final DateTimeFormatter ENGLISH_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", ENGLISH);
+
+  private static final DateTimeFormatter GERMAN_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy", GERMAN);
 
   private CaseTitle() {
   }
@@ -119,6 +124,24 @@ final class CaseTitle {
         "en", "Assess the risk of " + amount(loanRequest.getAmount(), ENGLISH) + " for " + loanRequest.customerName(),
         "de", "Risiko von " + amount(loanRequest.getAmount(), GERMAN) + " für " + loanRequest.customerName()
             + " bewerten");
+
+  }
+
+  /**
+   * The title of the user task "Approve loan", for example "Approve 25,000.00 EUR for Jane Roe by 24 Nov 2026".
+   *
+   * @param loanRequest The loan request.
+   * @return The title per language code.
+   */
+  static Map<String, String> approveLoan(
+      final Aggregate loanRequest) {
+
+    final var promised = loanRequest.getPromisedAnswerDate();
+    return Map.of(
+        "en", "Approve " + amount(loanRequest.getAmount(), ENGLISH) + " for " + loanRequest.customerName() + " by "
+            + promised.format(ENGLISH_DATE),
+        "de", amount(loanRequest.getAmount(), GERMAN) + " für " + loanRequest.customerName() + " bis "
+            + promised.format(GERMAN_DATE) + " genehmigen");
 
   }
 

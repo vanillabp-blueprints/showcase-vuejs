@@ -1,6 +1,7 @@
 package com.acme.bank.loanapproval;
 
 import java.time.Clock;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -101,6 +102,9 @@ public class WorkflowTaskHandler {
 
   @Autowired
   private RiskAssessmentService riskAssessments;
+
+  @Autowired
+  private ApprovalService approvals;
 
   @Autowired
   private LoanApprovalProperties properties;
@@ -390,6 +394,64 @@ public class WorkflowTaskHandler {
         .plus(properties.assessRiskWithin()));
     details.setNotificationDelivery(NotificationDelivery.SUPPRESS);
     details.setTitle(CaseTitle.assessRisk(loanRequest));
+    details.setDetails(taskColumns(loanRequest));
+
+    return details;
+
+  }
+
+  /**
+   * The BPMS opens the user task "Approve loan", and may take it away again. The business code adds
+   * a row for the task on {@code CREATED} and marks it on {@code CANCELED}. Returning does not
+   * complete the task: the form does, through {@link ApiController}.
+   *
+   * @param loanRequest The loan request.
+   * @param taskId      The id the BPMS gave the user task.
+   * @param event       Whether the task was created or canceled.
+   */
+  @WorkflowTask
+  public void approveLoan(
+      final Aggregate loanRequest,
+      @TaskId final String taskId,
+      @TaskEvent final TaskEvent.Event event) {
+
+    switch (event) {
+      case CREATED -> approvals.approveLoanOpened(loanRequest, taskId);
+      case CANCELED -> loanApproval.taskCanceled(loanRequest, taskId);
+      default -> throw new IllegalStateException("The user task 'Approve loan' of loan request '"
+          + loanRequest.getLoanRequestNumber()
+          + "' got the event "
+          + event);
+    }
+
+  }
+
+  /**
+   * What the cockpit shows about the user task "Approve loan". The task belongs to the approvers,
+   * so the candidate group is {@code APPROVERS} and nobody is assigned. Four eyes: the analyst who
+   * assessed the risk of this loan and the user who requested it are excluded, so the cockpit does
+   * not offer the task to them. The task is due on the promised answer date, at the end of that day
+   * in the time zone of the bank. Every approver is notified, whatever their own settings say.
+   *
+   * @param loanRequest The loan request.
+   * @param details     What the BPMS reported, to be completed here.
+   * @return The details to report.
+   */
+  @UserTaskDetailsProvider(taskDefinition = "approveLoan")
+  public UserTaskDetails approveLoanDetails(
+      final Aggregate loanRequest,
+      final PrefilledUserTaskDetails details) {
+
+    details.setInitiator(loanRequest.getLastActionBy());
+    details.setCandidateGroups(List.of(Groups.APPROVERS));
+    details.setExcludedCandidateUsers(approvals.excludedFromApproving(loanRequest));
+    details.setDueDate(loanRequest
+        .getPromisedAnswerDate()
+        .atTime(LocalTime.of(23, 59, 59))
+        .atZone(properties.payoutRunZone())
+        .toOffsetDateTime());
+    details.setNotificationDelivery(NotificationDelivery.FORCE);
+    details.setTitle(CaseTitle.approveLoan(loanRequest));
     details.setDetails(taskColumns(loanRequest));
 
     return details;

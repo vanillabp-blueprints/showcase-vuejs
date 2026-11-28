@@ -19,7 +19,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @JsonSubTypes.Type(value = CheckDocumentTaskData.class, name = "checkDocument"),
     @JsonSubTypes.Type(value = CheckContractTaskData.class, name = "checkContract"),
     @JsonSubTypes.Type(value = RateManuallyTaskData.class, name = "rateCustomerManually"),
-    @JsonSubTypes.Type(value = AssessRiskTaskData.class, name = "assessRisk")
+    @JsonSubTypes.Type(value = AssessRiskTaskData.class, name = "assessRisk"),
+    @JsonSubTypes.Type(value = ApproveLoanTaskData.class, name = "approveLoan")
 })
 public interface TaskData {
 }

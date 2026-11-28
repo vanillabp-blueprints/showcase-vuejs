@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import java.util.Optional;
 
 import org.hibernate.annotations.DynamicUpdate;
 
+import com.acme.bank.loanapproval.model.usertask.AssessRiskTaskData;
 import com.acme.bank.loanapproval.model.usertask.CheckDocumentTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
 
@@ -185,6 +187,12 @@ public class Aggregate {
   @Enumerated(EnumType.STRING)
   private RiskClass riskClass;
 
+  /**
+   * What the approver decided: true for approved, false for rejected. Empty until "Approve loan"
+   * is completed, and a decision which is empty is no approval.
+   */
+  private Boolean approvalGranted;
+
   /** The publication of treasury whose rate priced the offer. Empty until the offer is prepared. */
   private String ratesPublicationId;
 
@@ -279,15 +287,61 @@ public class Aggregate {
 
   /**
    * Why the letter of rejection is sent: what the task "Send rejection letter" brings along as its
-   * parameter {@code reason}. The loan request is rejected on this path because the decision
-   * table gave the class {@code REJECT}, or gave nothing at all, so the score is too low.
+   * parameter {@code reason}. The approver rejected the loan: {@code NOT_APPROVED}. Otherwise the
+   * loan request is rejected on this path because the decision table gave the class {@code REJECT},
+   * or gave nothing at all, so the score is too low.
    *
    * @return The name of the reason.
    */
   @SyncWithBPMS
   public String getRejectionReason() {
 
-    return LoanRejectionReason.CREDIT_SCORE_TOO_LOW.name();
+    return Boolean.FALSE.equals(approvalGranted)
+        ? LoanRejectionReason.NOT_APPROVED.name()
+        : LoanRejectionReason.CREDIT_SCORE_TOO_LOW.name();
+
+  }
+
+  /**
+   * What the gateway "Approved?" asks. A loan request whose approver has not decided counts as
+   * not approved, because a value which is missing leads to the path which spends nothing and
+   * commits to nothing.
+   *
+   * @return True if the approver approved the loan.
+   */
+  @SyncWithBPMS
+  public boolean isApproved() {
+
+    return Boolean.TRUE.equals(approvalGranted);
+
+  }
+
+  /**
+   * Keeps what the approver decided.
+   *
+   * @param approved True if the approver approved the loan, false if the approver rejected it.
+   */
+  public void takeApproval(
+      final boolean approved) {
+
+    approvalGranted = approved;
+
+  }
+
+  /**
+   * The user who completed the task "Assess risk" of this loan request: the person who must not
+   * approve it. Reads the tasks, so call it inside a transaction.
+   *
+   * @return The task of the risk assessment, or nothing if nobody completed one.
+   */
+  public Optional<Task> completedAssessment() {
+
+    return tasks
+        .values()
+        .stream()
+        .filter(task -> task.holds(AssessRiskTaskData.class))
+        .filter(task -> task.getCompletedBy() != null)
+        .max(Comparator.comparing(Task::getCompletedAt));
 
   }
 

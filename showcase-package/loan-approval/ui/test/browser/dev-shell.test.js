@@ -1039,7 +1039,7 @@ describe('the form of the task "Assess risk" in the dev shell', () => {
 
     await bob.getByTestId('completed').waitFor();
     await bob.locator('.v-snackbar', { hasText: 'The risk assessment is recorded' }).waitFor();
-    await awaitStatus(bob, number, 'Waiting for interest rates');
+    await awaitStatus(bob, number, 'Waiting for approval');
     await bob.close();
   });
 
@@ -1067,5 +1067,106 @@ describe('the form of the task "Assess risk" in the dev shell', () => {
     assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the risk team works on this task.');
     assert.equal(await alice.getByTestId('customer-name').count(), 0);
     await alice.close();
+  });
+});
+
+/**
+ * Brings the loan request of Mark Medium to the task "Approve loan": carol, who is in the risk team
+ * and among the approvers, assesses the risk. Her page is returned.
+ */
+async function loanWithApprovalToDecide() {
+  const { number, taskId, bob } = await loanWithRiskToAssess();
+  await bob.close();
+  const carol = await openAs('carol');
+  const assessed = await carol.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/assess-risk/${taskId}`, {
+    data: { recommendation: 'APPROVE', collateral: 'A mortgage on the flat', comment: 'Stable income' },
+  });
+  assert.equal(assessed.status(), 204);
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const answer = await carol.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/approve-loan`);
+    if (answer.ok()) return { number, taskId: (await answer.json()).taskId, carol };
+    await carol.waitForTimeout(500);
+  }
+  throw new Error(`the loan request ${number} has no open task "Approve loan"`);
+}
+
+describe('the form of the task "Approve loan" in the dev shell', () => {
+  it('AC-22 carol assessed the risk: the form is read only without buttons, and the application refuses her; dave approves', async () => {
+    const { number, taskId, carol } = await loanWithApprovalToDecide();
+    assert.equal((await caseOf(number)).details.status.en, 'Waiting for approval');
+
+    await carol.goto(`${devShell}/tasks/${taskId}`);
+    await carol.getByTestId('approve-loan').waitFor();
+    await carol.getByTestId('four-eyes').waitFor();
+    assert.equal(await carol.getByTestId('customer-name').textContent(), 'Mark Medium');
+    assert.equal(await carol.getByTestId('assessed-by').textContent(), 'carol');
+    assert.equal(await carol.getByTestId('recommendation').textContent(), 'Approve');
+    assert.equal(await carol.getByTestId('collateral').textContent(), 'A mortgage on the flat');
+    assert.equal(await carol.getByTestId('assessment-comment').textContent(), 'Stable income');
+    assert.equal(await carol.getByTestId('complete').count(), 0);
+    const refused = await carol.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/approve-loan/${taskId}`, { data: { decision: 'APPROVE' } });
+    assert.equal(refused.status(), 403);
+    await carol.close();
+
+    const dave = await openAs('dave');
+    await dave.goto(`${devShell}/tasks/${taskId}`);
+    await dave.getByTestId('approve-loan').waitFor();
+    await dave.getByTestId('complete').waitFor();
+    assert.equal(await dave.getByTestId('four-eyes').count(), 0);
+    assert.equal(await dave.getByTestId('complete').isDisabled(), true, 'a decision is needed');
+    await dave.getByTestId('decision-approve').check();
+    await dave.getByTestId('complete').click();
+    await dave.getByTestId('completed').waitFor();
+    await dave.locator('.v-snackbar', { hasText: 'The decision is recorded' }).waitFor();
+    await awaitStatus(dave, number, 'Waiting for interest rates');
+    await dave.close();
+  });
+
+  it('AC-24 dave rejects with a reason: the case ends as Rejected', async () => {
+    const { number, taskId, carol } = await loanWithApprovalToDecide();
+    await carol.close();
+    const dave = await openAs('dave');
+    await dave.goto(`${devShell}/tasks/${taskId}`);
+    await dave.getByTestId('decision-reject').waitFor();
+    await dave.getByTestId('decision-reject').check();
+    assert.equal(await dave.getByTestId('complete').isDisabled(), true, 'a rejection needs a reason');
+    await dave.getByTestId('reason').fill('Too risky');
+    await dave.getByTestId('save').click();
+    await dave.getByTestId('saved').waitFor();
+    await dave.goto(`${devShell}/tasks/${taskId}`);
+    await dave.getByTestId('reason').waitFor();
+    assert.equal(await dave.getByTestId('reason').inputValue(), 'Too risky', 'the draft is back');
+    await dave.getByTestId('complete').click();
+    await dave.getByTestId('completed').waitFor();
+
+    await awaitStatus(dave, number, 'Rejected');
+    assert.ok((await caseOf(number)).endedAt, 'the case ended');
+    await dave.close();
+  });
+
+  it('shows the form in German when the user chooses German', async () => {
+    const { taskId, carol } = await loanWithApprovalToDecide();
+    await carol.close();
+    const dave = await openAs('dave');
+    await dave.goto(`${devShell}/tasks/${taskId}`);
+    await dave.getByTestId('approve-loan').waitFor();
+    await dave.locator('.dev-shell-language').click();
+    await dave.getByRole('option', { name: 'Deutsch' }).click();
+
+    await dave.getByTestId('complete').getByText('Abschließen').waitFor();
+    assert.equal(await dave.getByTestId('amount').textContent(), '25.000,00 EUR');
+    assert.equal(await dave.getByTestId('recommendation').textContent(), 'Genehmigen');
+    assert.equal(await dave.getByTestId('save').textContent(), 'Speichern');
+    await dave.close();
+  });
+
+  it('11.2 only the approvers: a member of the risk team who is no approver gets the note and no loan data', async () => {
+    const { taskId, carol } = await loanWithApprovalToDecide();
+    await carol.close();
+    const bob = await openAs('bob');
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await bob.getByTestId('customer-name').count(), 0);
+    await bob.close();
   });
 });

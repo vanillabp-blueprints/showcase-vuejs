@@ -33,6 +33,7 @@ export default defineConfig({
       '@call-customer': fileURLToPath(new URL('./src/call-customer', import.meta.url)),
       '@check-document': fileURLToPath(new URL('./src/check-document', import.meta.url)),
       '@check-contract': fileURLToPath(new URL('./src/check-contract', import.meta.url)),
+      '@approve-loan': fileURLToPath(new URL('./src/approve-loan', import.meta.url)),
       '@assess-risk': fileURLToPath(new URL('./src/assess-risk', import.meta.url)),
       '@rate-manually': fileURLToPath(new URL('./src/rate-manually', import.meta.url)),
       '@credit-check-page': fileURLToPath(new URL('./src/credit-check-page', import.meta.url)),

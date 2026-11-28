@@ -73,7 +73,7 @@
     </bpmn:exclusiveGateway>
     <bpmn:exclusiveGateway id="Gw_J1">
       <bpmn:incoming>F15</bpmn:incoming>
-      <bpmn:incoming>F20</bpmn:incoming>
+      <bpmn:incoming>F22</bpmn:incoming>
       <bpmn:outgoing>F25</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <!-- Very large loans (100,000.00 EUR or more) need a partner bank. A value which is missing takes the flow "no". -->
@@ -275,6 +275,21 @@
     <bpmn:endEvent id="End_HeadOfLendingInformed" name="Head of lending informed">
       <bpmn:incoming>F19</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:userTask id="Task_ApproveLoan" name="Approve loan">
+      <bpmn:documentation>An approver decides. Never the person who assessed the risk, nor the requester. Due on the promised answer date.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition externalReference="approveLoan" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>F20</bpmn:incoming>
+      <bpmn:outgoing>F21</bpmn:outgoing>
+    </bpmn:userTask>
+    <!-- A decision which is missing leads to the path which commits to nothing: reject. -->
+    <bpmn:exclusiveGateway id="Gw_Approved" name="Approved?" default="F23">
+      <bpmn:incoming>F21</bpmn:incoming>
+      <bpmn:outgoing>F22</bpmn:outgoing>
+      <bpmn:outgoing>F23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
     <bpmn:serviceTask id="Task_SendRejectionLetter" name="Send rejection letter">
       <bpmn:documentation>Letter LOAN_REJECTED to the customer, with the reason the aggregate gives as the parameter reason. The status becomes Rejected.</bpmn:documentation>
       <bpmn:extensionElements>
@@ -284,6 +299,7 @@
         </zeebe:ioMapping>
       </bpmn:extensionElements>
       <bpmn:incoming>F17</bpmn:incoming>
+      <bpmn:incoming>F23</bpmn:incoming>
       <bpmn:outgoing>F24</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:endEvent id="End_LoanRejected" name="Loan rejected">
@@ -348,7 +364,12 @@
     <bpmn:sequenceFlow id="F16" name="medium or high" sourceRef="Gw_RiskClass" targetRef="Sub_AssessRisk">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=riskClass = "MEDIUM" or riskClass = "HIGH"</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="F20" sourceRef="Sub_AssessRisk" targetRef="Gw_J1" />
+    <bpmn:sequenceFlow id="F20" sourceRef="Sub_AssessRisk" targetRef="Task_ApproveLoan" />
+    <bpmn:sequenceFlow id="F21" sourceRef="Task_ApproveLoan" targetRef="Gw_Approved" />
+    <bpmn:sequenceFlow id="F22" name="yes" sourceRef="Gw_Approved" targetRef="Gw_J1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F23" name="no" sourceRef="Gw_Approved" targetRef="Task_SendRejectionLetter" />
     <bpmn:sequenceFlow id="F18" sourceRef="Event_HeadOfLending" targetRef="Task_InformHeadOfLending" />
     <bpmn:sequenceFlow id="F19" sourceRef="Task_InformHeadOfLending" targetRef="End_HeadOfLendingInformed" />
     <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="Task_SendRejectionLetter" />
@@ -547,6 +568,15 @@
       <bpmndi:BPMNShape id="AR_End_di" bpmnElement="AR_End">
         <dc:Bounds x="1532" y="592" width="36" height="36" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ApproveLoan_di" bpmnElement="Task_ApproveLoan">
+        <dc:Bounds x="1620" y="210" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Approved_di" bpmnElement="Gw_Approved" isMarkerVisible="true">
+        <dc:Bounds x="1770" y="225" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1830" y="243" width="56" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_SendRejectionLetter_di" bpmnElement="Task_SendRejectionLetter">
         <dc:Bounds x="1015" y="180" width="100" height="80" />
       </bpmndi:BPMNShape>
@@ -693,9 +723,29 @@
       <bpmndi:BPMNEdge id="F20_di" bpmnElement="F20">
         <di:waypoint x="1580" y="610" />
         <di:waypoint x="1600" y="610" />
-        <di:waypoint x="1600" y="490" />
-        <di:waypoint x="1175" y="490" />
-        <di:waypoint x="1175" y="425" />
+        <di:waypoint x="1600" y="250" />
+        <di:waypoint x="1620" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F21_di" bpmnElement="F21">
+        <di:waypoint x="1720" y="250" />
+        <di:waypoint x="1770" y="250" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F22_di" bpmnElement="F22">
+        <di:waypoint x="1795" y="275" />
+        <di:waypoint x="1795" y="330" />
+        <di:waypoint x="1175" y="330" />
+        <di:waypoint x="1175" y="375" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1801" y="293" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F23_di" bpmnElement="F23">
+        <di:waypoint x="1795" y="225" />
+        <di:waypoint x="1795" y="200" />
+        <di:waypoint x="1115" y="200" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1801" y="203" width="15" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F16_di" bpmnElement="F16">
         <di:waypoint x="1065" y="425" />

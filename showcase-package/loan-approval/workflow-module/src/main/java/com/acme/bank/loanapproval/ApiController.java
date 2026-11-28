@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
+import com.acme.bank.loanapproval.api.server.model.ApproveLoanForm;
+import com.acme.bank.loanapproval.api.server.model.ApproveLoanInput;
 import com.acme.bank.loanapproval.api.server.model.AssessRiskForm;
 import com.acme.bank.loanapproval.api.server.model.AssessRiskInput;
 import com.acme.bank.loanapproval.api.server.model.CallAgain;
@@ -81,6 +83,9 @@ public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private RiskAssessmentService riskAssessments;
+
+  @Autowired
+  private ApprovalService approvals;
 
   @Autowired
   private CaseService cases;
@@ -445,6 +450,75 @@ public class ApiController implements LoanApprovalApi {
   }
 
   @Override
+  public OpenTask openApproveLoan(
+      final String loanRequestNumber) {
+
+    cockpit.requireMemberOf(Groups.APPROVERS);
+    return new OpenTask(approvals.openApproveLoanTask(loanRequestNumber));
+
+  }
+
+  @Override
+  public ApproveLoanForm getApproveLoanForm(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    final var user = cockpit.requireMemberOf(Groups.APPROVERS);
+    final var form = approvals.approveLoanForm(loanRequestNumber, taskId, user.id());
+    return new ApproveLoanForm(
+        form.loanRequestNumber(),
+        form.customerName(),
+        form.amount(),
+        form.termMonths(),
+        form.purpose(),
+        form.score(),
+        com.acme.bank.loanapproval.api.server.model.RiskClass.valueOf(form
+            .riskClass()
+            .name()),
+        form
+            .documents()
+            .stream()
+            .map(ApiController::caseDocumentOf)
+            .toList(),
+        form.recommendation() == null ? null : com.acme.bank.loanapproval.api.server.model.Recommendation.valueOf(form
+            .recommendation()
+            .name()),
+        form.collateral(),
+        form.comment(),
+        form.assessedBy(),
+        form.readOnly(),
+        form.decision() == null ? null : com.acme.bank.loanapproval.api.server.model.ApprovalDecision.valueOf(form
+            .decision()
+            .name()),
+        form.reason());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void saveApproveLoanDraft(
+      final String loanRequestNumber,
+      final String taskId,
+      final ApproveLoanInput input) {
+
+    final var user = cockpit.requireMemberOf(Groups.APPROVERS);
+    approvals.saveApproveLoanDraft(loanRequestNumber, taskId, entryOf(input), user.id());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void completeApproveLoan(
+      final String loanRequestNumber,
+      final String taskId,
+      final ApproveLoanInput input) {
+
+    final var approver = cockpit.requireMemberOf(Groups.APPROVERS);
+    approvals.completeApproveLoan(loanRequestNumber, taskId, entryOf(input), approver.id());
+
+  }
+
+  @Override
   public CreditCheckCase getCreditCheckCase(
       final String creditCheckNumber) {
 
@@ -521,6 +595,17 @@ public class ApiController implements LoanApprovalApi {
     final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
     creditChecks.completeRateManually(creditCheckNumber, taskId, new RateManuallyEntry(input.score(), input.source()),
         analyst.id());
+
+  }
+
+  private static ApproveLoanEntry entryOf(
+      final ApproveLoanInput input) {
+
+    return new ApproveLoanEntry(
+        input.decision() == null ? null : com.acme.bank.loanapproval.model.ApprovalDecision.valueOf(input
+            .decision()
+            .name()),
+        input.reason());
 
   }
 
@@ -606,6 +691,19 @@ public class ApiController implements LoanApprovalApi {
         .map(problem -> new Problem(problem.field(), problem.code()))
         .toList());
 
+  }
+
+  /**
+   * A user who assessed the risk of the loan or requested it, and wants to decide about it, is
+   * answered with 403.
+   *
+   * @param violation What the user tried.
+   */
+  @ExceptionHandler(FourEyesViolationException.class)
+  @ResponseStatus(HttpStatus.FORBIDDEN)
+  public void fourEyes(
+      final FourEyesViolationException violation) {
+    // The status says it all.
   }
 
   /**

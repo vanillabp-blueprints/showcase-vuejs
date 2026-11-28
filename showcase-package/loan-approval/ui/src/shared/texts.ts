@@ -808,3 +808,148 @@ export type AssessRiskTexts = (typeof assessRiskTexts)['en'];
  */
 export const assessRiskTextsOf = (language: string | undefined): AssessRiskTexts =>
   (assessRiskTexts[language as Language] ?? assessRiskTexts.en) as AssessRiskTexts;
+
+const approveLoanTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The loan request',
+    loanRequest: 'Loan request',
+    customer: 'Customer',
+    amount: 'Amount',
+    term: 'Term',
+    months: 'months',
+    purpose: 'Purpose',
+    score: 'Credit score',
+    riskClass: 'Risk class',
+    documents: 'Documents',
+    documentType: 'Document type',
+    archiveReference: 'Reference in the document archive',
+    result: 'Result of the check',
+    notChecked: 'Not checked',
+    accepted: 'Accepted',
+    rejected: 'Rejected',
+    assessment: 'Risk assessment',
+    assessedBy: 'Assessed by',
+    recommendation: 'Recommendation',
+    collateral: 'Collateral',
+    comment: 'Comment',
+    fourEyes: 'You assessed the risk of this loan or requested it, so you cannot decide about it. Another approver does.',
+    decision: 'Decision',
+    approve: 'Approve',
+    reject: 'Reject',
+    reason: 'Reason',
+    reasonHint: 'Required for a rejection, at most 1,000 characters',
+    save: 'Save',
+    complete: 'Complete',
+    saved: 'The draft is saved.',
+    completedNotification: 'The decision is recorded.',
+    completed: 'This task is completed.',
+    recommendations: {
+      APPROVE: 'Approve',
+      REJECT: 'Reject',
+    } as Record<string, string>,
+    riskClasses: {
+      LOW: 'Low',
+      MEDIUM: 'Medium',
+      HIGH: 'High',
+      REJECT: 'Reject',
+    } as Record<string, string>,
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Identity document',
+      PROOF_OF_INCOME: 'Proof of income',
+      BANK_STATEMENTS: 'Bank statements',
+      COLLATERAL_DOCUMENT: 'Collateral document',
+    } as Record<string, string>,
+    reasons: {
+      UNREADABLE: 'Unreadable',
+      EXPIRED: 'Expired',
+      WRONG_PERSON: 'Wrong person',
+      INCOMPLETE: 'Incomplete',
+      OTHER: 'Other',
+    } as Record<string, string>,
+    problems: {
+      decision: 'Choose approve or reject.',
+      reason: 'A rejection needs a reason.',
+      reasonTooLong: 'The reason is too long.',
+    },
+    notAllowed: 'Only approvers work on this task, and not the person who assessed the risk or requested the loan.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Der Kreditantrag',
+    loanRequest: 'Kreditantrag',
+    customer: 'Kunde',
+    amount: 'Betrag',
+    term: 'Laufzeit',
+    months: 'Monate',
+    purpose: 'Verwendungszweck',
+    score: 'Bonitätsscore',
+    riskClass: 'Risikoklasse',
+    documents: 'Unterlagen',
+    documentType: 'Art der Unterlage',
+    archiveReference: 'Nummer im Dokumentenarchiv',
+    result: 'Ergebnis der Prüfung',
+    notChecked: 'Nicht geprüft',
+    accepted: 'Angenommen',
+    rejected: 'Abgelehnt',
+    assessment: 'Risikobewertung',
+    assessedBy: 'Bewertet von',
+    recommendation: 'Empfehlung',
+    collateral: 'Sicherheiten',
+    comment: 'Kommentar',
+    fourEyes: 'Sie haben das Risiko dieses Kredits bewertet oder ihn beantragt und können deshalb nicht darüber entscheiden. Das tut ein anderer Genehmiger.',
+    decision: 'Entscheidung',
+    approve: 'Genehmigen',
+    reject: 'Ablehnen',
+    reason: 'Begründung',
+    reasonHint: 'Pflichtfeld bei einer Ablehnung, höchstens 1.000 Zeichen',
+    save: 'Speichern',
+    complete: 'Abschließen',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Die Entscheidung ist festgehalten.',
+    completed: 'Diese Aufgabe ist erledigt.',
+    recommendations: {
+      APPROVE: 'Genehmigen',
+      REJECT: 'Ablehnen',
+    } as Record<string, string>,
+    riskClasses: {
+      LOW: 'Niedrig',
+      MEDIUM: 'Mittel',
+      HIGH: 'Hoch',
+      REJECT: 'Ablehnung',
+    } as Record<string, string>,
+    documentTypes: {
+      IDENTITY_DOCUMENT: 'Ausweis',
+      PROOF_OF_INCOME: 'Einkommensnachweis',
+      BANK_STATEMENTS: 'Kontoauszüge',
+      COLLATERAL_DOCUMENT: 'Sicherheitenunterlage',
+    } as Record<string, string>,
+    reasons: {
+      UNREADABLE: 'Unleserlich',
+      EXPIRED: 'Abgelaufen',
+      WRONG_PERSON: 'Falsche Person',
+      INCOMPLETE: 'Unvollständig',
+      OTHER: 'Sonstiges',
+    } as Record<string, string>,
+    problems: {
+      decision: 'Wählen Sie Genehmigen oder Ablehnen.',
+      reason: 'Eine Ablehnung braucht eine Begründung.',
+      reasonTooLong: 'Die Begründung ist zu lang.',
+    },
+    notAllowed: 'Nur Genehmiger bearbeiten diese Aufgabe, nicht wer das Risiko bewertet oder den Kredit beantragt hat.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type ApproveLoanTexts = (typeof approveLoanTexts)['en'];
+
+/**
+ * The texts of the form "Approve loan" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const approveLoanTextsOf = (language: string | undefined): ApproveLoanTexts =>
+  (approveLoanTexts[language as Language] ?? approveLoanTexts.en) as ApproveLoanTexts;

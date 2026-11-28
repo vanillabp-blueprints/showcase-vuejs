@@ -4,6 +4,9 @@ package com.acme.bank.loanapproval.model;
 public enum LoanRejectionReason {
 
   /** The score of the credit check is too low: the decision table gave the class {@code REJECT}. */
-  CREDIT_SCORE_TOO_LOW
+  CREDIT_SCORE_TOO_LOW,
+
+  /** The approver rejected the loan. */
+  NOT_APPROVED
 
 }
