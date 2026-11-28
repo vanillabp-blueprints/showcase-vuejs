@@ -156,4 +156,4 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S29 | Everything is available in German | done | `sh plan/checks/S29.sh` |
 | S30 | Search finds by phone number, drafts stay private and earlier workers may still read tasks | done | `sh plan/checks/S30.sh` |
 | S31 | A tester brings a new loan request to any demo point with one action | done | `sh plan/checks/S31.sh` |
-| S32 | The service runs end to end and is documented | open | `sh plan/checks/S32.sh` |
+| S32 | The service runs end to end and is documented | done | `sh plan/checks/S32.sh` |
