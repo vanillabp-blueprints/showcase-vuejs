@@ -223,3 +223,180 @@ describe('the dialog "Start portfolio review" in the dev shell', () => {
     await page.close();
   });
 });
+
+/** What the simulated cockpit was told about a user task the last time. */
+async function lastReportOf(taskId) {
+  return (await fetch(`${simulator}/simulator-api/usertask/${taskId}/report`)).json();
+}
+
+/** The open tasks of a page, polled until the BPMS has opened one: the answer of the module, as the cockpit asks it. */
+async function reviewTaskOf(page, reviewNumber, loanAccountNumber) {
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const answer = await page.request.get(`${devShell}/wm/loan-maintenance/api/portfolio-reviews/${reviewNumber}/assess-loan-at-risk?loanAccountNumber=${loanAccountNumber}`);
+    if (answer.ok()) return (await answer.json()).taskId;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the review ${reviewNumber} has no open task "Assess loan at risk" for ${loanAccountNumber}`);
+}
+
+/**
+ * Brings the loan of Jane Roe into the register: alice requests 25,000.00 EUR, the back office
+ * accepts the three documents, treasury publishes the rates, the simulated customer signs at once,
+ * the back office checks the contract, and the loan is paid out after the withdrawal period of a few seconds.
+ * The register of loan-maintenance holds the loan then, with the score 820.
+ *
+ * @returns the loan account number of the loan
+ */
+async function paidOutLoanOfJane() {
+  const alice = await openAs('alice');
+  const created = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests`, {
+    data: {
+      requestedBy: 'alice',
+      customerNumber: 'C-100001',
+      amount: 25000,
+      termMonths: 60,
+      purpose: 'A new kitchen',
+      documents: [
+        { documentType: 'IDENTITY_DOCUMENT', archiveReference: 'ARC-1001' },
+        { documentType: 'PROOF_OF_INCOME', archiveReference: 'ARC-1002' },
+        { documentType: 'BANK_STATEMENTS', archiveReference: 'ARC-1003' },
+      ],
+    },
+  });
+  assert.equal(created.status(), 201);
+  const number = (await created.json()).loanRequestNumber;
+  let call;
+  for (let attempt = 0; attempt < 120 && !call; attempt += 1) {
+    const answer = await alice.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer`);
+    if (answer.ok()) call = (await answer.json()).taskId;
+    else await alice.waitForTimeout(500);
+  }
+  assert.equal((await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer/${call}`, { data: { creditCheckConsent: true } })).status(), 204);
+  await alice.close();
+
+  const frank = await openAs('frank');
+  let documents = [];
+  for (let attempt = 0; attempt < 120 && documents.length !== 3; attempt += 1) {
+    const answer = await frank.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents`);
+    documents = answer.ok() ? await answer.json() : [];
+    if (documents.length !== 3) await frank.waitForTimeout(500);
+  }
+  for (const task of documents) {
+    const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
+    assert.equal(answer.status(), 204);
+  }
+  const published = await fetch(`${simulator}/simulator/test-api/treasury/publications?bankUrl=${encodeURIComponent(`${applicationUrl}/api`)}`);
+  assert.ok(published.ok, 'treasury publishes the rates');
+  let contract;
+  for (let attempt = 0; attempt < 240 && !contract; attempt += 1) {
+    const answer = await frank.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-contract`);
+    if (answer.ok()) contract = (await answer.json()).taskId;
+    else {
+      // The rates may have been published before the loan request waited for them. Publish again.
+      if (attempt % 20 === 19) await fetch(`${simulator}/simulator/test-api/treasury/publications?bankUrl=${encodeURIComponent(`${applicationUrl}/api`)}`);
+      await frank.waitForTimeout(500);
+    }
+  }
+  assert.ok(contract, `the loan request ${number} has a task "Check contract"`);
+  const checked = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-contract/${contract}`, { data: { signatureMatches: true, allPagesSigned: true } });
+  assert.equal(checked.status(), 204);
+  await frank.close();
+  const paidOut = await caseOf(number);
+  assert.equal(paidOut.details.status.en, 'Paid out');
+  return paidOut.details.loanAccountNumber;
+}
+
+/** The loan of Jane Roe which the first test of the form brings into the register. The next test reviews it again. */
+let janesLoan;
+
+describe('the form of the task "Assess loan at risk" in the dev shell', () => {
+  it('AC-44 AC-45 the review finds Jane Roe at 480 instead of 820, bob decides, and the review ends with its report', async () => {
+    const loanAccountNumber = await paidOutLoanOfJane();
+    janesLoan = loanAccountNumber;
+    const grace = await openAs('grace');
+    const started = await grace.request.post(`${devShell}/wm/loan-maintenance/api/portfolio-reviews`, { data: { reason: 'Check after the payout' } });
+    assert.equal(started.status(), 201);
+    const reviewNumber = (await started.json()).reviewNumber;
+    await grace.close();
+
+    const bob = await openAs('bob');
+    const taskId = await reviewTaskOf(bob, reviewNumber, loanAccountNumber);
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('assess-loan-at-risk').waitFor();
+    assert.equal(await bob.getByTestId('review').textContent(), reviewNumber);
+    assert.equal(await bob.getByTestId('loan-account').textContent(), loanAccountNumber);
+    assert.equal(await bob.getByTestId('customer-name').textContent(), 'Jane Roe');
+    assert.equal(await bob.getByTestId('amount').textContent(), '25,000.00 EUR');
+    assert.equal(await bob.getByTestId('old-score').textContent(), '820');
+    assert.equal(await bob.getByTestId('new-score').textContent(), '480');
+    assert.equal(await bob.getByTestId('watch-list').textContent(), 'No');
+    assert.equal(await bob.getByTestId('complete').isDisabled(), true, 'the decision is missing');
+
+    const refused = await bob.request.post(`${devShell}/wm/loan-maintenance/api/portfolio-reviews/${reviewNumber}/assess-loan-at-risk/${taskId}`, { data: { decision: 'PUT_ON_WATCH_LIST' } });
+    assert.equal(refused.status(), 400);
+    assert.deepEqual((await refused.json()).problems, [{ field: 'comment', code: 'MISSING' }]);
+
+    const task = await lastReportOf(taskId);
+    assert.equal(task.title.en, 'Score of Jane Roe fell from 820 to 480');
+    assert.equal(task.title.de, 'Score von Jane Roe von 820 auf 480 gefallen');
+
+    await bob.getByTestId('decision-put-on').check();
+    await bob.getByTestId('comment').fill('The score fell below 500');
+    await bob.getByTestId('save').click();
+    await bob.getByTestId('saved').waitFor();
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('comment').waitFor();
+    assert.equal(await bob.getByTestId('comment').inputValue(), 'The score fell below 500', 'the draft is back');
+    await bob.getByTestId('complete').click();
+
+    await bob.getByTestId('completed').waitFor();
+    await bob.locator('.v-snackbar', { hasText: 'The decision about the loan is recorded' }).waitFor();
+    const finished = await caseOf(reviewNumber);
+    assert.equal(finished.details.status.en, 'Finished');
+    assert.equal(finished.details.status.de, 'Abgeschlossen');
+    const report = await (await fetch(`${simulator}/simulator/test-api/correspondence/letters/${reviewNumber}-PORTFOLIO_REVIEW_REPORT`)).json();
+    assert.equal(report.recipientId, 'RISK_MANAGERS');
+    assert.equal(report.data.loansAtRisk, 1);
+    assert.equal(report.data.putOnWatchList, 1);
+    await bob.close();
+  });
+
+  it('11.2 the dev shell shows the columns of the task: customer, loan account number, old score and new score', async () => {
+    const page = await openAs('bob');
+    await page.goto(`${devShell}/columns`);
+    const text = (await page.getByTestId('columns-of-user-tasks').allTextContents()).join(' ');
+    for (const title of ['Customer', 'Loan account number', 'Old score', 'New score']) assert.ok(text.includes(title), `${title} in: ${text}`);
+    await page.close();
+  });
+
+  it('shows the form in German when the user chooses German, and only the risk team: an advisor gets the note and no loan data', async () => {
+    const loanAccountNumber = janesLoan;
+    assert.ok(loanAccountNumber, 'the test before brought the loan of Jane Roe into the register');
+    const grace = await openAs('grace');
+    // The review of the test before ended, so a requested review may start again.
+    const started = await grace.request.post(`${devShell}/wm/loan-maintenance/api/portfolio-reviews`, { data: { reason: 'Second check' } });
+    assert.equal(started.status(), 201);
+    const reviewNumber = (await started.json()).reviewNumber;
+    await grace.close();
+
+    const bob = await openAs('bob');
+    const taskId = await reviewTaskOf(bob, reviewNumber, loanAccountNumber);
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('assess-loan-at-risk').waitFor();
+    await bob.locator('.dev-shell-language').click();
+    await bob.getByRole('option', { name: 'Deutsch' }).click();
+    await bob.getByTestId('complete').getByText('Abschließen').waitFor();
+    assert.equal(await bob.getByTestId('amount').textContent(), '25.000,00 EUR');
+    assert.equal(await bob.getByTestId('watch-list').textContent(), 'Ja');
+    assert.equal(await bob.getByTestId('save').textContent(), 'Speichern');
+    assert.equal(await bob.getByTestId('history-entry').count(), 1, 'the first review is in the history');
+    await bob.close();
+
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/tasks/${taskId}`);
+    await alice.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the risk team works on this task.');
+    assert.equal(await alice.getByTestId('customer-name').count(), 0);
+    await alice.close();
+  });
+});

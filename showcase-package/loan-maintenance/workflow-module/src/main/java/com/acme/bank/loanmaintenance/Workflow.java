@@ -23,6 +23,9 @@ public class Workflow {
   /** The message which starts a requested review. The start event of the model has this name. */
   static final String PORTFOLIO_REVIEW_REQUESTED = "Portfolio review requested";
 
+  /** The message the run of "Review loan" for one loan waits for. The catch event of the model has this name. */
+  static final String CREDIT_CHECK_FINISHED = "Credit check finished";
+
   @Autowired
   private ProcessService<Aggregate> bpms;
 
@@ -53,6 +56,37 @@ public class Workflow {
       final Aggregate review) {
 
     businessCockpit.aggregateChanged(review);
+
+  }
+
+  /**
+   * The credit check of a loan reported its score, and the row of the loan holds it. The loans of a
+   * review are reviewed at the same time, so every run of the section waits for the same message and
+   * the loan account number is the correlation id which tells them apart.
+   *
+   * @param review            The review which waits for the credit checks.
+   * @param loanAccountNumber The loan whose credit check finished.
+   */
+  void creditCheckFinished(
+      final Aggregate review,
+      final String loanAccountNumber) {
+
+    bpms.correlateMessage(review, CREDIT_CHECK_FINISHED, loanAccountNumber);
+
+  }
+
+  /**
+   * The risk analyst completed the user task "Assess loan at risk", and the row of the loan holds the
+   * decision. The run of the section for this loan goes on.
+   *
+   * @param review The review.
+   * @param taskId The id of the user task.
+   */
+  void completeUserTask(
+      final Aggregate review,
+      final String taskId) {
+
+    bpms.completeUserTask(review, taskId);
 
   }
 

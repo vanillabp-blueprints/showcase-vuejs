@@ -61,13 +61,14 @@ class UserInterfaceIT extends CockpitApplicationIT {
   }
 
   @Test
-  @DisplayName("the manifest of loan-maintenance answers 200 and names the entries Header and StartReview")
+  @DisplayName("the manifest of loan-maintenance answers 200 and names the entries of the button, the task form, the task list and the form of a loan at risk")
   void manifestOfLoanMaintenanceAnswersThroughTheApplication() throws Exception {
 
     final var manifest = get(APPLICATION + "/loan-maintenance/bc-manifest.json", null);
 
     assertThat(manifest.statusCode()).isEqualTo(200);
-    assertThat(entriesOf(manifest).keySet()).containsExactlyInAnyOrder("Header", "StartReview");
+    assertThat(entriesOf(manifest).keySet()).containsExactlyInAnyOrder("Header", "StartReview", "UserTaskForm", "UserTaskList",
+        "AssessLoanAtRiskForm");
 
   }
 

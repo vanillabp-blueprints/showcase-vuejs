@@ -70,6 +70,9 @@ public class CreditCheck {
   /** The number of the case which asked: a loan request, an overdraft request or a portfolio review. */
   private String askingCaseNumber;
 
+  /** The part of the asking case this credit check is for, for example a loan account. Empty if the case asks once. */
+  private String askingCaseItem;
+
   /** The user who caused the request, or the system. The cockpit does not notify this user about it. */
   private String lastActionBy;
 

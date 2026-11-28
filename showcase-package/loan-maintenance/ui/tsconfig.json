@@ -17,6 +17,7 @@
       "@shared": ["./src/shared/index.ts"],
       "@shared/*": ["./src/shared/*"],
       "@data/*": ["./src/data/*"],
+      "@assess-loan-at-risk/*": ["./src/assess-loan-at-risk/*"],
       "@portfolio-review-start/*": ["./src/portfolio-review-start/*"],
       "@gui-client": ["./src/shared/api.ts"],
       "@loan-maintenance-client": ["./src/generated/loan-maintenance/index.ts"],

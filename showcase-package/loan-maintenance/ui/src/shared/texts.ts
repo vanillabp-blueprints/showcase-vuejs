@@ -84,3 +84,110 @@ export type StartReviewTexts = (typeof startReviewTexts)['en'];
  */
 export const startReviewTextsOf = (language: string | undefined): StartReviewTexts =>
   (startReviewTexts[language as Language] ?? startReviewTexts.en) as StartReviewTexts;
+
+const assessLoanAtRiskTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The loan',
+    portfolioReview: 'Portfolio review',
+    loanAccount: 'Loan account',
+    customer: 'Customer',
+    amount: 'Amount',
+    payoutDate: 'Paid out on',
+    oldScore: 'Last known score',
+    newScore: 'New score',
+    watchList: 'On the watch list',
+    yes: 'Yes',
+    no: 'No',
+    history: 'Earlier reviews of this loan',
+    noHistory: 'This loan was not reviewed before.',
+    reviewedAt: 'Reviewed on',
+    review: 'Review',
+    scores: 'Score',
+    earlierDecision: 'Decision',
+    decidedBy: 'Decided by',
+    noDecision: 'no decision needed',
+    decision: 'Decision',
+    noAction: 'No action',
+    putOnWatchList: 'Put on watch list',
+    takeOffWatchList: 'Take off watch list',
+    decisions: {
+      NO_ACTION: 'No action',
+      PUT_ON_WATCH_LIST: 'Put on watch list',
+      TAKE_OFF_WATCH_LIST: 'Take off watch list',
+    } as Record<string, string>,
+    comment: 'Comment',
+    commentHint: 'Required unless there is no action, at most 1,000 characters',
+    save: 'Save',
+    complete: 'Complete',
+    saved: 'The draft is saved.',
+    completedNotification: 'The decision about the loan is recorded.',
+    completed: 'This task is completed.',
+    problems: {
+      decision: 'Choose a decision.',
+      notOnWatchList: 'This loan is not on the watch list.',
+      comment: 'A comment is required unless there is no action.',
+      tooLong: 'The comment is too long.',
+    },
+    notAllowed: 'Only the risk team works on this task.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Der Kredit',
+    portfolioReview: 'Portfolioprüfung',
+    loanAccount: 'Kreditkonto',
+    customer: 'Kunde',
+    amount: 'Betrag',
+    payoutDate: 'Ausgezahlt am',
+    oldScore: 'Zuletzt bekannter Score',
+    newScore: 'Neuer Score',
+    watchList: 'Auf der Beobachtungsliste',
+    yes: 'Ja',
+    no: 'Nein',
+    history: 'Frühere Prüfungen dieses Kredits',
+    noHistory: 'Dieser Kredit wurde noch nie geprüft.',
+    reviewedAt: 'Geprüft am',
+    review: 'Prüfung',
+    scores: 'Score',
+    earlierDecision: 'Entscheidung',
+    decidedBy: 'Entschieden von',
+    noDecision: 'keine Entscheidung nötig',
+    decision: 'Entscheidung',
+    noAction: 'Keine Maßnahme',
+    putOnWatchList: 'Auf die Beobachtungsliste setzen',
+    takeOffWatchList: 'Von der Beobachtungsliste nehmen',
+    decisions: {
+      NO_ACTION: 'Keine Maßnahme',
+      PUT_ON_WATCH_LIST: 'Auf die Beobachtungsliste setzen',
+      TAKE_OFF_WATCH_LIST: 'Von der Beobachtungsliste nehmen',
+    } as Record<string, string>,
+    comment: 'Kommentar',
+    commentHint: 'Erforderlich, außer bei keiner Maßnahme, höchstens 1.000 Zeichen',
+    save: 'Speichern',
+    complete: 'Abschließen',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Die Entscheidung zum Kredit ist erfasst.',
+    completed: 'Diese Aufgabe ist abgeschlossen.',
+    problems: {
+      decision: 'Bitte wählen Sie eine Entscheidung.',
+      notOnWatchList: 'Dieser Kredit ist nicht auf der Beobachtungsliste.',
+      comment: 'Ein Kommentar ist erforderlich, außer bei keiner Maßnahme.',
+      tooLong: 'Der Kommentar ist zu lang.',
+    },
+    notAllowed: 'Nur das Risikoteam bearbeitet diese Aufgabe.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+} as const;
+
+export type AssessLoanAtRiskTexts = (typeof assessLoanAtRiskTexts)['en'];
+
+/**
+ * The texts of the form "Assess loan at risk" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const assessLoanAtRiskTextsOf = (language: string | undefined): AssessLoanAtRiskTexts =>
+  (assessLoanAtRiskTexts[language as Language] ?? assessLoanAtRiskTexts.en) as AssessLoanAtRiskTexts;

@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.acme.bank.loanapproval.creditcheck.Asker;
 import com.acme.bank.loanapproval.creditcheck.AskingCase;
+import com.acme.bank.loanapproval.creditcheck.FinishedCreditCheck;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -43,10 +44,11 @@ public class OverdraftTakesCreditCheckResult implements AskingCase {
    */
   @Override
   public void creditCheckFinished(
-      final String overdraftRequestNumber,
-      final String creditCheckNumber,
-      final int score) {
+      final FinishedCreditCheck result) {
 
+    final var overdraftRequestNumber = result.caseNumber();
+    final var creditCheckNumber = result.creditCheckNumber();
+    final var score = result.score();
     final var overdraftRequest = overdraftRequests
         .lockedById(overdraftRequestNumber)
         .orElse(null);

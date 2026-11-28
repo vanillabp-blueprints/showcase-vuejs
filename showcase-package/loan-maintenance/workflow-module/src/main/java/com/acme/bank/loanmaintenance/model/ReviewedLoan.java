@@ -1,6 +1,10 @@
 package com.acme.bank.loanmaintenance.model;
 
+import java.time.OffsetDateTime;
+
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -39,6 +43,47 @@ public class ReviewedLoan {
 
   /** The last known score when the review took the loan. */
   private int oldScore;
+
+  /** Whether the loan was on the watch list when the review took it. */
+  private boolean onWatchListBefore;
+
+  /** Whether the loan is on the watch list when the review is done with it. */
+  private boolean onWatchListAfter;
+
+  /** When the review asked for the credit check of this loan. Empty until it asked. */
+  private OffsetDateTime creditCheckAskedAt;
+
+  /** The score the credit check found. Empty until it answered. */
+  private Integer newScore;
+
+  /** Whether the new score makes the loan a loan at risk (requirement 9.3). Decided when the score comes. */
+  private boolean atRisk;
+
+  /** The id of the user task "Assess loan at risk" of this loan. Empty if the loan is not at risk. */
+  private String taskId;
+
+  /** Whether the risk team can still work on the task of this loan. */
+  private boolean taskOpen;
+
+  /** What the task of the loan holds while somebody works on it and did not complete it. */
+  @Enumerated(EnumType.STRING)
+  private LoanDecision draftDecision;
+
+  private String draftComment;
+
+  /** What the risk analyst decided. Empty for a loan which is not at risk. */
+  @Enumerated(EnumType.STRING)
+  private LoanDecision decision;
+
+  private String comment;
+
+  /** The risk analyst who completed the task. */
+  private String decidedBy;
+
+  private OffsetDateTime decidedAt;
+
+  /** When the result of the review was written into the register. Empty while the loan is being reviewed. */
+  private OffsetDateTime reviewedAt;
 
   /**
    * The id of a row.

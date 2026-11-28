@@ -35,4 +35,17 @@ public interface CreditCheckRepository extends JpaRepository<CreditCheck, String
   Optional<CreditCheck> lockedByAgencyReference(
       @Param("reference") String agencyReference);
 
+  /**
+   * Whether a case asked for the credit check of a part of itself already, for example of a loan.
+   *
+   * @param askedBy          The kind of case which asked.
+   * @param askingCaseNumber The number of the case which asked.
+   * @param askingCaseItem   The part of the case.
+   * @return True if the credit check exists.
+   */
+  boolean existsByAskedByAndAskingCaseNumberAndAskingCaseItem(
+      Asker askedBy,
+      String askingCaseNumber,
+      String askingCaseItem);
+
 }

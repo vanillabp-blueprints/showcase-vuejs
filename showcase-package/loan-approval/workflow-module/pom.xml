@@ -87,8 +87,9 @@
       <version>${project.version}</version>
     </dependency>
     <!--
-      The interface through which this module tells loan-maintenance about a paid-out loan. Which
-      module implements it is the application's matter, as with a port.
+      The interfaces through which this module tells loan-maintenance about a paid-out loan and about
+      the score of a credit check it asked for, and which it implements to take that request. Which
+      module implements the other side is the application's matter, as with a port.
     -->
     <dependency>
       <groupId>com.acme.bank</groupId>
@@ -206,6 +207,13 @@
     <dependency>
       <groupId>com.acme.bank</groupId>
       <artifactId>loan-maintenance-workflow-module</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The client of the API of loan-maintenance. The tests of the portfolio review call it as a form does. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>loan-maintenance-gui-api-client</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

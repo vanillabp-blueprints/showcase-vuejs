@@ -2,6 +2,9 @@ package com.acme.bank;
 
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.context.annotation.Import;
+
+import com.acme.bank.loanmaintenance.QuietCreditChecks;
 
 /**
  * A workflow module is a JAR and cannot be started on its own, so testing it means bringing
@@ -22,5 +25,8 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration
+// The module asks loan-approval for its credit checks. This application has no loan-approval, so the
+// other side of the interface is a stand-in which takes the question and never answers.
+@Import(QuietCreditChecks.class)
 public class ModuleTestApplication {
 }

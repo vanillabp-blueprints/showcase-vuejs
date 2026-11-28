@@ -64,6 +64,117 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Refusal'
+  /loan-maintenance/api/portfolio-reviews/{reviewNumber}/assess-loan-at-risk:
+    get:
+      tags:
+        - loan-maintenance
+      operationId: openAssessLoanAtRisk
+      summary: Names the open user task 'Assess loan at risk' of a loan of a review
+      description: >
+        The form of the task needs its id, which the BPMS gave it. The process driver asks for it, and so
+        does a link from a case page which has no task id at hand. A review has one task for every loan
+        which is at risk, so the loan account number picks one. Without it, the first open task of the
+        review is named.
+      parameters:
+        - name: reviewNumber
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: loanAccountNumber
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The loan account the task is about, for example LA-100001
+      responses:
+        '200':
+          description: The open task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenTask'
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The review has no open task 'Assess loan at risk' for this loan
+  /loan-maintenance/api/portfolio-reviews/{reviewNumber}/assess-loan-at-risk/{taskId}:
+    parameters:
+      - name: reviewNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the portfolio review, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    get:
+      tags:
+        - loan-maintenance
+      operationId: getAssessLoanAtRiskForm
+      summary: What the form of the user task 'Assess loan at risk' shows
+      description: The case data to read, the earlier reviews of the loan, and the draft somebody saved before.
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessLoanAtRiskForm'
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The task is not open on this review
+    put:
+      tags:
+        - loan-maintenance
+      operationId: saveAssessLoanAtRiskDraft
+      summary: Keeps what the form holds, without completing the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessLoanAtRiskInput'
+      responses:
+        '204':
+          description: The draft is kept with the task
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The task is not open on this review
+    post:
+      tags:
+        - loan-maintenance
+      operationId: completeAssessLoanAtRisk
+      summary: The risk analyst decided what to do with the loan. Completes the task.
+      description: >
+        The decision is required. The comment is required unless the decision is No action, and has at most
+        1,000 characters. Take off watch list is only for a loan which is on it. The answer 400 names every
+        wrong field, and the task stays open.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessLoanAtRiskInput'
+      responses:
+        '204':
+          description: The task is completed
+        '400':
+          description: An entry is missing, too long or not allowed, so the task stays open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The task is not open on this review
 components:
   schemas:
     StartPortfolioReviewInput:
@@ -103,6 +214,100 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Problem'
+    OpenTask:
+      type: object
+      required:
+        - taskId
+      properties:
+        taskId:
+          type: string
+          description: The id of the user task, as the cockpit knows it
+    LoanDecision:
+      type: string
+      description: What the risk analyst decides about a loan at risk
+      enum:
+        - NO_ACTION
+        - PUT_ON_WATCH_LIST
+        - TAKE_OFF_WATCH_LIST
+    AssessLoanAtRiskInput:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/LoanDecision'
+        comment:
+          type: string
+          description: Required unless the decision is No action, at most 1,000 characters
+    EarlierReview:
+      type: object
+      required:
+        - reviewNumber
+        - oldScore
+        - newScore
+      properties:
+        reviewNumber:
+          type: string
+          description: The number of the earlier portfolio review
+        reviewedAt:
+          type: string
+          format: date-time
+          description: When the review was done with the loan
+        oldScore:
+          type: integer
+          description: The last known score before that review
+        newScore:
+          type: integer
+          description: The score that review found
+        decision:
+          $ref: '#/components/schemas/LoanDecision'
+        decidedBy:
+          type: string
+          description: The risk analyst who decided, if the loan needed a decision
+    AssessLoanAtRiskForm:
+      type: object
+      required:
+        - reviewNumber
+        - loanAccountNumber
+        - customerNumber
+        - customerName
+        - amount
+        - payoutDate
+        - oldScore
+        - newScore
+        - onWatchList
+        - history
+      properties:
+        reviewNumber:
+          type: string
+        loanAccountNumber:
+          type: string
+        customerNumber:
+          type: string
+        customerName:
+          type: string
+        amount:
+          type: number
+          description: The amount of the loan in EUR
+        payoutDate:
+          type: string
+          format: date
+        oldScore:
+          type: integer
+          description: The last known score before this review
+        newScore:
+          type: integer
+          description: The score of the credit check of this review
+        onWatchList:
+          type: boolean
+          description: Whether the loan is on the watch list now
+        history:
+          type: array
+          description: The earlier reviews of this loan, the oldest first
+          items:
+            $ref: '#/components/schemas/EarlierReview'
+        decision:
+          $ref: '#/components/schemas/LoanDecision'
+        comment:
+          type: string
     ModuleStatus:
       type: object
       required:

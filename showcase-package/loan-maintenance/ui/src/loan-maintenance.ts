@@ -20,6 +20,23 @@ export const BPMN_PROCESS_ID = 'portfolio_review';
  */
 export const START_REVIEW = 'StartReview';
 
+/** The task definition of the user task "Assess loan at risk", as the BPMN file names it. */
+export const ASSESS_LOAN_AT_RISK = 'assessLoanAtRisk';
+
+/**
+ * The visual entry of the form of "Assess loan at risk". It is a file of its own, so the cockpit
+ * loads it only when somebody opens that task.
+ */
+export const ASSESS_LOAN_AT_RISK_FORM = 'AssessLoanAtRiskForm';
+
+/** The keys of the details a task reports. The backend writes them, and the columns of the task list read them. */
+export const DETAILS = {
+  customer: 'customer',
+  loanAccountNumber: 'loanAccountNumber',
+  oldScore: 'oldScore',
+  newScore: 'newScore',
+} as const;
+
 /**
  * The group whose members see the button "Start portfolio review". A user of another group of the
  * module sees the module, but not the button. The module checks nothing here: the cockpit only
@@ -40,3 +57,6 @@ export const START_REVIEW_ELEMENTS = {
   /** The dialog, which the cockpit shows in a modal dialog. */
   form: elementName.custom('start-review-form'),
 };
+
+/** The web component of the form of "Assess loan at risk", named as the kit names the form of a user task. */
+export const ASSESS_LOAN_AT_RISK_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, ASSESS_LOAN_AT_RISK, 'form');

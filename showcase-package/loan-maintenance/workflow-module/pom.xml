@@ -41,6 +41,11 @@
       The systems around the module come in as ports, one dependency each, with the business step
       which first needs it. Never an adapter: the application chooses them, like the BPMS adapter.
     -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>correspondence-port</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!--
       The interface of the API of the user interface, generated from '../gui-api/loan-maintenance.yaml'.
       'ApiController' implements it. The file is not in this module, because the process driver
@@ -53,7 +58,8 @@
     </dependency>
     <!--
       What the two workflow modules agree on: the interface this module implements to take a
-      paid-out loan into its register. Nothing else of loan-approval is known here.
+      paid-out loan into its register and the score of a credit check, and the interface it calls to
+      ask for that credit check. Nothing else of loan-approval is known here.
     -->
     <dependency>
       <groupId>com.acme.bank</groupId>
@@ -84,6 +90,13 @@
     <dependency>
       <groupId>com.acme.bank</groupId>
       <artifactId>loan-maintenance-test-driver</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The adapter of the correspondence service: the tests send the review report to the simulator. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>correspondence-adapter</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

@@ -19,13 +19,9 @@ public interface AskingCase {
    * more, for example because it ended. Then the case does nothing with it. It may come twice,
    * and the second one changes nothing.
    *
-   * @param caseNumber        The number of the case which asked.
-   * @param creditCheckNumber The number of the credit check.
-   * @param score             The credit score from 0 to 1000.
+   * @param result The score, the credit check and the case it was asked for.
    */
   void creditCheckFinished(
-      String caseNumber,
-      String creditCheckNumber,
-      int score);
+      FinishedCreditCheck result);
 
 }

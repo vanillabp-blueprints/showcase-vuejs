@@ -10,7 +10,15 @@
 
 import { client, LoanMaintenanceApi } from '@loan-maintenance-client';
 
-export type { Problem, StartedPortfolioReview, StartPortfolioReviewInput } from '@loan-maintenance-client';
+export type {
+  AssessLoanAtRiskForm,
+  AssessLoanAtRiskInput,
+  EarlierReview,
+  LoanDecision,
+  Problem,
+  StartedPortfolioReview,
+  StartPortfolioReviewInput,
+} from '@loan-maintenance-client';
 
 /**
  * An answer which is not a success. The generated client throws only the body of such an answer,

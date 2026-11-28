@@ -1,7 +1,10 @@
 import { DevShellApp, devShellVuetify } from '@acme/bc-dev-shell-vue';
 import { createApp, h } from 'vue';
+import AssessLoanAtRiskForm from '@assess-loan-at-risk/AssessLoanAtRiskForm.vue';
 import { header } from '@data/header';
-import { START_REVIEW_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-maintenance';
+import { userTaskForm } from '@data/user-task-form';
+import { userTaskListColumns } from '@data/user-task-list';
+import { ASSESS_LOAN_AT_RISK_ELEMENT, START_REVIEW_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-maintenance';
 import StartReviewButton from '@portfolio-review-start/StartReviewButton.vue';
 import StartReviewForm from '@portfolio-review-start/StartReviewForm.vue';
 import { STYLE } from '@shared';
@@ -13,8 +16,9 @@ import { devShellPages } from './devShellPages';
 const components = {
   [START_REVIEW_ELEMENTS.button]: StartReviewButton,
   [START_REVIEW_ELEMENTS.form]: StartReviewForm,
+  [ASSESS_LOAN_AT_RISK_ELEMENT]: AssessLoanAtRiskForm,
 };
 
 createApp({
-  render: () => h(DevShellApp, { workflowModuleId: WORKFLOW_MODULE_ID, components, header, style: STYLE, devShellPages }),
+  render: () => h(DevShellApp, { workflowModuleId: WORKFLOW_MODULE_ID, components, header, userTaskForm, userTaskListColumns, style: STYLE, devShellPages }),
 }).use(devShellVuetify).mount('#app');

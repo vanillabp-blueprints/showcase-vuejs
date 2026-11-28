@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { header } from '../src/data/header';
-import { START_REVIEW_ELEMENTS } from '../src/loan-maintenance';
+import { userTaskForm } from '../src/data/user-task-form';
+import { userTaskListColumns } from '../src/data/user-task-list';
+import { ASSESS_LOAN_AT_RISK_ELEMENT, START_REVIEW_ELEMENTS } from '../src/loan-maintenance';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -28,5 +30,35 @@ describe('the names of the web components', () => {
     expect(START_REVIEW_ELEMENTS.button).toMatch(/^loan-maintenance-/);
     expect(START_REVIEW_ELEMENTS.form).toMatch(/^loan-maintenance-/);
     expect(START_REVIEW_ELEMENTS.button).not.toBe(START_REVIEW_ELEMENTS.form);
+  });
+});
+
+const taskOf = (bpmnProcessId: string, taskDefinition: string) =>
+  ({ id: 'task-1', businessId: 'PR-2026-000007', bpmnProcessId, taskDefinition }) as Parameters<typeof userTaskForm>[0];
+
+describe('the data entry UserTaskForm', () => {
+  it('names the form of "Assess loan at risk"', () => {
+    expect(userTaskForm(taskOf('portfolio_review', 'assessLoanAtRisk'))).toEqual({
+      entry: 'AssessLoanAtRiskForm',
+      element: ASSESS_LOAN_AT_RISK_ELEMENT,
+    });
+  });
+
+  it.each([['portfolio_review', 'somethingElse'], ['portfolio_review', 'toString'], ['loan_approval', 'assessLoanAtRisk']])(
+    'names nothing for the process %s and the task %s',
+    (process, task) => {
+      expect(userTaskForm(taskOf(process, task))).toBeUndefined();
+    },
+  );
+});
+
+describe('the data entry UserTaskList', () => {
+  it('11.2 names customer, loan account number, old score and new score of a task of the portfolio review', () => {
+    const columns = userTaskListColumns(taskOf('portfolio_review', 'assessLoanAtRisk'));
+    expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.loanAccountNumber', 'details.oldScore', 'details.newScore']);
+  });
+
+  it('names nothing for a task of another process', () => {
+    expect(userTaskListColumns(taskOf('loan_approval', 'assessRisk'))).toBeUndefined();
   });
 });

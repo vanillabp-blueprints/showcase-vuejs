@@ -70,4 +70,28 @@ final class CockpitUsers {
 
   }
 
+  /**
+   * The API of the module loan-maintenance, called as the form of a user calls it.
+   *
+   * @param user The user name. Nobody is logged in if it is {@code null}.
+   * @param port The port of the application under test.
+   * @return The client of the API of the module.
+   */
+  static com.acme.bank.loanmaintenance.api.client.LoanMaintenanceApi callingMaintenanceAs(
+      final String user,
+      final int port) {
+
+    final var client = RestClient
+        .builder()
+        .baseUrl("http://localhost:" + port);
+    if (user != null) {
+      client.defaultHeader(HttpHeaders.COOKIE, cookieOf(user));
+    }
+    return HttpServiceProxyFactory
+        .builderFor(RestClientAdapter.create(client.build()))
+        .build()
+        .createClient(com.acme.bank.loanmaintenance.api.client.LoanMaintenanceApi.class);
+
+  }
+
 }

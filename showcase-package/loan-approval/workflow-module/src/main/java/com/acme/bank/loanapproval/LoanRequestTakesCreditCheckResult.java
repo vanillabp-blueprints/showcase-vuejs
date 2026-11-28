@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.acme.bank.loanapproval.creditcheck.AskingCase;
+import com.acme.bank.loanapproval.creditcheck.FinishedCreditCheck;
 import com.acme.bank.loanapproval.creditcheck.Asker;
 import com.acme.bank.loanapproval.model.AggregateRepository;
 import com.acme.bank.loanapproval.model.LoanRequestStatus;
@@ -46,10 +47,11 @@ public class LoanRequestTakesCreditCheckResult implements AskingCase {
    */
   @Override
   public void creditCheckFinished(
-      final String loanRequestNumber,
-      final String creditCheckNumber,
-      final int score) {
+      final FinishedCreditCheck result) {
 
+    final var loanRequestNumber = result.caseNumber();
+    final var creditCheckNumber = result.creditCheckNumber();
+    final var score = result.score();
     final var loanRequest = loanRequests
         .lockedById(loanRequestNumber)
         .orElse(null);

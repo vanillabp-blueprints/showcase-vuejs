@@ -90,6 +90,7 @@ public class CreditCheckService implements CreditAnswers {
         .status(CreditCheckStatus.WAITING_FOR_AGENCY)
         .askedBy(request.askedBy())
         .askingCaseNumber(request.askingCaseNumber())
+        .askingCaseItem(request.askingCaseItem())
         .lastActionBy(request.requestedBy())
         .requestedAt(requestedAt)
         .customerNumber(customer.customerNumber())
@@ -386,8 +387,8 @@ public class CreditCheckService implements CreditAnswers {
 
     askingCases
         .get(creditCheck.getAskedBy())
-        .creditCheckFinished(creditCheck.getAskingCaseNumber(), creditCheck.getCreditCheckNumber(),
-            creditCheck.getScore());
+        .creditCheckFinished(new FinishedCreditCheck(creditCheck.getAskingCaseNumber(), creditCheck.getAskingCaseItem(),
+            creditCheck.getCreditCheckNumber(), creditCheck.getCustomerNumber(), creditCheck.getScore()));
     creditCheck.setResultReportedAt(OffsetDateTime.now(clock));
 
   }

@@ -808,3 +808,43 @@ Date: 2026-11-28
 Default taken: the module answers a second press while a requested review runs with 409 and the problem `review` / `STILL_RUNNING`; the dialog shows "A requested portfolio review is still running." (`Eine angeforderte Portfolioprüfung läuft noch.`) and stays open. A scheduled review running does not stop a requested one. The reason is trimmed, required, at most 200 characters (400, field `reason`, codes `MISSING` and `TOO_LONG`). Only `RISK_MANAGERS` start a review (403 for everybody else, a risk analyst too). Until the section "Review loan" exists, the path "yes" of "Any loans to review?" ends in a temporary end "Loans selected" and the review stays `Running`.
 Why this default: 9.2 names the message but not the code of the answer nor the group check, and the plan builds the section in the next story.
 Answer: open
+
+## ASK-102 What the two modules say to each other about a credit check of a loan
+
+Story: S25
+Date: 2026-11-28
+Default taken: `loan-maintenance` asks through `CreditChecks.request(CreditCheckAsked)` and `loan-approval` answers through `CreditCheckAnswers.finished(CreditCheckAnswer)`, both in `interaction-api`. The question carries who asks (`PORTFOLIO_REVIEW`), the review number, the loan account number and the customer number, as section 10 says; the answer carries the same and the score. `loan-approval` reads the rest of the customer (name, date of birth, address) from core banking, because section 10 names the customer number only. The credit check keeps the loan account in a new column `askingCaseItem` and hands it back to the review; asking again for the same review and loan asks nothing new. A review which does not wait any more (not `Running`) or a score which came before is ignored. The credit check of a review has no user: it records `system` as the user who caused it.
+Why this default: 7 and 10 give the content of the messages in one line each, and one review asks once per loan, so the credit check needs a part of the case next to its number.
+Answer: open
+
+## ASK-103 How a run of "Review loan" knows that its loan is at risk
+
+Story: S25
+Date: 2026-11-28
+Default taken: when the score arrives the module decides "Loan at risk?" (new score below 500, or 100 points or more below the last known score, see `LoanRiskRules`) and writes the loan account into the list `atRiskLoanAccountNumbers` of the review. The decision of a run asks whether its own loan is in that list, and "no" is the default flow. The list of the loans (`loanAccountNumbers`) and that list are declared aggregate values, and the section is declared `concurrent-branches-reviewed`: every run writes the row of its own loan, and the answers of the credit checks are taken one after the other with the review locked. The runs are correlated by the loan account number. The message may come before the run waits, so `message-time-to-live` is 10 minutes, as in loan-approval. The Camunda 8 copy is written, not run.
+Why this default: a per-loan decision cannot be a boolean of the review, and a process variable per loan would break the rule that the aggregate carries what the process needs.
+Answer: open
+
+## ASK-104 The watch list, the decision and what the task shows
+
+Story: S25
+Date: 2026-11-28
+Default taken: "Record review result" writes the review date (the day of the review in Vienna time), the new score and the watch list flag. A loan which was not at risk has no task and keeps its flag; a loan on the watch list which is no longer at risk stays on it until a risk analyst takes it off. `Put on watch list` for a loan which is on it changes nothing and is not counted as put on. `Take off watch list` is refused (400, field `decision`, code `NOT_ON_WATCH_LIST`) for a loan which is not on it, and the form offers it only then. The comment is trimmed, required for every decision except `No action`, at most 1,000 characters (`MISSING`, `TOO_LONG`). The title reads "Score of Jane Roe fell from 820 to 480" also when the new score is above the old one but below 500. The history of the form lists the earlier reviews which are done with the loan, oldest first, with the scores, the decision and who decided. The task is due 5 days after it opened (property `loan-maintenance.assess-loan-at-risk-within`), the cockpit notifies as each user set it, nobody is assigned, the candidate group is `RISK_TEAM`. Only `RISK_TEAM` opens, saves and completes (403 for everybody else, also a risk manager).
+Why this default: 9.3 and 11.3 name the decision and the register fields but not these cases.
+Answer: open
+
+## ASK-105 The review report and the end of the review
+
+Story: S25
+Date: 2026-11-28
+Default taken: "Send review report" sends `PORTFOLIO_REVIEW_REPORT` (reference `<review number>-PORTFOLIO_REVIEW_REPORT`, English) to the mailbox `RISK_MANAGERS` with `reviewNumber`, `reviewedLoans`, `loansAtRisk`, `putOnWatchList`, `takenOffWatchList` and `atRisk` (one entry per loan at risk: loan account, customer, old score, new score). `putOnWatchList` counts the loans which were not on the list before the review and are after it, `takenOffWatchList` the other way round. The same task sets the status `Finished` and the end time, because an end event cannot write; a task which is delivered twice sends one mail.
+Why this default: 9.3 lists the counts but not the shape of the data, and the status of the end has to be written by a step.
+Answer: open
+
+## ASK-106 What the review still lacks
+
+Story: S25
+Date: 2026-11-28
+Default taken: the case page of a portfolio review with its rows per loan, the case list columns of a review and the demo point "Loan at risk" of the process driver are left to the stories of the case pages and of the demo scenarios. The loan-maintenance tests run without loan-approval, so a stand-in for the credit check (`QuietCreditChecks`) takes the question and never answers there; the review which gets its scores is tested in loan-approval, which runs both modules. The browser test of the form starts a loan through its whole path (request, documents, rates, contract, payout) to get a loan into the register.
+Why this default: the plan puts those pages and the demo points in later stories, and the register has no API of its own to fill.
+Answer: open

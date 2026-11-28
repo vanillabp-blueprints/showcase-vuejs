@@ -9,6 +9,10 @@
 vanillabp:
   workflow-modules:
     loan-maintenance:
+      # A message may come a moment before the process waits for it: the credit check of a loan
+      # reports its score while the run of "Review loan" for that loan moves on to "Credit check
+      # finished". The engine keeps the message that long and delivers it when the process waits.
+      message-time-to-live: 10m
       # What the Business Cockpit has to know about this module. Where the cockpit server is,
       # is not a matter of the module. The application writes it, below 'vanillabp.cockpit'.
       # https://github.com/vanillabp/business-cockpit/wiki/Configuration#what-a-workflow-module-tells-the-cockpit
@@ -27,3 +31,20 @@ vanillabp:
         # Who caused a report: the application says so, with the user the cockpit says is logged in
         # (a requested review) or the system (a scheduled one).
         initiator-source: by-application
+      workflows:
+        portfolio_review:
+          # The section "Review loan" runs once per selected loan, so the list of the loans is
+          # declared: the engine counts the entries to know how many runs it starts, and hands each
+          # run one of them. The decision "Loan at risk?" asks whether the loan of its run is in the
+          # list of the loans at risk, so that list is declared as well. Neither is a decision of
+          # its own: the module decides when the score arrives, see Service.finished.
+          declared-aggregate-values:
+            - loanAccountNumbers
+            - atRiskLoanAccountNumbers
+          # The runs of the section run at the same time. Every run writes the row of its own loan
+          # (ReviewedLoan) and never a column the others write. The only attribute of the review
+          # which a run changes is the list of the loans at risk, and that is written by the
+          # transaction which takes the score, with the review locked, so the answers pass one after
+          # the other. VanillaBP cannot see that in the code, so the review is stated here. Whoever
+          # changes the section reads Service.finished and AssessmentService again.
+          concurrent-branches-reviewed: true

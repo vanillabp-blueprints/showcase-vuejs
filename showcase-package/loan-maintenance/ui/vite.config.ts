@@ -28,6 +28,7 @@ export default defineConfig({
       '@shared/': fileURLToPath(new URL('./src/shared/', import.meta.url)),
       '@shared': fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)),
       '@data': fileURLToPath(new URL('./src/data', import.meta.url)),
+      '@assess-loan-at-risk': fileURLToPath(new URL('./src/assess-loan-at-risk', import.meta.url)),
       '@portfolio-review-start': fileURLToPath(new URL('./src/portfolio-review-start', import.meta.url)),
       '@gui-client': fileURLToPath(new URL('./src/shared/api.ts', import.meta.url)),
       ...(existsSync(publishedTokens) ? {} : { '@acme/bc-theme/src/tokens.css': tokens }),

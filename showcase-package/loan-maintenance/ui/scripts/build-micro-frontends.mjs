@@ -11,8 +11,8 @@
 // goes into each shadow root. A block in a component would have to go into the <head> of the
 // cockpit's page, where it does not reach a shadow root.
 //
-// The dialog "Start portfolio review" is the visual entry. Vue goes into a chunk of its own next
-// to it. The data entries never import a form. `npm run check:entries` proves that
+// The dialog "Start portfolio review" and the form "Assess loan at risk" are the visual entries. Vue
+// goes into a chunk of its own next to them. The data entries never import a form. `npm run check:entries` proves that
 // afterwards, and `--data-entry Header` names Header, which is not one of the four entries the kit
 // knows.
 //
@@ -47,7 +47,10 @@ const buildTime = new Date(Number.parseInt(BUILD_ID, 36));
  */
 const entries = {
   Header: 'src/data/header.ts',
+  UserTaskForm: 'src/data/user-task-form.ts',
+  UserTaskList: 'src/data/user-task-list.ts',
   StartReview: 'src/portfolio-review-start/start-review.ts',
+  AssessLoanAtRiskForm: 'src/assess-loan-at-risk/assess-loan-at-risk-form.ts',
 };
 
 /**

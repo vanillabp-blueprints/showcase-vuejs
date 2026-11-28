@@ -37,6 +37,7 @@ public abstract class ScenarioTest extends WorkflowModuleTest {
     // simulator answers the cockpit below a prefix of its own, and the client adds /gui/api/v1.
     properties.add("spring.http.serviceclient.official-gui-api.base-url", () -> simulator + "/official-api");
     properties.add("vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri", () -> "http://localhost:" + PORT + "/loan-maintenance");
+    properties.add("correspondence.client.base-url", () -> simulator + "/correspondence");
     properties.add("loan-maintenance-gui-api.client.base-url", () -> "http://localhost:" + PORT);
 
   }

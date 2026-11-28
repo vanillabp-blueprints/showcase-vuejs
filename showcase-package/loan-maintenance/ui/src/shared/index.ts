@@ -3,4 +3,4 @@
 
 export { defineVueElement } from './vue-element.ts';
 export { STYLE } from './style.ts';
-export { startReviewTextsOf, textsOf, type StartReviewTexts } from './texts.ts';
+export { assessLoanAtRiskTextsOf, startReviewTextsOf, textsOf, type AssessLoanAtRiskTexts, type StartReviewTexts } from './texts.ts';
