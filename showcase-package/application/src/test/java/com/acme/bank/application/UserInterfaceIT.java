@@ -61,13 +61,13 @@ class UserInterfaceIT extends CockpitApplicationIT {
   }
 
   @Test
-  @DisplayName("the manifest of loan-maintenance answers 200, without an entry because the module brings no part yet")
+  @DisplayName("the manifest of loan-maintenance answers 200 and names the entries Header and StartReview")
   void manifestOfLoanMaintenanceAnswersThroughTheApplication() throws Exception {
 
     final var manifest = get(APPLICATION + "/loan-maintenance/bc-manifest.json", null);
 
     assertThat(manifest.statusCode()).isEqualTo(200);
-    assertThat(entriesOf(manifest)).isEmpty();
+    assertThat(entriesOf(manifest).keySet()).containsExactlyInAnyOrder("Header", "StartReview");
 
   }
 

@@ -9,6 +9,8 @@ import { defineConfig } from 'vitest/config';
 // simulator, and everything below /wm/<module id> to the module, with /wm taken off.
 const module = process.env.WORKFLOW_MODULE_ADDRESS ?? 'http://127.0.0.1:8090';
 const simulator = process.env.SIMULATOR_ADDRESS ?? 'http://127.0.0.1:8079';
+// The browser tests start a dev server of their own and name its port.
+const port = Number(process.env.DEV_SHELL_PORT ?? 5176);
 
 // The dev shell imports '@acme/bc-theme/src/tokens.css', which the published package of the theme
 // does not ship (its 'files' name only 'dist'). Until it does, the tokens come from the checkout of
@@ -21,12 +23,19 @@ export default defineConfig({
   resolve: {
     alias: {
       '@generated': fileURLToPath(new URL('./src/generated/process-driver/index.ts', import.meta.url)),
+      '@loan-maintenance-client': fileURLToPath(new URL('./src/generated/loan-maintenance/index.ts', import.meta.url)),
+      '@loan-maintenance': fileURLToPath(new URL('./src/loan-maintenance.ts', import.meta.url)),
+      '@shared/': fileURLToPath(new URL('./src/shared/', import.meta.url)),
+      '@shared': fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)),
+      '@data': fileURLToPath(new URL('./src/data', import.meta.url)),
+      '@portfolio-review-start': fileURLToPath(new URL('./src/portfolio-review-start', import.meta.url)),
+      '@gui-client': fileURLToPath(new URL('./src/shared/api.ts', import.meta.url)),
       ...(existsSync(publishedTokens) ? {} : { '@acme/bc-theme/src/tokens.css': tokens }),
     },
   },
   server: {
     host: '127.0.0.1',
-    port: 5176,
+    port,
     strictPort: true,
     proxy: {
       '/official-api': simulator,

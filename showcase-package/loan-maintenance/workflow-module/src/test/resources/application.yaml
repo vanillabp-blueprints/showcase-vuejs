@@ -23,3 +23,7 @@ vanillabp:
 logging:
   level:
     com.acme.bank: INFO
+loan-maintenance:
+  # The scheduled review starts every thirty seconds, so a test sees it without waiting for the
+  # first of a month. The application starts it on the first day of the month at 06:00.
+  portfolio-review-cron: "0/30 * * * * ?"

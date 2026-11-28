@@ -784,3 +784,27 @@ Date: 2026-11-28
 Default taken: the case page of an overdraft request is left to the story of the other case pages; this story brings title, columns and the header button with its form. The process driver has no demo point for an overdraft request: 13.4 lists none.
 Why this default: the plan puts the pages in a later story, and 13.4 names only loan request points.
 Answer: open
+
+## ASK-099 The schedule of the monthly review is a property, read when the model is deployed
+
+Story: S24
+Date: 2026-11-28
+Default taken: the timer start event "Review is due" reads its cron expression from the property `loan-maintenance.portfolio-review-cron` (default `0 0 6 1 * ?`, the first day of every month at 06:00) through the bean `portfolioReviewSchedule` (`${portfolioReviewSchedule.cron}`). The BPMS counts a cron in the time zone of the application, so the application runs in the time of Vienna; the module does not convert the cron. A changed property applies when a new version of the model is deployed, because an engine keeps the schedule of a model it already has. The Camunda 8 copy of the model has the cron as a literal (`0 0 6 1 * ?`) because that engine cannot read the property. Tests set the cron to every 30 seconds.
+Why this default: 9.2 gives the time and the module configuration of this showcase wants durations and schedules configurable; a literal in the model alone could not be run in a test.
+Answer: open
+
+## ASK-100 Statuses, who requested and the start of a review
+
+Story: S24
+Date: 2026-11-28
+Default taken: a review has the statuses `Running` (`Läuft`), `Finished` (`Abgeschlossen`) and `Nothing to review` (`Nichts zu prüfen`); the kind reads `Scheduled`/`Geplant` and `Requested`/`Angefordert`. "Select loans for review" sets `Nothing to review` and the end time when the selection is empty, because an end event cannot write. A scheduled review records the user `system` and has no reason; a requested one records the user the cockpit says is logged in (the body of the request carries only the reason). The loans of a review are rows of their own (loan account number, customer, last known score) which also hold the loan against other running reviews. A scheduled review does not take a loan which has no payout date and no review date (a missing value commits the bank to nothing). The 12 months and the 1 month of 9.3 are constants of the module, not properties. A number of a review is `PR-<year>-<6 digits>` with a counter per year; the case title is "Portfolio review PR-2026-000007, scheduled" and "Portfolioprüfung PR-2026-000007, geplant".
+Why this default: 9.2 and 9.3 name the statuses and the rules but not who writes the status of an empty review, nor a loan without a date.
+Answer: open
+
+## ASK-101 The refusal of a second requested review, and what a review does until the credit checks exist
+
+Story: S24
+Date: 2026-11-28
+Default taken: the module answers a second press while a requested review runs with 409 and the problem `review` / `STILL_RUNNING`; the dialog shows "A requested portfolio review is still running." (`Eine angeforderte Portfolioprüfung läuft noch.`) and stays open. A scheduled review running does not stop a requested one. The reason is trimmed, required, at most 200 characters (400, field `reason`, codes `MISSING` and `TOO_LONG`). Only `RISK_MANAGERS` start a review (403 for everybody else, a risk analyst too). Until the section "Review loan" exists, the path "yes" of "Any loans to review?" ends in a temporary end "Loans selected" and the review stays `Running`.
+Why this default: 9.2 names the message but not the code of the answer nor the group check, and the plan builds the section in the next story.
+Answer: open

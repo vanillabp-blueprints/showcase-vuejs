@@ -2,11 +2,17 @@ package com.acme.bank.loanmaintenance.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.ComponentScan.Filter;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+
+import java.time.Clock;
+import java.time.ZoneId;
 
 import com.acme.bank.loanmaintenance.Service;
 
@@ -35,9 +41,27 @@ import com.acme.bank.loanmaintenance.Service;
 @EnableJpaRepositories(
     basePackageClasses = Service.class,
     nameGenerator = LoanMaintenanceBeanNameGenerator.class)
+@EnableConfigurationProperties(LoanMaintenanceProperties.class)
 public class LoanMaintenanceAutoConfiguration {
+
+  /** All times of the bank are Vienna time. */
+  private static final ZoneId BANK_TIME = ZoneId.of("Europe/Vienna");
 
   /** The id of this workflow module: resource directory, REST path and the name for the cockpit. */
   public static final String WORKFLOW_MODULE_ID = "loan-maintenance";
+
+  /**
+   * The clock of the module. The application can bring a clock of its own, and the other workflow
+   * module of an application may bring one: there is one clock for all of them.
+   *
+   * @return A clock in Vienna time.
+   */
+  @Bean
+  @ConditionalOnMissingBean
+  public Clock clock() {
+
+    return Clock.system(BANK_TIME);
+
+  }
 
 }

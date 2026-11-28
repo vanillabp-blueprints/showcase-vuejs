@@ -1,9 +1,20 @@
 import { DevShellApp, devShellVuetify } from '@acme/bc-dev-shell-vue';
 import { createApp, h } from 'vue';
+import { header } from '@data/header';
+import { START_REVIEW_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-maintenance';
+import StartReviewButton from '@portfolio-review-start/StartReviewButton.vue';
+import StartReviewForm from '@portfolio-review-start/StartReviewForm.vue';
+import { STYLE } from '@shared';
 import { devShellPages } from './devShellPages';
 
-// The parts of the module come with the stories which bring tasks, cases and header buttons: the
-// dev shell shows the pages below, and every part later by the names of its web components.
+// The same data entries and components which the cockpit loads as a built module, here from their
+// source files. So the dev server swaps them while somebody types, and both show the same parts.
+// The dev shell keeps this list of names and components for itself: no visual entry imports it.
+const components = {
+  [START_REVIEW_ELEMENTS.button]: StartReviewButton,
+  [START_REVIEW_ELEMENTS.form]: StartReviewForm,
+};
+
 createApp({
-  render: () => h(DevShellApp, { workflowModuleId: 'loan-maintenance', components: {}, devShellPages }),
+  render: () => h(DevShellApp, { workflowModuleId: WORKFLOW_MODULE_ID, components, header, style: STYLE, devShellPages }),
 }).use(devShellVuetify).mount('#app');

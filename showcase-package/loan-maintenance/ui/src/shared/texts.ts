@@ -34,3 +34,53 @@ const texts = {
  * @param language The language code the cockpit set on the part.
  */
 export const textsOf = (language: string) => texts[language as Language] ?? texts.en;
+
+const startReviewTexts = {
+  en: {
+    startReview: 'Start portfolio review',
+    title: 'Start portfolio review',
+    intro: 'A requested review takes every loan of the register which no other running review holds.',
+    reason: 'Reason',
+    reasonHint: 'Why do you start the review? At most 200 characters.',
+    start: 'Start',
+    cancel: 'Cancel',
+    sending: 'Starting…',
+    started: 'The portfolio review was started. Its number is',
+    running: 'A requested portfolio review is still running.',
+    refusedByModule: 'The portfolio review was not started. Please check the marked field.',
+    failed: 'The loan service did not answer. Please try again.',
+    problems: {
+      MISSING: 'This field is required.',
+      TOO_LONG: 'The reason has at most 200 characters.',
+    },
+  },
+  de: {
+    startReview: 'Portfolioprüfung starten',
+    title: 'Portfolioprüfung starten',
+    intro: 'Eine angeforderte Prüfung nimmt jeden Kredit des Registers, den keine andere laufende Prüfung hält.',
+    reason: 'Grund',
+    reasonHint: 'Warum starten Sie die Prüfung? Höchstens 200 Zeichen.',
+    start: 'Starten',
+    cancel: 'Abbrechen',
+    sending: 'Wird gestartet…',
+    started: 'Die Portfolioprüfung wurde gestartet. Ihre Nummer ist',
+    running: 'Eine angeforderte Portfolioprüfung läuft noch.',
+    refusedByModule: 'Die Portfolioprüfung wurde nicht gestartet. Bitte prüfen Sie das markierte Feld.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+    problems: {
+      MISSING: 'Dieses Feld ist erforderlich.',
+      TOO_LONG: 'Der Grund hat höchstens 200 Zeichen.',
+    },
+  },
+} as const;
+
+export type StartReviewTexts = (typeof startReviewTexts)['en'];
+
+/**
+ * The texts of the button and the dialog "Start portfolio review" for a language. An unknown
+ * language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const startReviewTextsOf = (language: string | undefined): StartReviewTexts =>
+  (startReviewTexts[language as Language] ?? startReviewTexts.en) as StartReviewTexts;

@@ -40,7 +40,7 @@
               <arguments>
                 <argument>run</argument>
                 <argument>--silent</argument>
-                <argument>build:parts</argument>
+                <argument>build</argument>
               </arguments>
               <workingDirectory>${project.basedir}</workingDirectory>
             </configuration>

@@ -102,12 +102,19 @@
       <scope>test</scope>
     </dependency>
     <!--
-      The clients of the official GUI API of the cockpit, generated from its OpenAPI file. The
-      tests read with them what the cockpit the simulator plays was told.
+      The client of the official GUI API of the cockpit, generated from its OpenAPI file. The module
+      asks the cockpit who sent a request (class Cockpit). The tests read with it as well what the
+      cockpit the simulator plays was told.
     -->
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>official-gui-api-spring-boot-client</artifactId>
+      <version>${businesscockpit.version}</version>
+    </dependency>
+    <!-- The client of the simulator's own API, which tells whom the simulated cockpit shows the module. -->
+    <dependency>
+      <groupId>io.vanillabp.businesscockpit</groupId>
+      <artifactId>dev-shell-simulator-api-client</artifactId>
       <version>${businesscockpit.version}</version>
       <scope>test</scope>
     </dependency>

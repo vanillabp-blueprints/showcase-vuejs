@@ -26,8 +26,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ModuleStatus'
+  /loan-maintenance/api/portfolio-reviews:
+    post:
+      tags:
+        - loan-maintenance
+      operationId: startPortfolioReview
+      summary: A risk manager starts a portfolio review
+      description: >
+        Only members of the group RISK_MANAGERS: the button 'Start portfolio review' in the header of the
+        cockpit calls this operation. A requested review takes every loan of the register which no other
+        running review holds. The review records who started it, which is the user the cockpit says is
+        logged in, and the reason. While a requested review is still running, a second one is refused.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPortfolioReviewInput'
+      responses:
+        '201':
+          description: The review is taken, the process runs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StartedPortfolioReview'
+        '400':
+          description: The reason is missing or longer than 200 characters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not a member of RISK_MANAGERS
+        '409':
+          description: A requested portfolio review is still running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
 components:
   schemas:
+    StartPortfolioReviewInput:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          description: Why the risk manager asks for a review. Free text, required, at most 200 characters.
+    StartedPortfolioReview:
+      type: object
+      required:
+        - reviewNumber
+      properties:
+        reviewNumber:
+          type: string
+          description: The number of the new portfolio review, for example PR-2026-000007
+    Problem:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+          description: The field of the form, for example reason
+        code:
+          type: string
+          description: What is wrong, for example MISSING, TOO_LONG or STILL_RUNNING
+    Refusal:
+      type: object
+      required:
+        - problems
+      properties:
+        problems:
+          type: array
+          items:
+            $ref: '#/components/schemas/Problem'
     ModuleStatus:
       type: object
       required:
