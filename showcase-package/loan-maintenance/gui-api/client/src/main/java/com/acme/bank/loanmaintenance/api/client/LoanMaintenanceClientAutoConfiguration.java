@@ -50,7 +50,7 @@ public class LoanMaintenanceClientAutoConfiguration {
    * @return The prefix of the group.
    */
   @Bean
-  public HttpServiceGroupPrefix loanApprovalGuiApiClientKeys() {
+  public HttpServiceGroupPrefix loanMaintenanceGuiApiClientKeys() {
 
     return HttpServiceGroupPrefix.of(GROUP, KEYS);
 

@@ -50,6 +50,8 @@ public class ProcessDriver {
       final String cookieOfTheLoggedIn) {
 
     final var scenario = new Scenario();
+    // The state is the one the driver tries to reach, so a step which waits can say what it missed.
+    scenario.setState(state);
     actingAs.use(cookieOfTheLoggedIn);
     try {
       steps.getBean(state.finishedBy()).run(scenario);

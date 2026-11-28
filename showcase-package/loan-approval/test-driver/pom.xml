@@ -26,6 +26,18 @@
       <artifactId>loan-approval-gui-api-client</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- The client of the test API of the simulator: the driver tells treasury to publish the interest rates. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>simulator-api-client</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The client of the simulated cockpit: it logs in the people the driver plays. -->
+    <dependency>
+      <groupId>io.vanillabp.businesscockpit</groupId>
+      <artifactId>dev-shell-simulator-api-client</artifactId>
+      <version>${businesscockpit.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>

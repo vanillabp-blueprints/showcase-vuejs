@@ -26,6 +26,12 @@
       <artifactId>loan-maintenance-gui-api-client</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- The client of the simulated cockpit: it logs in the people the driver plays. -->
+    <dependency>
+      <groupId>io.vanillabp.businesscockpit</groupId>
+      <artifactId>dev-shell-simulator-api-client</artifactId>
+      <version>${businesscockpit.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
@@ -80,6 +86,27 @@
                 <!-- The paths in the file are complete, so the interface needs no path of its own. -->
                 <requestMappingMode>none</requestMappingMode>
                 <!-- A method returns the answer itself. Spring Boot turns it into the response. -->
+                <useResponseEntity>false</useResponseEntity>
+              </configOptions>
+            </configuration>
+          </execution>
+          <!--
+            A loan at risk needs a loan which was paid out, and loan-approval brings one to that state.
+            The driver of loan-maintenance asks the driver of loan-approval over HTTP for it, as a
+            user of the dev shell would, with the client generated from its OpenAPI file.
+          -->
+          <execution>
+            <id>loan-approval-process-driver-client</id>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <inputSpec>${project.basedir}/../../loan-approval/test-driver/src/main/resources/loan-approval/openapi/process-driver.yaml</inputSpec>
+              <output>${project.build.directory}/generated-sources/loan-approval-driver</output>
+              <apiPackage>com.acme.bank.testdriver.loanmaintenance.loanapproval.client</apiPackage>
+              <modelPackage>com.acme.bank.testdriver.loanmaintenance.loanapproval.client.model</modelPackage>
+              <library>spring-http-interface</library>
+              <configOptions>
                 <useResponseEntity>false</useResponseEntity>
               </configOptions>
             </configuration>

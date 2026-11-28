@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.acme.bank.loanapproval.LoanRequestRefusedException.Problem;
+import com.acme.bank.loanapproval.creditcheck.UnknownCreditCheckException;
 import com.acme.bank.loanapproval.model.Aggregate;
 import com.acme.bank.loanapproval.model.AggregateRepository;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
@@ -55,6 +56,26 @@ public class CaseService {
 
   @Autowired
   private Workflow workflow;
+
+  /**
+   * The number of the credit check the loan request asked for.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @return The number of the credit check.
+   * @throws UnknownLoanRequestException If there is no such loan request.
+   * @throws UnknownCreditCheckException If the loan request has not asked for a credit check yet.
+   */
+  @Transactional(readOnly = true)
+  public String creditCheckNumberOf(
+      final String loanRequestNumber) {
+
+    final var creditCheckNumber = loanRequestOf(loanRequestNumber).getCreditCheckNumber();
+    if (creditCheckNumber == null) {
+      throw new UnknownCreditCheckException(loanRequestNumber);
+    }
+    return creditCheckNumber;
+
+  }
 
   /**
    * The loan request as the case page shows it, with the actions the user may do.

@@ -53,6 +53,10 @@ public abstract class ScenarioTest extends WorkflowModuleTest {
     properties.add("e-signature.callback-url", () -> "http://localhost:" + PORT + "/callbacks/e-signature/");
     properties.add("correspondence.client.base-url", () -> simulator + "/correspondence");
     properties.add("loan-approval-gui-api.client.base-url", () -> "http://localhost:" + PORT);
+    // The process driver logs in the people it plays at the simulated cockpit, and asks the simulator to let treasury publish.
+    properties.add("process-driver.login-url", () -> simulator);
+    properties.add("process-driver.simulator-url", () -> simulator);
+    properties.add("loan-maintenance-gui-api.client.base-url", () -> "http://localhost:" + PORT);
 
   }
 

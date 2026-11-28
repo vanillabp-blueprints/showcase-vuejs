@@ -39,7 +39,7 @@ class ProcessDriverIT extends ScenarioTest {
   @Test
   void theDevShellListsTheStatesAndBringsACaseToOneOfThem() {
 
-    assertThat(processDriver.states()).containsExactly("MODULE_READY");
+    assertThat(processDriver.states()).containsExactly("MODULE_READY", "LOAN_AT_RISK");
     assertThat(processDriver.advanceTo("MODULE_READY").state()).isEqualTo("MODULE_READY");
 
   }

@@ -48,4 +48,40 @@ describe('the page Process driver of the dev shell', () => {
     expect(page.text()).toContain('Prozesstreiber');
     expect(page.text()).toContain('Zustand');
   });
+
+  it('offers every demo point of the module and shows the case and the task the driver brought it to', async () => {
+    answers({
+      '/wm/loan-approval/api/process-driver/states': json(['LOAN_REQUESTED', 'DOCUMENTS_BEING_CHECKED', 'WAITING_FOR_MISSING_DOCUMENTS', 'MANUAL_RATING_OPEN', 'RISK_ASSESSMENT_OPEN', 'APPROVAL_OPEN', 'WAITING_FOR_PARTNER_BANKS', 'WAITING_FOR_INTEREST_RATES', 'CHECK_CONTRACT_OPEN', 'WITHDRAWAL_PERIOD']),
+      '/wm/loan-approval/api/process-driver/advance-to': json({ state: 'APPROVAL_OPEN', caseId: 'CASE-1', userTaskId: 'task-1' }),
+    });
+
+    const page = mount(ProcessDriverPage, { props: { language: 'en' } });
+    await flushPromises();
+    const options = page.findAll('[data-testid=state] option').map((option) => option.text());
+    expect(options).toEqual(['LOAN_REQUESTED', 'DOCUMENTS_BEING_CHECKED', 'WAITING_FOR_MISSING_DOCUMENTS', 'MANUAL_RATING_OPEN', 'RISK_ASSESSMENT_OPEN', 'APPROVAL_OPEN', 'WAITING_FOR_PARTNER_BANKS', 'WAITING_FOR_INTEREST_RATES', 'CHECK_CONTRACT_OPEN', 'WITHDRAWAL_PERIOD']);
+
+    await page.find('[data-testid=state]').setValue('APPROVAL_OPEN');
+    await page.find('[data-testid=advance]').trigger('click');
+    await flushPromises();
+    expect(page.find('[data-testid=reached]').text()).toContain('APPROVAL_OPEN');
+    expect(page.find('[data-testid=reached]').text()).toContain('CASE-1');
+    expect(page.find('[data-testid=reached]').text()).toContain('task-1');
+  });
+
+  it('tells why a demo point was not reached', async () => {
+    vi.stubGlobal('fetch', async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/states')) {
+        return new Response(JSON.stringify(['APPROVAL_OPEN']), { headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('The state APPROVAL_OPEN was not reached: no task after PT1M', { status: 500, headers: { 'content-type': 'text/plain' } });
+    });
+
+    const page = mount(ProcessDriverPage, { props: { language: 'en' } });
+    await flushPromises();
+    await page.find('[data-testid=advance]').trigger('click');
+    await flushPromises();
+
+    expect(page.find('[data-testid=failure]').exists()).toBe(true);
+  });
 });

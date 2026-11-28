@@ -48,4 +48,40 @@ describe('the page Process driver of the dev shell', () => {
     expect(page.text()).toContain('Prozesstreiber');
     expect(page.text()).toContain('Zustand');
   });
+
+  it('offers every demo point of the module and shows the case and the task the driver brought it to', async () => {
+    answers({
+      '/wm/loan-maintenance/api/process-driver/states': json(['MODULE_READY', 'LOAN_AT_RISK']),
+      '/wm/loan-maintenance/api/process-driver/advance-to': json({ state: 'LOAN_AT_RISK', caseId: 'CASE-1', userTaskId: 'task-1' }),
+    });
+
+    const page = mount(ProcessDriverPage, { props: { language: 'en' } });
+    await flushPromises();
+    const options = page.findAll('[data-testid=state] option').map((option) => option.text());
+    expect(options).toEqual(['MODULE_READY', 'LOAN_AT_RISK']);
+
+    await page.find('[data-testid=state]').setValue('LOAN_AT_RISK');
+    await page.find('[data-testid=advance]').trigger('click');
+    await flushPromises();
+    expect(page.find('[data-testid=reached]').text()).toContain('LOAN_AT_RISK');
+    expect(page.find('[data-testid=reached]').text()).toContain('CASE-1');
+    expect(page.find('[data-testid=reached]').text()).toContain('task-1');
+  });
+
+  it('tells why a demo point was not reached', async () => {
+    vi.stubGlobal('fetch', async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith('/states')) {
+        return new Response(JSON.stringify(['LOAN_AT_RISK']), { headers: { 'content-type': 'application/json' } });
+      }
+      return new Response('The state LOAN_AT_RISK was not reached: no task after PT1M', { status: 500, headers: { 'content-type': 'text/plain' } });
+    });
+
+    const page = mount(ProcessDriverPage, { props: { language: 'en' } });
+    await flushPromises();
+    await page.find('[data-testid=advance]').trigger('click');
+    await flushPromises();
+
+    expect(page.find('[data-testid=failure]').exists()).toBe(true);
+  });
 });

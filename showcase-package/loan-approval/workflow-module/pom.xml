@@ -216,6 +216,13 @@
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
+    <!-- The process driver of loan-maintenance: the demo point "Loan at risk" belongs to its module, and it runs beside this one. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>loan-maintenance-test-driver</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <!-- The client of the API of loan-maintenance. The tests of the portfolio review call it as a form does. -->
     <dependency>
       <groupId>com.acme.bank</groupId>

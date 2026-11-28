@@ -37,6 +37,10 @@ loan-approval-gui-api:
 loan-maintenance-gui-api:
   client:
     base-url: http://localhost:8090
+process-driver:
+  # Treasury publishes the interest rates when the driver asks the simulator. The real cockpit logs
+  # people in by itself, so the driver plays the user of the dev shell and names no simulated cockpit.
+  simulator-url: http://localhost:8079
 vanillabp:
   cockpit:
     rest:

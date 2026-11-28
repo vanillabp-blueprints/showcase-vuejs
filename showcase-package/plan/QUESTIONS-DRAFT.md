@@ -1000,3 +1000,51 @@ Date: 2026-11-28
 Default taken: the text the search looks in holds, for a loan request, an overdraft request and every task of a loan request: customer name, customer number, the phone number as core banking has it, the digits of the phone number alone, and the case number. A credit check, its task, and the task "Assess loan at risk" hold name, customer number and case numbers (the loan account number for the loan task), never the phone number. A portfolio review holds no customer, so its text has none. The text is not per language, because numbers and names are the same in both. An overdraft request now keeps the phone number it read from core banking, which it did not keep before.
 Why this default: 11.2 names the four search terms and says credit checks and portfolio reviews must not hold the phone number (section 4: personal data only where needed); the digits alone let a caller's number be found without the blanks and the plus.
 Answer: open
+
+## ASK-126 The driver plays the people of the process, where a simulated cockpit can log them in
+
+Story: S31
+Date: 2026-11-28
+Default taken: the first step of a demo point (the advisor who requests the loan and calls) is done by the user whose cookie calls the driver, as ASK-014 said, or by `alice` if nobody sent a cookie. Every later step is done by the person of the process: `frank` (back office: documents, contract), `bob` (risk team: manual rating, risk assessment, assessment of a loan at risk), `dave` (an approver who did not assess), `grace` (risk manager: portfolio review, unless the caller sent a cookie). The driver logs them in at the simulated cockpit named by `process-driver.login-url`. Without that key (the real cockpit, profile `local`) it has nobody to log in and every step runs as the user of the dev shell, so a step which needs another group answers 403 and the driver says so.
+Why this default: the module asks the cockpit who calls and the driver must not weaken that. A real cockpit login cannot be done by a program. The demo points of the requirement need five different people, so the dev shell with the simulated cockpit is the place where one click can reach them all.
+Answer: open
+
+## ASK-127 Which customer and which loan stand for each demo point
+
+Story: S31
+Date: 2026-11-28
+Default taken: Call customer open, Documents being checked, Waiting for missing documents, Waiting for interest rates, Check contract open and Withdrawal period use Jane Roe (`C-100001`), 25,000.00 EUR over 60 months, three documents (a LOW loan). Manual rating open uses Paula Slow (`C-100005`, the agency never answers). Risk assessment open and Approval open use Mark Medium (`C-100007`, score 520), 20,000.00 EUR, which is HIGH. Waiting for partner banks uses Jane Roe with 150,000.00 EUR and four documents: it is MEDIUM and very large, bob assesses, dave approves, and the partner bank South answers only after a reminder. The documents are accepted by the back office at every point after "Documents being checked". "Waiting for missing documents" rejects the first document as expired. The advisor of the request is `alice` for all of them.
+Why this default: 13.2 gives each test customer one behaviour, and 13.4 names where the case stands, not who the customer is. These pick the customer whose simulated behaviour leads there.
+Answer: open
+
+## ASK-128 "Manual rating open" names the credit check, "Loan at risk" names the review
+
+Story: S31
+Date: 2026-11-28
+Default taken: the answer of the driver names the case where the task is. For "Manual rating open" that is the credit check (`CC-...`), because the task belongs to it and the credit check is a case of its own; the loan request is not named. The GUI API got `GET /loan-approval/api/loan-requests/{n}/credit-check` for this (members of the groups who see a loan request), which the case page may use for a link later. For "Loan at risk" the case is the portfolio review (`PR-...`) and the open task is the first open "Assess loan at risk" of that review.
+Why this default: the dev shell page shows one case id and one task id, and a tester wants to open the page where the task is.
+Answer: open
+
+## ASK-129 Demo points which wait for time need the short durations of the demo
+
+Story: S31
+Date: 2026-11-28
+Default taken: "Manual rating open" waits for the agency (2 days in the bank), and the demo point "Loan at risk" needs a loan which was paid out, so it waits for the withdrawal period (14 days) and the payout run (every working day at 16:00). With the durations of the bank the driver stops after `process-driver.timeout` (one minute) and says which task it missed. The tests of the modules set the durations in seconds (`agency-answer-within`, `withdrawal-period`, `payout-run-cron`), and so does a demo which starts the application with those keys. "Loan at risk" asks the driver of loan-approval over HTTP for a new loan in the state `LOAN_PAID_OUT` (a state of its own which only this demo point needs), and the key `process-driver.loan-approval-url` names it if it is not the same application.
+Why this default: 13.1 says all durations are configurable so a demo can run them in seconds; the driver must not change a running application's configuration or the BPMS clock, only follow the real steps.
+Answer: open
+
+## ASK-130 The demo points after the rates publish for everybody who waits, and a running review blocks the next
+
+Story: S31
+Date: 2026-11-28
+Default taken: "Check contract open" has treasury publish the rates through the test API of the simulator (`process-driver.simulator-url`; `application-local.yaml` names it), and every loan request which waits for the rates goes on, not only the new one. "Waiting for interest rates" does not publish, so it stays while nobody does. "Loan at risk" starts a requested review, which takes every loan of the register; while another requested review runs, the module answers 409 and the driver reports it, because a running review holds the loans.
+Why this default: the publication is a call of treasury to the whole service; the driver has no way to publish for one case. The 409 is the rule of the review start and the driver does not bypass it.
+Answer: open
+
+## ASK-131 The Vue page of the process driver stays one page, and lists the states of the driver
+
+Story: S31
+Date: 2026-11-28
+Default taken: the page "Process driver" of each dev shell already lists the states the driver reports, so the new demo points need no new form. The state names are the identifiers of the driver (`APPROVAL_OPEN`), not translated texts. The page got two more unit tests per module.
+Why this default: the page is a tool of testers and developers, not a screen of the bank's users, so 11.2 does not ask for German names; a list from the driver cannot drift from it.
+Answer: open

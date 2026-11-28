@@ -21,6 +21,7 @@ import com.acme.bank.loanapproval.api.server.model.RegisterDocumentsInput;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
 import com.acme.bank.loanapproval.api.server.model.CreditCheckCase;
+import com.acme.bank.loanapproval.api.server.model.CreditCheckReference;
 import com.acme.bank.loanapproval.api.server.model.RateManuallyForm;
 import com.acme.bank.loanapproval.api.server.model.RateManuallyInput;
 import com.acme.bank.loanapproval.api.server.model.CheckContractForm;
@@ -187,6 +188,15 @@ public class ApiController implements LoanApprovalApi {
         overdraftRequest.requestedLimit());
 
     return new RequestedOverdraft(overdrafts.request(form));
+
+  }
+
+  @Override
+  public CreditCheckReference getCreditCheckOfLoanRequest(
+      final String loanRequestNumber) {
+
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    return new CreditCheckReference(cases.creditCheckNumberOf(loanRequestNumber));
 
   }
 

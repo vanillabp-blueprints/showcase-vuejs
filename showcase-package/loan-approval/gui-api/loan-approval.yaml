@@ -953,6 +953,33 @@ paths:
           description: The user is not an approver, or assessed the risk of this loan, or requested it
         '404':
           description: The task is not open on this loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/credit-check:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request
+    get:
+      tags:
+        - loan-approval
+      operationId: getCreditCheckOfLoanRequest
+      summary: Names the credit check the loan request asked for
+      description: >
+        The credit check is a case of its own, with its own number. The process driver needs it to name
+        the case where the manual rating waits, and a link from the case page can use it.
+      responses:
+        '200':
+          description: The credit check
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditCheckReference'
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request, or it has not asked for a credit check yet
   /loan-approval/api/credit-checks/{creditCheckNumber}:
     get:
       tags:
@@ -1159,6 +1186,14 @@ components:
         taskId:
           type: string
           description: The id of the user task, as the cockpit knows it
+    CreditCheckReference:
+      type: object
+      required:
+        - creditCheckNumber
+      properties:
+        creditCheckNumber:
+          type: string
+          description: The business id of the credit check case
     CallCustomerInput:
       type: object
       required:
