@@ -151,6 +151,46 @@ paths:
           description: There is no such loan request
         '409':
           description: The case has ended
+  /loan-approval/api/loan-requests/{loanRequestNumber}/withdrawal:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    post:
+      tags:
+        - loan-approval
+      operationId: withdrawLoanRequest
+      summary: The customer withdraws the loan request
+      description: >
+        Advisors and team leads, at any time until the loan is paid out. Whatever the case was doing
+        ends: open tasks are closed, waiting stops, an open envelope is voided. The status becomes
+        Withdrawn with the reason and the user who withdrew, the customer gets the letter
+        WITHDRAWAL_CONFIRMED, and so does the partner bank if one was chosen. The form of the user task
+        'Call customer' and the case page call this operation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawInput'
+      responses:
+        '204':
+          description: The withdrawal is taken, the process ends the case
+        '400':
+          description: The reason is missing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is neither an advisor nor a team lead
+        '404':
+          description: There is no such loan request
+        '409':
+          description: This loan request can no longer be withdrawn, because it is paid out or has ended
   /loan-approval/api/loan-requests/{loanRequestNumber}/documents:
     parameters:
       - name: loanRequestNumber
@@ -1353,6 +1393,7 @@ components:
       enum:
         - CHANGE_ADVISOR
         - REGISTER_MISSING_DOCUMENTS
+        - WITHDRAW_LOAN_REQUEST
     RegisterDocumentsInput:
       type: object
       required:
@@ -1380,6 +1421,12 @@ components:
         note:
           type: string
           description: What the clerk wrote to the reason
+    WithdrawInput:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Why the customer withdraws, free text. Required, a blank text is refused.
     ChangeAdvisorInput:
       type: object
       required:

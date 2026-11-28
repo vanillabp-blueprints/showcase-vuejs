@@ -234,6 +234,16 @@ public class Aggregate {
    */
   private OffsetDateTime payoutRunAt;
 
+  /** Why the customer withdrew the loan request, free text. Empty unless the loan request was withdrawn. */
+  @Column(length = 1000)
+  private String withdrawalReason;
+
+  /** The user name of the advisor or team lead who withdrew the loan request. Empty unless it was withdrawn. */
+  private String withdrawnBy;
+
+  /** When the loan request was withdrawn. Empty unless it was withdrawn. */
+  private OffsetDateTime withdrawnAt;
+
   /** The number of the loan account core banking opened. Empty until the loan is paid out. */
   private String loanAccountNumber;
 
@@ -327,9 +337,9 @@ public class Aggregate {
   /**
    * Whether the case is still going on. A loan request ends when the loan is paid out, when the
    * customer did not hand in the missing documents, when the bank rejects it, when the customer
-   * declines the contract, or when the offer expires.
+   * declines the contract, when the offer expires, or when the customer withdraws it.
    *
-   * @return False once the loan is paid out, rejected, incomplete, declined or expired.
+   * @return False once the loan is paid out, rejected, incomplete, declined, expired or withdrawn.
    */
   public boolean isOpen() {
 
@@ -337,7 +347,8 @@ public class Aggregate {
         && (status != LoanRequestStatus.INCOMPLETE)
         && (status != LoanRequestStatus.REJECTED)
         && (status != LoanRequestStatus.CUSTOMER_DECLINED)
-        && (status != LoanRequestStatus.OFFER_EXPIRED);
+        && (status != LoanRequestStatus.OFFER_EXPIRED)
+        && (status != LoanRequestStatus.WITHDRAWN);
 
   }
 

@@ -39,7 +39,7 @@ const CASE = {
   status: { en: 'Requested', de: 'Angefragt' },
   promisedAnswerDate: '2026-12-01',
   documents: [],
-  allowedActions: ['CHANGE_ADVISOR'],
+  allowedActions: ['CHANGE_ADVISOR', 'WITHDRAW_LOAN_REQUEST'],
 };
 const WAITING = {
   ...CASE,
@@ -74,10 +74,10 @@ after(async () => {
 
 /**
  * Answers the module API of the case in the browser. GET returns `cases[0]`, and `cases[1]` once
- * the advisor was changed. PUT answers `changeStatus` (204 by default) with `problems` as the body
+ * the advisor was changed or the loan request withdrawn. PUT answers `changeStatus` (204 by default) with `problems` as the body
  * of a 400, and keeps every body sent.
  */
-async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatus = 200, changeStatus = 204, registerStatus = 204, problems = [], query = '' } = {}) {
+async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatus = 200, changeStatus = 204, registerStatus = 204, withdrawStatus = 204, problems = [], query = '' } = {}) {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -88,6 +88,10 @@ async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatu
   await page.route(`**${CASE_PATH}/advisor`, (route) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill(changeStatus === 400 ? { status: 400, json: { problems } } : { status: changeStatus });
+  });
+  await page.route(`**${CASE_PATH}/withdrawal`, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill(withdrawStatus === 400 ? { status: 400, json: { problems } } : { status: withdrawStatus });
   });
   await page.route(`**${CASE_PATH}/documents`, (route) => {
     sent.push(route.request().postDataJSON());
@@ -277,6 +281,75 @@ describe('the case page in the host of the module kit', () => {
     await show(page);
     await page.getByTestId('case-problem-notFound').waitFor();
     assert.equal(await page.getByTestId('case-details').count(), 0);
+    await page.close();
+  });
+});
+
+describe('the action "Withdraw loan request"', () => {
+  const ENDED = { ...CASE, status: { en: 'Withdrawn', de: 'Zurückgezogen' }, allowedActions: [] };
+
+  it('AC-37 asks for the reason, sends it, tells the user, and the case page shows the status Withdrawn without the action', async () => {
+    const { page, sent, pageErrors } = await openPage({ cases: [CASE, ENDED] });
+    await show(page);
+    assert.equal(await page.getByTestId('withdraw-loan-request').textContent(), 'Withdraw loan request');
+    await page.getByTestId('withdraw-loan-request').click();
+    await page.getByTestId('withdraw-reason').fill('  The customer found a cheaper loan ');
+    await page.getByTestId('withdraw-submit').click();
+
+    await page.getByTestId('no-actions').waitFor();
+    assert.deepEqual(sent, [{ reason: '  The customer found a cheaper loan ' }]);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.notifications), [
+      { moduleId: 'loan-approval', level: 'success', text: 'The loan request is withdrawn.', sticky: false },
+    ]);
+    await page.getByTestId('case-status').and(page.getByText('Withdrawn')).waitFor();
+    assert.equal(await page.getByTestId('withdraw-loan-request').count(), 0);
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-37 does not offer the action when the module does not list it, and AC-38 not for a paid-out loan', async () => {
+    const paidOut = { ...CASE, status: { en: 'Paid out', de: 'Ausgezahlt' }, allowedActions: [] };
+    const { page } = await openPage({ cases: [paidOut, paidOut] });
+    await show(page);
+    await page.getByTestId('no-actions').waitFor();
+    assert.equal(await page.getByTestId('withdraw-loan-request').count(), 0);
+    await page.close();
+  });
+
+  it('AC-37 the reason is required: the module names it, the form stays open and shows it', async () => {
+    const { page } = await openPage({ withdrawStatus: 400, problems: [{ field: 'reason', code: 'MISSING' }] });
+    await show(page);
+    await page.getByTestId('withdraw-loan-request').click();
+    await page.getByTestId('withdraw-submit').click();
+    await page.getByTestId('withdraw-problem').waitFor();
+    assert.equal(await page.getByTestId('withdraw-problem').textContent(), 'Enter the reason of the withdrawal.');
+    assert.equal(await page.getByTestId('withdraw-submit').isEnabled(), true);
+    await page.close();
+  });
+
+  it('AC-38 says that the loan request can no longer be withdrawn when the module refuses, and loads the case again', async () => {
+    const { page } = await openPage({ withdrawStatus: 409, cases: [CASE, { ...CASE, status: { en: 'Paid out', de: 'Ausgezahlt' }, allowedActions: [] }] });
+    await show(page);
+    await page.getByTestId('withdraw-loan-request').click();
+    await page.getByTestId('withdraw-reason').fill('Too late');
+    await page.getByTestId('withdraw-submit').click();
+    await page.getByTestId('withdraw-problem-tooLate').waitFor();
+    assert.equal(await page.getByTestId('withdraw-problem-tooLate').textContent(), 'This loan request can no longer be withdrawn.');
+    await page.getByTestId('case-status').and(page.getByText('Paid out')).waitFor();
+    assert.equal(await page.getByTestId('withdraw-loan-request').count(), 0);
+    await page.close();
+  });
+
+  it('AC-37 speaks German and cancels without sending anything', async () => {
+    const { page, sent } = await openPage({ query: '?language=de' });
+    await show(page);
+    assert.equal(await page.getByTestId('withdraw-loan-request').textContent(), 'Kreditantrag zurückziehen');
+    await page.getByTestId('withdraw-loan-request').click();
+    assert.equal(await page.getByTestId('withdraw-submit').textContent(), 'Zurückziehen');
+    assert.equal(await page.getByTestId('withdraw-form').getByText('Grund').count(), 1);
+    await page.getByTestId('withdraw-cancel').click();
+    await page.getByTestId('withdraw-loan-request').waitFor();
+    assert.deepEqual(sent, []);
     await page.close();
   });
 });

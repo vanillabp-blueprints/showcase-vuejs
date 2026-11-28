@@ -74,6 +74,12 @@ async function openPage({ form = FORM, statusOf = () => undefined, query = '', n
     if (status !== undefined && status !== 200 && status !== 204) return route.fulfill({ status, json: status === 400 ? { problems: [{ field: 'creditCheckConsent', code: 'MISSING' }] } : undefined });
     return method === 'GET' ? route.fulfill({ status: 200, json: form }) : route.fulfill({ status: 204 });
   });
+  await page.route('**/wm/loan-approval/api/loan-requests/*/withdrawal', async (route) => {
+    const status = statusOf('WITHDRAW');
+    sent.push({ method: 'POST', body: route.request().postDataJSON(), path: new URL(route.request().url()).pathname });
+    if (status === 400) return route.fulfill({ status, json: { problems: [{ field: 'reason', code: 'MISSING' }] } });
+    return route.fulfill({ status: status ?? 204 });
+  });
   await page.route('**/wm/loan-approval/api/loan-requests/*/call-customer/*/not-reached', async (route) => {
     const status = statusOf('NOT_REACHED');
     sent.push({ method: 'POST', path: new URL(route.request().url()).pathname });
@@ -227,6 +233,66 @@ describe('the form of "Call customer" in the host of the module kit', () => {
     await showForm(page);
     await page.getByTestId('problem-notAllowed').waitFor();
     assert.equal(await page.getByTestId('customer-name').count(), 0);
+    await page.close();
+  });
+});
+
+describe('the button "Customer withdraws"', () => {
+  it('AC-37 asks for a reason, withdraws the loan request and closes the form', async () => {
+    const { page, sent, pageErrors } = await openPage({ query: '?language=en' });
+    await showForm(page);
+    await page.getByTestId('withdraws').waitFor();
+    assert.equal(await page.getByTestId('withdraws').textContent(), 'Customer withdraws');
+    assert.equal(await page.getByTestId('withdraw-form').count(), 0, 'no reason form before the button is pressed');
+
+    await page.getByTestId('withdraws').click();
+    await page.getByTestId('withdraw-reason').fill('The customer found a cheaper loan');
+    await page.getByTestId('withdraw-submit').click();
+
+    await page.getByTestId('withdrawn').waitFor();
+    assert.deepEqual(sent, [{ method: 'POST', body: { reason: 'The customer found a cheaper loan' }, path: '/wm/loan-approval/api/loan-requests/LR-2026-000001/withdrawal' }]);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.notifications), [
+      { moduleId: 'loan-approval', level: 'success', text: 'The loan request is withdrawn.', sticky: false },
+    ]);
+    assert.equal(await page.getByTestId('withdraw-form').count(), 0);
+    assert.equal(await page.getByTestId('customer-confirmed').isEnabled(), false, 'the task is closed');
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-37 the reason is required: the form names it and stays open', async () => {
+    const { page } = await openPage({ statusOf: (method) => (method === 'WITHDRAW' ? 400 : undefined) });
+    await showForm(page);
+    await page.getByTestId('withdraws').click();
+    await page.getByTestId('withdraw-submit').click();
+    await page.getByTestId('withdraw-problem').waitFor();
+    assert.equal(await page.getByTestId('withdraw-problem').textContent(), 'Enter the reason of the withdrawal.');
+    assert.equal(await page.getByTestId('withdrawn').count(), 0);
+    await page.close();
+  });
+
+  it('AC-38 says that the loan request can no longer be withdrawn when the module refuses', async () => {
+    const { page } = await openPage({ statusOf: (method) => (method === 'WITHDRAW' ? 409 : undefined) });
+    await showForm(page);
+    await page.getByTestId('withdraws').click();
+    await page.getByTestId('withdraw-reason').fill('Too late');
+    await page.getByTestId('withdraw-submit').click();
+    await page.getByTestId('withdraw-failure-tooLate').waitFor();
+    assert.equal(await page.getByTestId('withdraw-failure-tooLate').textContent(), 'This loan request can no longer be withdrawn.');
+    assert.equal(await page.getByTestId('withdrawn').count(), 0);
+    await page.close();
+  });
+
+  it('AC-37 speaks German and cancels without sending anything', async () => {
+    const { page, sent } = await openPage({ query: '?language=de' });
+    await showForm(page);
+    await page.getByTestId('withdraws').waitFor();
+    assert.equal(await page.getByTestId('withdraws').textContent(), 'Kunde zieht zurück');
+    await page.getByTestId('withdraws').click();
+    assert.equal(await page.getByTestId('withdraw-submit').textContent(), 'Zurückziehen');
+    await page.getByTestId('withdraw-cancel').click();
+    assert.equal(await page.getByTestId('withdraw-form').count(), 0);
+    assert.deepEqual(sent, []);
     await page.close();
   });
 });

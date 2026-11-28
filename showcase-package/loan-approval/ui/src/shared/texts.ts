@@ -128,6 +128,49 @@ export type StartFormTexts = (typeof startFormTexts)['en'];
 export const startFormTextsOf = (language: string | undefined): StartFormTexts =>
   (startFormTexts[language as Language] ?? startFormTexts.en) as StartFormTexts;
 
+const withdrawTexts = {
+  en: {
+    hint: 'The customer withdraws the loan request. Whatever the case is doing ends at once, and the customer gets a letter. This cannot be undone.',
+    reason: 'Reason',
+    cancel: 'Cancel',
+    submit: 'Withdraw',
+    notification: 'The loan request is withdrawn.',
+    problems: {
+      MISSING: 'Enter the reason of the withdrawal.',
+      TOO_LONG: 'The reason is too long. Keep it below 1,000 characters.',
+    },
+    notAllowed: 'Only advisors and team leads withdraw a loan request.',
+    notFound: 'There is no such loan request.',
+    tooLate: 'This loan request can no longer be withdrawn.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    hint: 'Der Kunde zieht den Kreditantrag zurück. Was der Fall gerade tut, endet sofort, und der Kunde bekommt einen Brief. Das lässt sich nicht rückgängig machen.',
+    reason: 'Grund',
+    cancel: 'Abbrechen',
+    submit: 'Zurückziehen',
+    notification: 'Der Kreditantrag ist zurückgezogen.',
+    problems: {
+      MISSING: 'Geben Sie den Grund der Rücknahme ein.',
+      TOO_LONG: 'Der Grund ist zu lang. Bleiben Sie unter 1.000 Zeichen.',
+    },
+    notAllowed: 'Nur Berater und Teamleiter ziehen einen Kreditantrag zurück.',
+    notFound: 'Diesen Kreditantrag gibt es nicht.',
+    tooLate: 'Dieser Kreditantrag kann nicht mehr zurückgezogen werden.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type WithdrawTexts = (typeof withdrawTexts)['en'];
+
+/**
+ * The texts of the reason form of a withdrawal for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const withdrawTextsOf = (language: string | undefined): WithdrawTexts =>
+  (withdrawTexts[language as Language] ?? withdrawTexts.en) as WithdrawTexts;
+
 const callCustomerTexts = {
   en: {
     loading: 'Loading…',
@@ -147,6 +190,8 @@ const callCustomerTexts = {
     save: 'Save',
     confirmed: 'Customer confirmed',
     notReached: 'Not reached',
+    withdraws: 'Customer withdraws',
+    withdrawnDone: 'The loan request is withdrawn. This task is closed.',
     followUpDate: 'Comes back on',
     notReachedDone: 'Noted. The task comes back in your list on the follow-up date.',
     saved: 'The draft is saved.',
@@ -175,6 +220,8 @@ const callCustomerTexts = {
     save: 'Speichern',
     confirmed: 'Kunde hat bestätigt',
     notReached: 'Nicht erreicht',
+    withdraws: 'Kunde zieht zurück',
+    withdrawnDone: 'Der Kreditantrag ist zurückgezogen. Diese Aufgabe ist geschlossen.',
     followUpDate: 'Kommt wieder am',
     notReachedDone: 'Vermerkt. Die Aufgabe kommt am Wiedervorlagetermin zurück in Ihre Liste.',
     saved: 'Der Entwurf ist gespeichert.',
@@ -553,6 +600,7 @@ const caseTexts = {
       OTHER: 'Other',
     } as Record<string, string>,
     registerMissingDocuments: 'Register missing documents',
+    withdrawLoanRequest: 'Withdraw loan request',
     register: {
       hint: 'One row for each document the customer handed in. Only these documents are checked again, what was accepted stays accepted.',
       chooseType: 'Choose a type',
@@ -624,6 +672,7 @@ const caseTexts = {
       OTHER: 'Sonstiges',
     } as Record<string, string>,
     registerMissingDocuments: 'Fehlende Unterlagen erfassen',
+    withdrawLoanRequest: 'Kreditantrag zurückziehen',
     register: {
       hint: 'Eine Zeile je Unterlage, die der Kunde eingereicht hat. Nur diese Unterlagen werden erneut geprüft, was akzeptiert war, bleibt akzeptiert.',
       chooseType: 'Art wählen',

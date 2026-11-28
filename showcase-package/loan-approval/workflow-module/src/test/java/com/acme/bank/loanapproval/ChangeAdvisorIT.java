@@ -310,14 +310,14 @@ class ChangeAdvisorIT extends ScenarioTest {
     assertThat(forLea.status().en()).isEqualTo("Requested");
     assertThat(forLea.status().de()).isEqualTo("Angefragt");
     assertThat(forLea.promisedAnswerDate()).isNotNull();
-    assertThat(forLea.allowedActions()).hasSize(1);
-    assertThat(forLea
-        .allowedActions()
-        .getFirst()
-        .getValue()).isEqualTo("CHANGE_ADVISOR");
+    assertThat(forLea.allowedActions())
+        .extracting(action -> action.getValue())
+        .containsExactly("CHANGE_ADVISOR", "WITHDRAW_LOAN_REQUEST");
     assertThat(as("alice")
         .getLoanRequestCase(number)
-        .allowedActions()).isEmpty();
+        .allowedActions())
+            .extracting(action -> action.getValue())
+            .containsExactly("WITHDRAW_LOAN_REQUEST");
     assertThatThrownBy(() -> as("john").getLoanRequestCase(number)).isInstanceOf(HttpClientErrorException.Forbidden.class);
     assertThatThrownBy(() -> as("lea").getLoanRequestCase("LR-0000-000000")).isInstanceOf(HttpClientErrorException.NotFound.class);
 

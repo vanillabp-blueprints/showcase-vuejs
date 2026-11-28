@@ -101,6 +101,9 @@ public class WorkflowTaskHandler {
   private PayoutService payouts;
 
   @Autowired
+  private WithdrawalService withdrawals;
+
+  @Autowired
   private MissingDocumentsService missingDocuments;
 
   @Autowired
@@ -282,6 +285,33 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest) {
 
     contracts.expireOffer(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Record withdrawal", at the start of the event subprocess which ended
+   * whatever the case was doing.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void recordWithdrawal(
+      final Aggregate loanRequest) {
+
+    withdrawals.record(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Confirm withdrawal", right after the withdrawal was recorded.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void confirmWithdrawal(
+      final Aggregate loanRequest) {
+
+    withdrawals.confirm(loanRequest);
 
   }
 

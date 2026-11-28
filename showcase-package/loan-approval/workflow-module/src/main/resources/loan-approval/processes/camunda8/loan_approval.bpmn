@@ -532,6 +532,36 @@
     <bpmn:sequenceFlow id="F39" sourceRef="Event_ContractDeclined" targetRef="End_CustomerDeclined" />
     <bpmn:sequenceFlow id="F41" sourceRef="Event_OfferExpired" targetRef="Task_SendOfferExpiredLetter" />
     <bpmn:sequenceFlow id="F42" sourceRef="Task_SendOfferExpiredLetter" targetRef="End_OfferExpired" />
+    <!-- Interrupting: whatever the case was doing ends at once, open tasks are closed. The reason and who withdrew are on the aggregate. -->
+    <bpmn:subProcess id="Sub_Withdraw" name="Withdraw loan request" triggeredByEvent="true">
+      <bpmn:documentation>Possible at any time until the loan is paid out. Ends the case.</bpmn:documentation>
+      <bpmn:startEvent id="W_Start" name="Withdrawal requested">
+        <bpmn:outgoing>W1</bpmn:outgoing>
+        <bpmn:messageEventDefinition id="W_Start_def" messageRef="Msg_WithdrawalRequested" />
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="Task_RecordWithdrawal" name="Record withdrawal">
+        <bpmn:documentation>The status becomes Withdrawn, with the reason and who withdrew. An open envelope at the e-signature service is voided.</bpmn:documentation>
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="recordWithdrawal" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>W1</bpmn:incoming>
+        <bpmn:outgoing>W2</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:serviceTask id="Task_ConfirmWithdrawal" name="Confirm withdrawal">
+        <bpmn:documentation>The letter WITHDRAWAL_CONFIRMED to the customer, and to the partner bank if one was chosen.</bpmn:documentation>
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="confirmWithdrawal" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>W2</bpmn:incoming>
+        <bpmn:outgoing>W3</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="W_End" name="Loan request withdrawn">
+        <bpmn:incoming>W3</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="W1" sourceRef="W_Start" targetRef="Task_RecordWithdrawal" />
+      <bpmn:sequenceFlow id="W2" sourceRef="Task_RecordWithdrawal" targetRef="Task_ConfirmWithdrawal" />
+      <bpmn:sequenceFlow id="W3" sourceRef="Task_ConfirmWithdrawal" targetRef="W_End" />
+    </bpmn:subProcess>
   </bpmn:process>
   <bpmn:signal id="Sig_InterestRatesPublished" name="Interest rates published" />
   <bpmn:message id="Msg_AdvisorChanged" name="Advisor changed" />
@@ -540,6 +570,7 @@
   <bpmn:message id="Msg_ContractDeclined" name="Contract declined" />
   <bpmn:message id="Msg_PartnerAnswered" name="Partner answered" />
   <bpmn:message id="Msg_MissingDocumentsReceived" name="Missing documents received" />
+  <bpmn:message id="Msg_WithdrawalRequested" name="Withdrawal requested" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
   <bpmn:escalation id="Esc_VeryLargeLoan" name="Very large loan" escalationCode="veryLargeLoan" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
@@ -1140,6 +1171,39 @@
       <bpmndi:BPMNEdge id="F19_di" bpmnElement="F19">
         <di:waypoint x="1720" y="740" />
         <di:waypoint x="1782" y="740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Sub_Withdraw_di" bpmnElement="Sub_Withdraw" isExpanded="true">
+        <dc:Bounds x="180" y="880" width="560" height="130" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="W_Start_di" bpmnElement="W_Start">
+        <dc:Bounds x="222" y="922" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="199" y="963" width="82" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordWithdrawal_di" bpmnElement="Task_RecordWithdrawal">
+        <dc:Bounds x="310" y="900" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ConfirmWithdrawal_di" bpmnElement="Task_ConfirmWithdrawal">
+        <dc:Bounds x="450" y="900" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="W_End_di" bpmnElement="W_End">
+        <dc:Bounds x="622" y="922" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="592" y="963" width="96" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="W1_di" bpmnElement="W1">
+        <di:waypoint x="258" y="940" />
+        <di:waypoint x="310" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="W2_di" bpmnElement="W2">
+        <di:waypoint x="410" y="940" />
+        <di:waypoint x="450" y="940" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="W3_di" bpmnElement="W3">
+        <di:waypoint x="550" y="940" />
+        <di:waypoint x="622" y="940" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

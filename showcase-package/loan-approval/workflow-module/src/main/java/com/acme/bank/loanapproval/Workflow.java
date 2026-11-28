@@ -40,6 +40,9 @@ public class Workflow {
   /** The message the registration of new documents sends. The catch event of the model has this name. */
   private static final String MISSING_DOCUMENTS_RECEIVED = "Missing documents received";
 
+  /** The message the withdrawal sends. The start event of the event subprocess "Withdraw loan request" has this name. */
+  private static final String WITHDRAWAL_REQUESTED = "Withdrawal requested";
+
   /** The signal treasury's publication sends. The catch event of the model has this name. */
   private static final String INTEREST_RATES_PUBLISHED = "Interest rates published";
 
@@ -168,6 +171,21 @@ public class Workflow {
       final Aggregate loanRequest) {
 
     bpms.correlateMessage(loanRequest, MISSING_DOCUMENTS_RECEIVED);
+
+  }
+
+  /**
+   * Somebody withdrew the loan request for the customer, and the aggregate holds the reason and who
+   * withdrew. The event subprocess "Withdraw loan request" interrupts whatever the case was doing.
+   * It works at every step before the payout, so call it only for a case which is still open: a
+   * message nobody waits for is an error of the BPMS.
+   *
+   * @param loanRequest The loan request.
+   */
+  public void withdrawalRequested(
+      final Aggregate loanRequest) {
+
+    bpms.correlateMessage(loanRequest, WITHDRAWAL_REQUESTED);
 
   }
 

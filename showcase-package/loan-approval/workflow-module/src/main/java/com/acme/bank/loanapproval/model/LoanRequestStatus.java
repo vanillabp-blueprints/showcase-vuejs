@@ -55,7 +55,10 @@ public enum LoanRequestStatus {
   CUSTOMER_DECLINED("Customer declined", "Kunde hat abgelehnt"),
 
   /** The customer did not answer before the offer expired, the envelope is voided and the customer got a letter. The case has ended. */
-  OFFER_EXPIRED("Offer expired", "Angebot abgelaufen");
+  OFFER_EXPIRED("Offer expired", "Angebot abgelaufen"),
+
+  /** The customer withdrew the loan request before the payout. The case has ended. */
+  WITHDRAWN("Withdrawn", "Zurückgezogen");
 
   private final String english;
 

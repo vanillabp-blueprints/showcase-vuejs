@@ -368,6 +368,27 @@ describe('the form of the task "Call customer" in the dev shell', () => {
     await page.close();
   });
 
+  it('AC-37 "Customer withdraws" withdraws the loan request and the task of the call is closed', async () => {
+    const page = await openAs('alice');
+    const number = await requestLoanAs(page);
+    const taskId = await callOf(page, number);
+    await openTask(page, taskId);
+
+    await page.getByTestId('withdraws').click();
+    await page.getByTestId('withdraw-reason').fill('The customer found a cheaper loan');
+    await page.getByTestId('withdraw-submit').click();
+
+    await page.getByTestId('withdrawn').waitFor();
+    let ended;
+    for (let attempt = 0; attempt < 60 && !ended?.endedAt; attempt += 1) {
+      ended = await caseOf(number);
+      if (!ended?.endedAt) await page.waitForTimeout(500);
+    }
+    assert.ok(ended.endedAt, 'the case ended');
+    assert.deepEqual(ended.details.status, { en: 'Withdrawn', de: 'Zurückgezogen' });
+    await page.close();
+  });
+
   it('shows the form in German when the user chooses German', async () => {
     const page = await openAs('alice');
     const number = await requestLoanAs(page);
@@ -708,9 +729,53 @@ describe('the case page in the dev shell', () => {
     await alice.goto(`${devShell}/workflows/${workflow.id}`);
     await alice.getByTestId('case-number').waitFor();
     assert.equal(await alice.getByTestId('case-number').textContent(), number);
-    await alice.getByTestId('no-actions').waitFor();
+    await alice.getByTestId('withdraw-loan-request').waitFor();
+    assert.equal(await alice.getByTestId('no-actions').count(), 0);
     assert.equal(await alice.getByTestId('change-advisor').count(), 0);
     await alice.close();
+  });
+
+  it('AC-37 alice withdraws the loan request on the case page: the case ends as Withdrawn and the action is gone', async () => {
+    const { number, workflow } = await loanWithOpenCall();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/workflows/${workflow.id}`);
+    await alice.getByTestId('withdraw-loan-request').click();
+    await alice.getByTestId('withdraw-submit').click();
+    await alice.getByTestId('withdraw-problem').waitFor();
+    await alice.getByTestId('withdraw-reason').fill('The customer found a cheaper loan');
+    await alice.getByTestId('withdraw-submit').click();
+
+    await alice.locator('.v-snackbar', { hasText: 'The loan request is withdrawn.' }).waitFor();
+    await alice.getByTestId('case-status').and(alice.getByText('Withdrawn')).waitFor();
+    await alice.getByTestId('no-actions').waitFor();
+    assert.equal(await alice.getByTestId('withdraw-loan-request').count(), 0);
+    let ended;
+    for (let attempt = 0; attempt < 60 && !ended?.endedAt; attempt += 1) {
+      ended = await caseOf(number);
+      if (!ended?.endedAt) await alice.waitForTimeout(500);
+    }
+    assert.ok(ended.endedAt, 'the cockpit knows the case ended');
+    assert.deepEqual(ended.details.status, { en: 'Withdrawn', de: 'Zurückgezogen' });
+    await alice.close();
+  });
+
+  it('AC-38 a team lead who withdraws a case which ended meanwhile gets the refusal, and the action goes', async () => {
+    const { number, workflow } = await loanWithOpenCall();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+    await lea.getByTestId('withdraw-loan-request').click();
+    await lea.getByTestId('withdraw-reason').fill('Too late');
+    // The case is withdrawn behind the back of the page, so the module has to refuse.
+    const alice = await openAs('alice');
+    const direct = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/withdrawal`, { data: { reason: 'Another way' } });
+    assert.equal(direct.status(), 204);
+    await alice.close();
+    await lea.getByTestId('withdraw-submit').click();
+
+    await lea.getByTestId('withdraw-problem-tooLate').waitFor();
+    assert.equal(await lea.getByTestId('withdraw-problem-tooLate').textContent(), 'This loan request can no longer be withdrawn.');
+    await lea.getByTestId('withdraw-loan-request').waitFor({ state: 'detached' });
+    await lea.close();
   });
 
   it('shows the page in German when the user chooses German', async () => {

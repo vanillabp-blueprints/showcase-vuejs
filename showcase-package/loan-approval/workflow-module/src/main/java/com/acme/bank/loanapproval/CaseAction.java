@@ -7,6 +7,9 @@ public enum CaseAction {
   CHANGE_ADVISOR,
 
   /** An advisor or the back office registers the documents the customer handed in after the request for them. */
-  REGISTER_MISSING_DOCUMENTS
+  REGISTER_MISSING_DOCUMENTS,
+
+  /** An advisor or team lead withdraws the loan request for the customer. */
+  WITHDRAW_LOAN_REQUEST
 
 }

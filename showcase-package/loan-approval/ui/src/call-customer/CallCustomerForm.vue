@@ -6,7 +6,8 @@
   "Save" keeps the checkbox as a draft with the task: whoever opens the task next sees it, and
   nothing else does. "Customer confirmed" completes the task and needs the checkbox. "Not reached"
   keeps the task open: the module counts the attempt and sets the follow-up date, and the form
-  shows both. The module
+  shows both. "Customer withdraws" asks for the reason and withdraws the whole loan request, as the
+  action on the case page does: the task is closed by the process. The module
   decides who may work on the task: it asks the cockpit who is logged in and answers 403 to
   everybody but an advisor. The form shows that as text and does not hide anything on its own.
 -->
@@ -14,7 +15,8 @@
 import { computed, ref, watch } from 'vue';
 import type { BcElementProps } from '@acme/bc-module-kit';
 import { loanApproval, ResponseError, type CallCustomerForm } from '@gui-client';
-import { callCustomerTextsOf } from '@shared';
+import { callCustomerTextsOf, withdrawTextsOf } from '@shared';
+import WithdrawForm from '@shared/WithdrawForm.vue';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{
@@ -24,11 +26,13 @@ const props = defineProps<{
 }>();
 
 const texts = computed(() => callCustomerTextsOf(props.language));
+const withdrawTexts = computed(() => withdrawTextsOf(props.language));
 const locale = computed(() => (props.language === 'de' ? 'de-DE' : 'en-GB'));
 
 const form = ref<CallCustomerForm>();
 const consent = ref(false);
-const state = ref<'loading' | 'open' | 'running' | 'completed'>('loading');
+const state = ref<'loading' | 'open' | 'running' | 'completed' | 'withdrawn'>('loading');
+const withdrawing = ref(false);
 const problem = ref<'consentMissing' | 'notAllowed' | 'notOpen' | 'failed'>();
 const saved = ref(false);
 const notReachedDone = ref(false);
@@ -105,6 +109,11 @@ async function notReached() {
   }
 }
 
+function withdrawn() {
+  withdrawing.value = false;
+  state.value = 'withdrawn';
+}
+
 async function confirm() {
   const input = { creditCheckConsent: consent.value };
   if (await run(() => loanApproval.completeCallCustomer({ loanRequestNumber: loanRequestNumber.value!, taskId: taskId.value!, callCustomerInput: input }))) {
@@ -151,13 +160,23 @@ async function confirm() {
       </label>
 
       <p v-if="state === 'completed'" class="hint" role="status" data-testid="completed">{{ texts.completed }}</p>
+      <p v-if="state === 'withdrawn'" class="hint" role="status" data-testid="withdrawn">{{ texts.withdrawnDone }}</p>
       <p v-if="notReachedDone" class="hint" role="status" data-testid="not-reached-done">{{ texts.notReachedDone }}</p>
       <p v-if="saved" class="hint" role="status" data-testid="saved">{{ texts.saved }}</p>
       <div class="buttons">
         <button type="button" data-testid="save" :disabled="readOnly" @click="save">{{ texts.save }}</button>
         <button type="button" data-testid="not-reached" :disabled="readOnly" @click="notReached">{{ texts.notReached }}</button>
+        <button type="button" data-testid="withdraws" :disabled="readOnly || withdrawing" @click="withdrawing = true">{{ texts.withdraws }}</button>
         <button type="button" class="primary" data-testid="customer-confirmed" :disabled="readOnly || !consent" @click="confirm">{{ texts.confirmed }}</button>
       </div>
+      <WithdrawForm
+        v-if="withdrawing && !readOnly"
+        :loan-request-number="loanRequestNumber!"
+        :texts="withdrawTexts"
+        :show-notification="props.showNotification"
+        @withdrawn="withdrawn"
+        @cancel="withdrawing = false"
+      />
     </template>
     <p v-if="problem" class="problem" role="alert" :data-testid="`problem-${problem}`">{{ texts[problem] }}</p>
   </section>

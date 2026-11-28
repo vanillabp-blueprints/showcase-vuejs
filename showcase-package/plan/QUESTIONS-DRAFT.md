@@ -720,3 +720,35 @@ Date: 2026-11-28
 Default taken: German texts are `Kunde hat abgelehnt` and `Angebot abgelaufen`. The case counts as ended by its status, as for the other end statuses.
 Why this default: the requirement gives the English texts only.
 Answer: open
+
+## ASK-091 Who may withdraw, and what a second withdrawal does
+
+Story: S22
+Date: 2026-11-28
+Default taken: every member of `ADVISORS` or `TEAM_LEADS` may withdraw any open loan request, not only the advisor of the case. The reason is required free text, stripped, at most 1,000 characters. A loan request which is paid out, has ended by any status, or was withdrawn already is refused with 409 ("This loan request can no longer be withdrawn."), an unknown one with 404, a user of another group with 403. The module keeps the reason, the user and the time on the loan request first, locked, sets the status `Withdrawn` at once, so the page and the case list show it, and then tells the process; "Record withdrawal" sets it again and voids the envelope. A button pressed twice withdraws once.
+Why this default: 5.6 and section 3 name the two groups and "any open, not paid-out loan request" and say nothing about the advisor of the case or about a second attempt.
+Answer: open
+
+## ASK-092 The letters of a withdrawal
+
+Story: S22
+Date: 2026-11-28
+Default taken: "Confirm withdrawal" sends `WITHDRAWAL_CONFIRMED` to the customer in the language of the customer (reference `<number>-WITHDRAWAL_CONFIRMED-1`) and, if a partner bank was chosen, in English to that partner bank (`...-2`). The data of the letter is the loan request number only: the reason is an internal note and not told to the customer or the bank. A partner bank which was only asked and not chosen gets no letter. A task delivered twice sends each letter once.
+Why this default: 5.6 says the partner bank "gets the same letter" and lists no data; the reason is free text which an advisor may have written for the bank's eyes only.
+Answer: open
+
+## ASK-093 What a withdrawal leaves running
+
+Story: S22
+Date: 2026-11-28
+Default taken: "Record withdrawal" voids an open envelope. An envelope the customer signed or declined meanwhile cannot be voided and stays as it is; the withdrawal goes on. The credit check of the loan request is a case of its own and is not stopped. An answer of a partner bank, of the agency or of the e-signature service which comes after the withdrawal is taken and changes nothing (204; the partner callback does not answer 409 for it).
+Why this default: 5.6 lists what ends in the case itself, and 12 says answers may come late.
+Answer: open
+
+## ASK-094 One endpoint for the case page and for the form of "Call customer"; German status text
+
+Story: S22
+Date: 2026-11-28
+Default taken: the button "Customer withdraws" of "Call customer" and the action "Withdraw loan request" call the same operation `withdrawLoanRequest` and show the same reason form. The status `Withdrawn` reads `Zurückgezogen` in German. The form closes itself and says that the task is closed; the process closes the task.
+Why this default: both say "withdraws the loan request as in 5.6" and the requirement gives the English status text only.
+Answer: open

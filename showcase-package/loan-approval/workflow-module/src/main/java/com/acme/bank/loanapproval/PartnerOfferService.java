@@ -154,6 +154,11 @@ public class PartnerOfferService implements PartnerAnswers {
             .equals(answer.partnerReference()))
         .findFirst()
         .orElseThrow(() -> new UnknownOfferRequestException(answer));
+    if (!loanRequest.isOpen()) {
+      log.info("Loan request '{}' has ended, so the answer of '{}' to '{}' changes nothing",
+          loanRequest.getLoanRequestNumber(), asked.getPartnerBankId(), answer.requestReference());
+      return;
+    }
     if (asked.isMissing()) {
       log.info("The answer of '{}' to '{}' came after the deadline, so it is not taken", asked.getPartnerBankId(),
           answer.requestReference());

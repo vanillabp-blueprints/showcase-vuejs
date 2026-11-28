@@ -144,7 +144,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S19 | A very large loan needs partner banks that offer in parallel | done | `sh plan/checks/S19.sh` |
 | S20 | A partner bank is reminded and a missing answer is recorded | done | `sh plan/checks/S20.sh` |
 | S21 | The customer declines or does not answer and the offer expires | done | `sh plan/checks/S21.sh` |
-| S22 | The advisor withdraws a loan request at any time before payout | open | `sh plan/checks/S22.sh` |
+| S22 | The advisor withdraws a loan request at any time before payout | done | `sh plan/checks/S22.sh` |
 | S23 | An advisor requests an overdraft and the limit is set or rejected | open | `sh plan/checks/S23.sh` |
 | S24 | A risk manager starts a portfolio review, or it starts every month | open | `sh plan/checks/S24.sh` |
 | S25 | Every selected loan is reviewed with a fresh credit check and loans at risk are assessed | open | `sh plan/checks/S25.sh` |

@@ -1,7 +1,8 @@
 <!--
   The actions on the whole case. The module says which of them the user may do ('allowedActions'),
   and the page shows exactly those. "Change advisor" opens a small form for the user name of the
-  new advisor, "Register missing documents" a form with one row per document. The module checks everything again: the page decides what a user sees, the module
+  new advisor, "Register missing documents" a form with one row per document, "Withdraw loan request"
+  a form for the reason. The module checks everything again: the page decides what a user sees, the module
   what a user may do. A refusal is shown as text and the case is loaded again, because it may have
   moved on meanwhile.
 -->
@@ -9,19 +10,23 @@
 import { computed, ref } from 'vue';
 import type { BcElementProps } from '@acme/bc-module-kit';
 import { loanApproval, ResponseError, type LoanRequestCase } from '@gui-client';
-import type { CaseTexts } from '@shared';
+import { withdrawTextsOf, type CaseTexts } from '@shared';
+import WithdrawForm from '@shared/WithdrawForm.vue';
 import RegisterDocuments from './RegisterDocuments.vue';
 import { problemOf, type CaseProblem } from './use-case.ts';
 
 const props = defineProps<{
   loaded: LoanRequestCase;
   texts: CaseTexts;
+  language?: string;
   showNotification: BcElementProps['showNotification'];
 }>();
 const emit = defineEmits<{ changed: []; refused: [] }>();
 
 const changing = ref(false);
 const registering = ref(false);
+const withdrawing = ref(false);
+const withdrawFailure = ref<'tooLate' | 'notAllowed' | 'notFound' | 'failed'>();
 const advisor = ref('');
 const running = ref(false);
 const problem = ref<CaseProblem>();
@@ -29,6 +34,20 @@ const missing = ref<'MISSING' | 'SAME'>();
 
 const canChangeAdvisor = computed(() => props.loaded.allowedActions.includes('CHANGE_ADVISOR'));
 const canRegisterDocuments = computed(() => props.loaded.allowedActions.includes('REGISTER_MISSING_DOCUMENTS'));
+const canWithdraw = computed(() => props.loaded.allowedActions.includes('WITHDRAW_LOAN_REQUEST'));
+const withdrawTexts = computed(() => withdrawTextsOf(props.language));
+
+function withdrawn() {
+  withdrawing.value = false;
+  emit('changed');
+}
+
+// The form shows why it was refused. The case is loaded again, and the action is gone if it ended.
+function withdrawRefused(failure: 'tooLate' | 'notAllowed' | 'notFound' | 'failed') {
+  withdrawing.value = false;
+  withdrawFailure.value = failure;
+  emit('refused');
+}
 
 function documentsRegistered() {
   registering.value = false;
@@ -36,6 +55,7 @@ function documentsRegistered() {
 }
 
 function open() {
+  withdrawFailure.value = undefined;
   advisor.value = '';
   problem.value = undefined;
   missing.value = undefined;
@@ -70,11 +90,22 @@ async function change() {
 <template>
   <section data-testid="case-actions">
     <h2>{{ texts.actions }}</h2>
-    <p v-if="!canChangeAdvisor && !canRegisterDocuments" class="hint" data-testid="no-actions">{{ texts.noActions }}</p>
-    <div v-if="(canChangeAdvisor && !changing) || (canRegisterDocuments && !registering)" class="buttons">
+    <p v-if="!canChangeAdvisor && !canRegisterDocuments && !canWithdraw" class="hint" data-testid="no-actions">{{ texts.noActions }}</p>
+    <div v-if="(canChangeAdvisor && !changing) || (canRegisterDocuments && !registering) || (canWithdraw && !withdrawing)" class="buttons">
       <button v-if="canChangeAdvisor && !changing" type="button" data-testid="change-advisor" @click="open">{{ texts.changeAdvisor }}</button>
       <button v-if="canRegisterDocuments && !registering" type="button" data-testid="register-documents" @click="registering = true">{{ texts.registerMissingDocuments }}</button>
+      <button v-if="canWithdraw && !withdrawing" type="button" data-testid="withdraw-loan-request" @click="withdrawing = true; withdrawFailure = undefined">{{ texts.withdrawLoanRequest }}</button>
     </div>
+    <WithdrawForm
+      v-if="canWithdraw && withdrawing"
+      :loan-request-number="loaded.loanRequestNumber"
+      :texts="withdrawTexts"
+      :show-notification="props.showNotification"
+      @withdrawn="withdrawn"
+      @refused="withdrawRefused"
+      @cancel="withdrawing = false"
+    />
+    <p v-if="withdrawFailure" class="problem" role="alert" :data-testid="`withdraw-problem-${withdrawFailure}`">{{ withdrawTexts[withdrawFailure] }}</p>
     <RegisterDocuments
       v-if="canRegisterDocuments && registering"
       :loan-request-number="loaded.loanRequestNumber"

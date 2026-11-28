@@ -1,5 +1,7 @@
 package com.acme.bank.loanapproval;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,8 +36,17 @@ public class CaseService {
   /** The name of the field with the registered documents, in the problems the page gets back. */
   static final String DOCUMENTS = "documents";
 
+  /** The name of the field with the reason of a withdrawal, in the problems the page gets back. */
+  static final String REASON = "reason";
+
+  /** The longest reason of a withdrawal, which is what the column of the loan request takes. */
+  static final int REASON_LENGTH = 1000;
+
   @Autowired
   private AggregateRepository loanRequests;
+
+  @Autowired
+  private Clock clock;
 
   @Autowired
   private Workflow workflow;
@@ -117,6 +128,55 @@ public class CaseService {
   }
 
   /**
+   * "Withdraw loan request": the customer withdraws, and the advisor or team lead tells the bank. The
+   * reason and who withdrew are kept with the loan request, and the process is told. It ends whatever
+   * the case was doing and goes on to "Record withdrawal" and "Confirm withdrawal".
+   *
+   * <p>
+   * The loan request is locked first. A button pressed twice, or two people withdrawing at the same
+   * moment, withdraw once: the second one finds the case withdrawn.
+   * </p>
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param reason            Why the customer withdraws, free text.
+   * @param user              The advisor or team lead who withdraws it.
+   * @throws UnknownLoanRequestException If there is no such loan request.
+   * @throws LoanRequestEndedException   If the loan is paid out, the case has ended, or it is withdrawn already.
+   * @throws LoanRequestRefusedException If there is no reason, or it is too long.
+   */
+  public void withdraw(
+      final String loanRequestNumber,
+      final String reason,
+      final String user) {
+
+    final var loanRequest = loanRequests
+        .lockedById(loanRequestNumber)
+        .orElseThrow(() -> new UnknownLoanRequestException(loanRequestNumber));
+    if (!loanRequest.isOpen() || (loanRequest.getWithdrawnAt() != null)) {
+      throw new LoanRequestEndedException(loanRequestNumber);
+    }
+    final var why = (reason == null) ? "" : reason.strip();
+    if (why.isEmpty()) {
+      throw new LoanRequestRefusedException(List.of(new Problem(REASON, "MISSING")));
+    }
+    if (why.length() > REASON_LENGTH) {
+      throw new LoanRequestRefusedException(List.of(new Problem(REASON, "TOO_LONG")));
+    }
+
+    loanRequest.setWithdrawalReason(why);
+    loanRequest.setWithdrawnBy(user);
+    loanRequest.setWithdrawnAt(OffsetDateTime.now(clock));
+    loanRequest.setLastActionBy(user);
+    // The page and the case list show it at once. "Record withdrawal" sets it again, and does the rest.
+    loanRequest.setStatus(LoanRequestStatus.WITHDRAWN);
+    workflow.caseChanged(loanRequest);
+    workflow.withdrawalRequested(loanRequest);
+
+    log.info("'{}' withdrew loan request '{}': {}", user, loanRequestNumber, why);
+
+  }
+
+  /**
    * "Register missing documents": the customer handed in new documents after the bank asked for
    * them. They are added to the loan request, the process goes back to the document check, and
    * only the new documents get a task. Documents which were accepted stay accepted.
@@ -192,6 +252,10 @@ public class CaseService {
     final var actions = new ArrayList<CaseAction>();
     if (loanRequest.isOpen() && groups.contains(Groups.TEAM_LEADS)) {
       actions.add(CaseAction.CHANGE_ADVISOR);
+    }
+    final var mayWithdraw = groups.contains(Groups.ADVISORS) || groups.contains(Groups.TEAM_LEADS);
+    if (mayWithdraw && loanRequest.isOpen() && (loanRequest.getWithdrawnAt() == null)) {
+      actions.add(CaseAction.WITHDRAW_LOAN_REQUEST);
     }
     final var mayRegister = groups.contains(Groups.ADVISORS) || groups.contains(Groups.BACK_OFFICE);
     if (mayRegister && (loanRequest.getStatus() == LoanRequestStatus.WAITING_FOR_DOCUMENTS)) {

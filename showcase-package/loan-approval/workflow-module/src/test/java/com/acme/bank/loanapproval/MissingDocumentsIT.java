@@ -369,14 +369,15 @@ class MissingDocumentsIT extends ScenarioTest {
           .allowedActions())
               .as("as %s", user)
               .extracting(action -> action.getValue())
-              .containsExactly("REGISTER_MISSING_DOCUMENTS");
+              .contains("REGISTER_MISSING_DOCUMENTS")
+              .doesNotContain("CHANGE_ADVISOR");
     }
     assertThat(as("lea")
         .getLoanRequestCase(waiting)
         .allowedActions())
             .extracting(action -> action.getValue())
             .as("a team lead changes the advisor and registers nothing")
-            .containsExactly("CHANGE_ADVISOR");
+            .containsExactly("CHANGE_ADVISOR", "WITHDRAW_LOAN_REQUEST");
     assertThat(as("alice")
         .getLoanRequestCase(waiting)
         .documents())

@@ -16,7 +16,7 @@ const { loaded, problem, reload } = useCase(toRef(props, 'workflow'));
   <p v-if="problem" class="problem" role="alert" :data-testid="`case-problem-${problem}`">{{ texts[problem] }}</p>
   <template v-if="loaded">
     <CaseDetails :loaded="loaded" :texts="texts" :language="props.language ?? 'en'" />
-    <CaseActions :loaded="loaded" :texts="texts" :show-notification="props.showNotification" @changed="reload" @refused="reload" />
+    <CaseActions :loaded="loaded" :texts="texts" :language="props.language" :show-notification="props.showNotification" @changed="reload" @refused="reload" />
   </template>
   <p v-else-if="!problem" class="hint">{{ texts.loading }}</p>
 </template>

@@ -10,6 +10,7 @@ const props = defineProps<{ workflow?: BcElementProps['workflow']; language?: st
 const texts = computed(() => caseTextsOf(props.language));
 const { loaded, reload } = useCase(toRef(props, 'workflow'));
 
+// A refusal means the case moved on meanwhile, so the details are stale as well.
 function changed() {
   reload();
   // No such area in this cockpit means nobody to tell.
@@ -18,5 +19,5 @@ function changed() {
 </script>
 
 <template>
-  <CaseActions v-if="loaded" :loaded="loaded" :texts="texts" :show-notification="props.showNotification" @changed="changed" @refused="reload" />
+  <CaseActions v-if="loaded" :loaded="loaded" :texts="texts" :language="props.language" :show-notification="props.showNotification" @changed="changed" @refused="changed" />
 </template>

@@ -39,6 +39,7 @@ import com.acme.bank.loanapproval.api.server.model.OpenTask;
 import com.acme.bank.loanapproval.api.server.model.Problem;
 import com.acme.bank.loanapproval.api.server.model.Refusal;
 import com.acme.bank.loanapproval.api.server.model.RequestedLoan;
+import com.acme.bank.loanapproval.api.server.model.WithdrawInput;
 import com.acme.bank.loanapproval.creditcheck.CreditCheckService;
 import com.acme.bank.loanapproval.creditcheck.RateManuallyEntry;
 import com.acme.bank.loanapproval.creditcheck.UnknownCreditCheckException;
@@ -178,6 +179,17 @@ public class ApiController implements LoanApprovalApi {
 
     final var teamLead = cockpit.requireMemberOf(Groups.TEAM_LEADS);
     cases.changeAdvisor(loanRequestNumber, input.advisor(), teamLead.id());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void withdrawLoanRequest(
+      final String loanRequestNumber,
+      final WithdrawInput input) {
+
+    final var user = cockpit.requireMemberOfOneOf(List.of(Groups.ADVISORS, Groups.TEAM_LEADS));
+    cases.withdraw(loanRequestNumber, input.reason(), user.id());
 
   }
 

@@ -14,6 +14,7 @@ export {
   rateManuallyTextsOf,
   startFormTextsOf,
   textsOf,
+  withdrawTextsOf,
   type ApproveLoanTexts,
   type AssessRiskTexts,
   type CallCustomerTexts,
@@ -23,4 +24,5 @@ export {
   type CreditCheckTexts,
   type RateManuallyTexts,
   type StartFormTexts,
+  type WithdrawTexts,
 } from './texts.ts';
