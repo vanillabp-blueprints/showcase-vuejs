@@ -1048,3 +1048,43 @@ Date: 2026-11-28
 Default taken: the page "Process driver" of each dev shell already lists the states the driver reports, so the new demo points need no new form. The state names are the identifiers of the driver (`APPROVAL_OPEN`), not translated texts. The page got two more unit tests per module.
 Why this default: the page is a tool of testers and developers, not a screen of the bank's users, so 11.2 does not ask for German names; a list from the driver cannot drift from it.
 Answer: open
+
+## ASK-132 The decision table test runs on Camunda 7 only
+
+Story: S32
+Date: 2026-11-28
+Default taken: `RiskClassIT` (AC-16, every cell of the decision table at its edges) uses the Camunda 7 engine API to evaluate the table, so the profiles `operaton`, `cibseven` and `camunda8` leave it out of the test compile. The table is still run on those engines by every test which sends a loan request through the process.
+Why this default: the test cannot compile against the packages of another engine, and a version for each engine would repeat 55 cases for no new rule. The acceptance criterion is proven on the engine the build runs on.
+Answer: open
+
+## ASK-133 CIB seven runs without its web applications
+
+Story: S32
+Date: 2026-11-28
+Default taken: the profile `cibseven` of the application no longer has `cibseven-adapter-spring-boot-webapps`: with it the application does not start on Spring Boot 4.1 (`SevenWebclientContext` calls `PathMatchConfigurer.setUseSuffixPatternMatch`, which Spring Framework 7 removed). Cockpit, Tasklist and Admin of CIB seven are therefore not offered; Camunda 7 and Operaton keep theirs.
+Why this default: a service that starts without a convenience beats one that does not start; the web applications were marked optional.
+Answer: open
+
+## ASK-134 The model asks the aggregate whether the risk is low, not for the risk class
+
+Story: S32
+Date: 2026-11-28
+Default taken: the conditions of the gateway after "Determine risk class" read `${lowRisk}` and `${mediumOrHighRisk}` (two getters on the aggregate with `@SyncWithBPMS`) in the three engine copies of Camunda 7 type; before they read `${riskClass == "LOW"}`, which the start check of VanillaBP 2 reports as a fallback that will go. Camunda 8 keeps its FEEL condition on the result variable of the decision. The portfolio review keeps its two expressions into the application and says so with `accept-expressions-in-the-model: true`. `OverdraftTaskHandler` takes `sharePercent` as `Integer` and not `Number`, which the start check could not judge.
+Why this default: the start has to be clean without a message that asks for an answer nobody gives, and the business content of the models does not change (names, order, decisions).
+Answer: open
+
+## ASK-135 One profile for the durations of a demo
+
+Story: S32
+Date: 2026-11-28
+Default taken: `application-demo.yaml` in the application, switched on with `--spring.profiles.include=demo`, sets the durations of 13.1 to seconds (withdrawal period 10 s, payout run every 10 s, agency 10 s, reminder 10 s, partner deadline 25 s, offer 2 minutes, missing documents 2 minutes, scheduled review every 10 minutes). The due dates of tasks keep the day as their unit.
+Why this default: 13.1 asks that a demo can run the durations in seconds and the README says where; one file is that place. The values are the ones the tests use, a little longer where a person has to click.
+Answer: open
+
+## ASK-136 What counts as a test which names an acceptance criterion
+
+Story: S32
+Date: 2026-11-28
+Default taken: `plan/checks/ac-coverage.sh` accepts the id `AC-nn` in a `@DisplayName`, a `@ParameterizedTest(name = ...)`, or the title of an `it`, `test` or `describe` of a TypeScript test, in a test source of any module. A comment or an assertion message does not count. `plan/AC-MAP.md` is its output.
+Why this default: the requirement asks for a test whose name carries the id; a mention in a comment proves nothing.
+Answer: open

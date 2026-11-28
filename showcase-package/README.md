@@ -4,10 +4,12 @@ One Spring Boot service with two workflow modules, `loan-approval` and `loan-mai
 report to the Business Cockpit of the bank. The business input is in `requirements/`, `bpmn/`,
 `openapi/` and `skills/`; `plan/` says how the service is built, story by story.
 
-Where the service stands: the layout, the two modules with their access groups, the application
-with the profiles of the four process engines, the simulator, the process drivers and the dev
-shells exist, and the application registers both modules at the cockpit. The processes come with
-the next stories.
+The service is complete: both modules with all their processes, the five simulated systems, the
+process drivers for the demo scenarios, the parts for the cockpit in German and English, and the
+profiles of the four process engines. Contents of this file: what you need, the cockpit and its
+stack, building, starting the service and the simulators, replacing a simulated system by a real
+one, demo scenarios, the test users, the process engines, durations for a demo, the tests, the
+plan, and the files of the package.
 
 ## What you need
 
@@ -55,33 +57,150 @@ repository. In a dev container, the browser outside reaches a port at its number
    npm install --userconfig <that file>
    ```
 
-## Start the service
+## Build
 
 ```bash
-mvn verify -Pcamunda7                 # builds and tests everything
-java -jar application/target/showcase-application.jar   # port 8090, profile local
+mvn -B -ntp verify -Pcamunda7
 ```
 
-The profile `local` points every surrounding system at the simulator on port 8079 and reports to
-the cockpit at `http://localhost:8080` (user `bpms-api`, password `local-bpms-api-password`).
-Start the simulator with `mvn -pl simulator/application spring-boot:run`. The process engine is a
-Maven profile: `-Pcamunda7` (the default), `-Pcamunda8`, `-Poperaton` or `-Pcibseven`; the build
-and the tests run on Camunda 7, the others are configured for a manual test. The process drivers
-join the application with the profile `test-driver` next to the engine
-(`-Pcamunda7,test-driver`) and the property `process-driver.enabled=true`.
+This builds every module, runs all tests (unit, integration with the simulated systems, the
+browser login against a real cockpit stack which the tests start themselves) and the coverage gate
+of 85 percent instructions in the workflow modules. It builds the parts for the cockpit with npm,
+so the `@acme/*` packages must be in `node_modules` (see the Verdaccio step above). Without npm:
+add `-Dui.skip=true`; the application then serves no parts. The result is
+`application/target/showcase-application.jar` and
+`simulator/application/target/simulator-application-0.1.0-SNAPSHOT-runnable.jar`.
 
-The build runs `npm run build` in `loan-approval/ui` and `loan-maintenance/ui` (Maven module `ui`
-of each) and packs the parts for the cockpit into a JAR. The application takes both JARs and
-serves them: `http://localhost:8090/loan-approval/bc-manifest.json` is what the cockpit loads
-below `/wm/loan-approval/`. The packages of the cockpit have to be installed in `node_modules`
-first (see the Verdaccio steps above); `-Dui.skip=true` builds without npm and the JARs hold no
-parts then.
+## Start the service with the simulated systems
 
-**Who may do what.** The module asks the cockpit who sent a request (the official GUI API, with
-the cookie of the login) and answers 403 to anybody but an advisor for "Request a loan" and for
-the form of "Call customer". The application sets the address of the cockpit for it in
-`application-local.yaml` (`spring.http.serviceclient.official-gui-api.base-url`). Without that
-address nobody is known and these calls are refused.
+The cockpit has to run on `http://localhost:8080` (see above). Then, in two terminals:
+
+```bash
+java -jar simulator/application/target/simulator-application-0.1.0-SNAPSHOT-runnable.jar   # all five systems, port 8079
+java -jar application/target/showcase-application.jar                                      # the service, port 8090
+```
+
+The service takes the profile `local` by default: every system is the simulator on port 8079 and
+the service reports to the cockpit at `http://localhost:8080` (user `bpms-api`, password
+`local-bpms-api-password`). Proof that it is up and serves its parts for the cockpit:
+
+```bash
+curl -s http://localhost:8090/loan-approval/bc-manifest.json
+curl -s http://localhost:8090/loan-maintenance/bc-manifest.json
+```
+
+Log in to the cockpit as `alice` (see below): both modules are listed for the users of their
+groups. The start prints no warning and no finding of the VanillaBP start check.
+
+The simulator alone (what a developer of another service needs) is the first of the two commands.
+It plays the credit agency, core banking, the partner banks, the e-signature service and the
+correspondence service below the paths `/credit-agency`, `/core-banking`, `/partner-bank`,
+`/e-signature` and `/correspondence`, and treasury through a test API. The test customers are
+`C-100001` to `C-100008` (requirement 13.2) and the partner banks `PB-NORTH`, `PB-SOUTH` and
+`PB-EAST` (13.3).
+
+### Replace a simulated system by a real one
+
+Every system has a port in the workflow module and an adapter in the application. The profile
+`real` replaces all simulated addresses at once; each address is an environment variable:
+
+| System | Variables of the profile `real` |
+|--------|--------------------------------|
+| core banking | `CORE_BANKING_URL` |
+| credit agency | `CREDIT_AGENCY_URL`, `CREDIT_AGENCY_CALLBACK_URL` (where the agency reaches this service) |
+| partner banks | `PARTNER_BANK_URL`, `PARTNER_BANK_CALLBACK_URL` |
+| e-signature | `E_SIGNATURE_URL`, `E_SIGNATURE_CALLBACK_URL` |
+| correspondence | `CORRESPONDENCE_URL` |
+| the cockpit | `BUSINESS_COCKPIT_URL`, `BUSINESS_COCKPIT_USERNAME`, `BUSINESS_COCKPIT_PASSWORD` |
+
+```bash
+EXTERNAL_SYSTEMS=real \
+  CORE_BANKING_URL=https://core.bank.example \
+  CREDIT_AGENCY_URL=https://agency.example CREDIT_AGENCY_CALLBACK_URL=https://loans.bank.example/callbacks/credit-agency/ \
+  PARTNER_BANK_URL=https://partners.example PARTNER_BANK_CALLBACK_URL=https://loans.bank.example/callbacks/partner-bank/ \
+  E_SIGNATURE_URL=https://sign.example E_SIGNATURE_CALLBACK_URL=https://loans.bank.example/callbacks/e-signature/ \
+  CORRESPONDENCE_URL=https://letters.example \
+  BUSINESS_COCKPIT_URL=http://localhost:8080 BUSINESS_COCKPIT_USERNAME=bpms-api BUSINESS_COCKPIT_PASSWORD=local-bpms-api-password \
+  java -jar application/target/showcase-application.jar
+```
+
+To replace only one system, stay in `local` and set that key, for example
+`--core-banking.client.base-url=https://core.bank.example` (the keys are in
+`application/src/main/resources/application-local.yaml`). Treasury is not an adapter: it calls the
+endpoint `/interest-rates/publications` of `openapi/treasury.yaml` below the base path of this service, a real treasury needs no change here.
+
+## Durations for a demo
+
+All durations of the requirement are properties (documented at the property in
+`LoanApprovalProperties` and `LoanMaintenanceProperties`). The profile `demo` is the one place which
+shortens them to seconds, so a withdrawal period, the payout run, a reminder of a partner bank or
+the 2 days of the agency run during a demo:
+
+```bash
+java -jar application/target/showcase-application.jar --spring.profiles.include=demo
+```
+
+| Property | Bank | Profile `demo` |
+|----------|------|----------------|
+| `loan-approval.offer-valid-for` | 14 days | 2 minutes |
+| `loan-approval.withdrawal-period` | 14 days | 10 seconds |
+| `loan-approval.large-loan-withdrawal-period` | 28 days | 20 seconds |
+| `loan-approval.payout-run-cron` | every working day 16:00 | every 10 seconds |
+| `loan-approval.missing-documents-within` | 14 days | 2 minutes |
+| `loan-approval.agency-answer-within` | 2 days | 10 seconds |
+| `loan-approval.partner-reminder-after` | 2 days | 10 seconds |
+| `loan-approval.partner-answer-within` | 3 days | 25 seconds |
+| `loan-maintenance.portfolio-review-cron` | first of the month 06:00 | every 10 minutes |
+
+The task due dates (`call-customer-within`, `promised-answer` and so on) keep the day as their
+unit. A case which has started keeps the values it started with.
+
+## Demo scenarios and the process driver
+
+Requirement 13.4 asks that a tester brings a new, real loan request to eleven points with one
+action. The process drivers do that: they call the API of the modules as the people of the process
+do, and the simulated systems answer. They are not in the normal jar. Build the jar with them and
+start it so that the cockpit is the simulator, which can log a person in without a browser (the real
+cockpit needs a browser login):
+
+```bash
+mvn -B -ntp package -DskipTests -Pcamunda7,test-driver -pl application -am
+java -jar simulator/application/target/simulator-application-0.1.0-SNAPSHOT-runnable.jar
+java -jar application/target/showcase-application.jar --spring.profiles.include=demo \
+  --process-driver.enabled=true --process-driver.login-url=http://localhost:8079 \
+  --vanillabp.cockpit.rest.base-url=http://localhost:8079 \
+  --spring.http.serviceclient.official-gui-api.base-url=http://localhost:8079/official-api
+```
+
+The states and what they are (the profile `demo` makes the waiting ones run in seconds):
+
+| Scenario of 13.4 | State |
+|------------------|-------|
+| Call customer open | `LOAN_REQUESTED` |
+| Documents being checked | `DOCUMENTS_BEING_CHECKED` (`CALL_CUSTOMER_CONFIRMED` is the step before) |
+| Waiting for missing documents | `WAITING_FOR_MISSING_DOCUMENTS` |
+| Manual rating open | `MANUAL_RATING_OPEN` |
+| Risk assessment open | `RISK_ASSESSMENT_OPEN` |
+| Approval open | `APPROVAL_OPEN` |
+| Waiting for partner banks | `WAITING_FOR_PARTNER_BANKS` |
+| Waiting for interest rates | `WAITING_FOR_INTEREST_RATES` |
+| Check contract open | `CHECK_CONTRACT_OPEN` |
+| Withdrawal period | `WITHDRAWAL_PERIOD` |
+| Loan at risk (module loan-maintenance) | `LOAN_AT_RISK` |
+
+By hand, as `alice` (the driver plays the person who calls it; `LOAN_AT_RISK` as `grace`):
+
+```bash
+COOKIE=$(curl -si -X POST http://localhost:8079/dev-shell/user/alice | grep -i '^Set-Cookie' | sed 's/Set-Cookie: //;s/;.*//')
+curl -s http://localhost:8090/loan-approval/api/process-driver/states
+curl -s -H "Cookie: $COOKIE" "http://localhost:8090/loan-approval/api/process-driver/advance-to?state=WITHDRAWAL_PERIOD"
+GRACE=$(curl -si -X POST http://localhost:8079/dev-shell/user/grace | grep -i '^Set-Cookie' | sed 's/Set-Cookie: //;s/;.*//')
+curl -s -H "Cookie: $GRACE" "http://localhost:8090/loan-maintenance/api/process-driver/advance-to?state=LOAN_AT_RISK"
+```
+
+The answer names the new case and the open user task, for example
+`{"state":"LOAN_REQUESTED","caseId":"LR-2026-000001","userTaskId":"..."}`. In the dev shell of a
+module the page "Process driver" does the same with a click (next section).
 
 ## Log in to the cockpit
 
@@ -100,22 +219,26 @@ password of every user is the name of the user.
 | `grace` | `RISK_MANAGERS`          | `loan-approval`, `loan-maintenance` |
 | `john`  | none                     | nothing                         |
 
+The realm has more users of the cockpit itself (`jane`, `joe`, `mary`, `clerk`, `officer`,
+`visitor`) which this service does not use. `alice` requests loans and calls customers, `lea`
+hands a case to another advisor, `frank` checks documents and contracts, `bob` rates and assesses
+risk, `carol` assesses and approves (but never the loan she assessed), `dave` approves, `grace`
+starts portfolio reviews.
+
 ## The dev shells
 
 Each workflow module has the parts for the cockpit in an npm project, with the dev shell which
-stands in for the cockpit while somebody works on them. Start the simulator, the application with
-the profile `test-driver`, then:
+stands in for the cockpit while somebody works on them. Start the simulator and the application with
+the process driver (see "Demo scenarios and the process driver"), after the packages of the cockpit are installed (the Verdaccio steps above, `npm install --userconfig ...`), then:
 
 ```bash
-cd loan-approval/ui && npm install && npm run start          # http://127.0.0.1:5175
-cd loan-maintenance/ui && npm install && npm run start       # http://127.0.0.1:5176
+cd loan-approval/ui && npm run start          # http://127.0.0.1:5175
+cd loan-maintenance/ui && npm run start       # http://127.0.0.1:5176
 ```
 
 The dev shell page "Process driver" brings a new case to a state of its process. The driver plays
-the user who works in the dev shell, so choose an advisor (`alice`) before you use it. It reaches
-`LOAN_REQUESTED` (the call waits for the advisor), `CALL_CUSTOMER_CONFIRMED` (the documents go to
-the back office) and `DOCUMENTS_BEING_CHECKED` (three tasks "Check document" are open at the same
-time; the open task of the answer is one of them).
+the user who works in the dev shell, so choose an advisor (`alice`) before you use it. It offers every state of the table above
+(the page of `loan-approval` the states of that module, the page of `loan-maintenance` `LOAN_AT_RISK`).
 
 In the dev shell of `loan-approval` choose the user `alice` in the header. She sees the button
 "Request a loan", and the form of requirement 5.1 opens from it. Choose `john` or `lea` and the
@@ -134,6 +257,64 @@ browser tests load the built parts like the cockpit does (the button, the forms 
 customer" and "Check document"), with the module API answered in the browser. The other one starts the simulator, the application and the dev shell on free ports and
 fills the form in Chromium against them, so run `mvn verify` first, which builds the two jars.
 On a new machine run `npx playwright install chromium` once.
+
+## The process engines
+
+The engine is a Maven profile of the build, and its name is also the Spring profile with the engine
+settings (`application-<engine>.yaml`). The BPMN models exist once per engine below
+`<module>/workflow-module/src/main/resources/<module>/processes/<engine>/`.
+
+| Profile | Engine | State |
+|---------|--------|-------|
+| `-Pcamunda7` (default) | Camunda 7, embedded | the build, all tests and the coverage gate run on it |
+| `-Poperaton` | Operaton, embedded fork of Camunda 7 | integration tests and the start were run, see below |
+| `-Pcibseven` | CIB seven, embedded fork of Camunda 7 | integration tests and the start were run, see below |
+| `-Pcamunda8` | Camunda 8, remote cluster | configured and builds, **never run**: it needs a cluster |
+
+```bash
+mvn -B -ntp verify -Poperaton -pl loan-approval/workflow-module,loan-maintenance/workflow-module -am -Dui.skip=true -Djacoco.skip=true
+mvn -B -ntp verify -Pcibseven  -pl loan-approval/workflow-module,loan-maintenance/workflow-module -am -Dui.skip=true -Djacoco.skip=true
+mvn -B -ntp package -DskipTests -Pcamunda8 -pl application -am   # compiles, cannot be run without a cluster
+```
+
+Operaton and CIB seven are forks of Camunda 7 and need no cluster. Their snapshot artifacts come
+from the Maven Central snapshot repository, so the first build needs the network. `RiskClassIT`
+reads the decision table through the Camunda 7 engine API and is left out of the three other
+profiles; their decision table is still run by every test which sends a loan request through the
+process. Operaton and CIB seven ran 301 integration tests in `loan-approval` (all but `RiskClassIT`). The profile `camunda8` needs a cluster and
+`vanillabp.adapters.camunda8.rest-address` in `application-camunda8.yaml` (the cockpit already
+listens on 8080, so a local cluster needs another port or that address changed). With CIB seven
+the Cockpit, Tasklist and Admin web applications are not part of the application, because their
+current release does not run on Spring Boot 4; Operaton and Camunda 7 have theirs at `/operaton`
+and `/camunda`.
+
+## The tests
+
+```bash
+mvn -B -ntp verify -Pcamunda7                                  # everything, with the coverage gate
+mvn -B -ntp verify -Pcamunda7 -pl loan-approval/workflow-module -am -Dit.test=EndToEndIT \
+  -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false \
+  -Dui.skip=true -Djacoco.skip=true                            # one integration test
+(cd loan-approval/ui && npm test)                              # unit and browser tests of the parts
+(cd loan-maintenance/ui && npm test)
+sh plan/checks/ac-coverage.sh                                  # every AC-01..AC-52 has a test
+python3 -I plan/checks/bpmn-elements.py                        # the models contain every element of bpmn/
+```
+
+`EndToEndIT` runs whole journeys across both modules: a loan from the request to the payout, the
+register of loan-maintenance, a portfolio review and the decision of the risk team; a rejection;
+a withdrawal. `plan/AC-MAP.md` says which test proves which acceptance criterion. The integration
+tests start the simulator and the application on free ports; the browser login tests start the
+cockpit stack with Docker (`COMPOSE_PROJECT_NAME=<name>` gives them volumes of their own).
+
+## The plan
+
+`plan/INDEX.md` lists the stories and the blueprints taken, `plan/S01.md` to `plan/S32.md` hold the
+steps and the notes of each story, `plan/checks/` the check of each story (`sh plan/checks/S32.sh`
+runs the whole build and everything above), and `plan/QUESTIONS.md` the questions the skills asked,
+each with the default that was taken and `Answer: open`. The models in `bpmn/` stay unchanged; the
+copies of the engines have the engine attributes and a few technical steps (waiting, recording a
+decision), which `python3 -I plan/checks/bpmn-elements.py -v` lists.
 
 ---
 
