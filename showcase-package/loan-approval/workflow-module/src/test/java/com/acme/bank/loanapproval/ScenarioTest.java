@@ -10,17 +10,21 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import com.acme.bank.SuppressOutputExtension;
 import com.acme.bank.WorkflowModuleTest;
+
+import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
  * Base class of the integration tests of the module: one application for all of them, with every
  * system around it, the Business Cockpit included, being the simulator.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 // The output of a test is shown only if it fails, together with what the simulator logged
-// meanwhile. So the suppression comes first. See SimulatorExtension for why the order matters.
+// meanwhile. So the suppression comes first, and above @SpringBootTest, because that registers
+// an extension of its own and what starts before the suppression prints to the build output.
+// See SimulatorExtension for why the order matters.
 @ExtendWith(SuppressOutputExtension.class)
+@SuppressOutputExtension.SuppressBackgroundOutput
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 @ExtendWith(SimulatorExtension.class)
 public abstract class ScenarioTest extends WorkflowModuleTest {
 

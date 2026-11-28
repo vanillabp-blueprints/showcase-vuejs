@@ -57,6 +57,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 - A decision whose value is missing takes the path that spends nothing and commits to nothing (requirement section 4).
 - Every acceptance criterion AC-xx has a test whose name or display name contains the id. `skills/testing/SKILL.md` and `skills/code-review/SKILL.md` apply.
 - Never name a story id in code, tests or texts of the application.
+- Tests that start an application, a container or a BPMS use `io.vanillabp.integration.test.utils.SuppressOutputExtension` from `io.vanillabp:test-utils` (scope `test`, no version, the BOM manages it). Write `@ExtendWith(SuppressOutputExtension.class)` and `@SuppressOutputExtension.SuppressBackgroundOutput` above `@SpringBootTest`, in that order. Never write an own copy of the extension.
 - UI parts: Vue 3.5, `@acme/bc-module-kit`, `@acme/bc-theme` custom properties, text per language (en, de). Each part is shown in the dev shell and has a Playwright or unit test.
 
 ## Blueprints
