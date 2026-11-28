@@ -25,6 +25,9 @@ import org.springframework.scheduling.support.CronExpression;
  *                           loan waits for the payout run. The timer "Withdrawal period over" fires
  *                           then. The unit is a day.
  * @param largeLoanWithdrawalPeriod The same for a large loan, 10,000.00 EUR or more. The unit is a day.
+ * @param missingDocumentsWithin How long after the letter which asks for missing documents the customer
+ *                           can hand them in. The timer "14 days" fires then and the case closes as
+ *                           incomplete. The unit is a day.
  * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
  *                           default is every working day at 16:00.
  * @param payoutRunZone      The time zone of the bank's business day. The cron counts in it, and so does
@@ -40,6 +43,7 @@ public record LoanApprovalProperties(
     Duration offerValidFor,
     Duration withdrawalPeriod,
     Duration largeLoanWithdrawalPeriod,
+    Duration missingDocumentsWithin,
     String payoutRunCron,
     ZoneId payoutRunZone) {
 
@@ -65,6 +69,9 @@ public record LoanApprovalProperties(
     }
     if (largeLoanWithdrawalPeriod == null) {
       largeLoanWithdrawalPeriod = Duration.ofDays(28);
+    }
+    if (missingDocumentsWithin == null) {
+      missingDocumentsWithin = Duration.ofDays(14);
     }
     if (payoutRunCron == null) {
       payoutRunCron = "0 0 16 * * MON-FRI";

@@ -13,6 +13,7 @@ import { client, LoanApprovalApi } from '@loan-approval-client';
 export type {
   CallCustomerForm,
   CaseAction,
+  CaseDocument,
   ChangeAdvisorInput,
   CallCustomerInput,
   CheckContractForm,

@@ -135,6 +135,17 @@ describe('the form of "Check document" in the host of the module kit', () => {
     await page.close();
   });
 
+  it('11.3 the note hint says the reason Other needs a note, and only for that reason', async () => {
+    const { page } = await openPage();
+    await showForm(page);
+    await page.getByTestId('decision-reject').check();
+    await page.getByTestId('reason').selectOption('EXPIRED');
+    assert.equal(await page.getByTestId('note-required').count(), 0);
+    await page.getByTestId('reason').selectOption('OTHER');
+    assert.equal(await page.getByTestId('note-required').textContent(), 'The reason "Other" needs a note.');
+    await page.close();
+  });
+
   it('AC-08 "Save" sends the draft and completes nothing; a saved draft comes back', async () => {
     const { page, sent } = await openPage({ form: { ...FORM, decision: 'REJECT', reason: 'EXPIRED', note: 'Old' } });
     await showForm(page);

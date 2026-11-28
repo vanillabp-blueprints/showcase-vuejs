@@ -38,7 +38,18 @@ const CASE = {
   purpose: 'A new kitchen',
   status: { en: 'Requested', de: 'Angefragt' },
   promisedAnswerDate: '2026-12-01',
+  documents: [],
   allowedActions: ['CHANGE_ADVISOR'],
+};
+const WAITING = {
+  ...CASE,
+  status: { en: 'Waiting for documents', de: 'Warten auf Unterlagen' },
+  documents: [
+    { documentType: 'IDENTITY_DOCUMENT', archiveReference: 'ARC-1', decision: 'ACCEPT' },
+    { documentType: 'PROOF_OF_INCOME', archiveReference: 'ARC-2', decision: 'REJECT', reason: 'OTHER', note: 'Coffee stain' },
+    { documentType: 'BANK_STATEMENTS', archiveReference: 'ARC-3' },
+  ],
+  allowedActions: ['REGISTER_MISSING_DOCUMENTS'],
 };
 
 let server;
@@ -66,7 +77,7 @@ after(async () => {
  * the advisor was changed. PUT answers `changeStatus` (204 by default) with `problems` as the body
  * of a 400, and keeps every body sent.
  */
-async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatus = 200, changeStatus = 204, problems = [], query = '' } = {}) {
+async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatus = 200, changeStatus = 204, registerStatus = 204, problems = [], query = '' } = {}) {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -77,6 +88,10 @@ async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatu
   await page.route(`**${CASE_PATH}/advisor`, (route) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill(changeStatus === 400 ? { status: 400, json: { problems } } : { status: changeStatus });
+  });
+  await page.route(`**${CASE_PATH}/documents`, (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill(registerStatus === 204 ? { status: 204 } : { status: registerStatus, json: { problems } });
   });
   await page.goto(`${server.url}/${query}`);
   await page.waitForFunction(() => window.bcTest !== undefined);
@@ -98,6 +113,82 @@ describe('the data entry WorkflowPage', () => {
 });
 
 describe('the case page in the host of the module kit', () => {
+  it('AC-10 lists the documents with the result of their check and offers "Register missing documents" while the case waits for them', async () => {
+    const { page, pageErrors } = await openPage({ cases: [WAITING, WAITING] });
+    await show(page);
+    await page.getByTestId('case-document').first().waitFor();
+    assert.deepEqual(await page.getByTestId('case-document-result').allTextContents(), ['Accepted', 'Rejected, Other, Coffee stain', 'not checked yet']);
+    assert.equal(await page.getByTestId('case-status').textContent(), 'Waiting for documents');
+    assert.equal(await page.getByTestId('register-documents').textContent(), 'Register missing documents');
+    assert.equal(await page.getByTestId('change-advisor').count(), 0);
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-10 sends one row per document, tells the user, and loads the case again', async () => {
+    const after = { ...WAITING, status: { en: 'Checking documents', de: 'Dokumente werden geprüft' }, allowedActions: [] };
+    const { page, sent, pageErrors } = await openPage({ cases: [WAITING, after] });
+    await show(page);
+    await page.getByTestId('register-documents').click();
+    await page.getByTestId('register-type').selectOption('PROOF_OF_INCOME');
+    await page.getByTestId('register-reference').fill(' ARC-9 ');
+    await page.getByTestId('register-add').click();
+    await page.getByTestId('register-type').nth(1).selectOption('BANK_STATEMENTS');
+    await page.getByTestId('register-reference').nth(1).fill('ARC-10');
+    await page.getByTestId('register-submit').click();
+
+    await page.getByTestId('no-actions').waitFor();
+    assert.deepEqual(sent, [{ documents: [{ documentType: 'PROOF_OF_INCOME', archiveReference: 'ARC-9' }, { documentType: 'BANK_STATEMENTS', archiveReference: 'ARC-10' }] }]);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.notifications), [
+      { moduleId: 'loan-approval', level: 'success', text: 'The documents are registered. The back office checks them.', sticky: false },
+    ]);
+    await page.getByTestId('case-status').and(page.getByText('Checking documents')).waitFor();
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-10 a row can be removed, and the form shows what the module names wrong and stays open', async () => {
+    const { page } = await openPage({ cases: [WAITING, WAITING], registerStatus: 400, problems: [{ field: 'documents', code: 'DUPLICATE' }] });
+    await show(page);
+    await page.getByTestId('register-documents').click();
+    assert.equal(await page.getByTestId('register-remove').count(), 0, 'one row cannot be removed');
+    await page.getByTestId('register-add').click();
+    assert.equal(await page.getByTestId('register-row').count(), 2);
+    await page.getByTestId('register-remove').first().click();
+    assert.equal(await page.getByTestId('register-row').count(), 1);
+    await page.getByTestId('register-type').selectOption('PROOF_OF_INCOME');
+    await page.getByTestId('register-reference').fill('ARC-1');
+    await page.getByTestId('register-submit').click();
+    await page.getByTestId('register-problem').waitFor();
+    assert.equal(await page.getByTestId('register-problem').textContent(), 'A reference is there twice, or the case has it already.');
+    assert.equal(await page.getByTestId('register-submit').isEnabled(), true);
+    await page.close();
+  });
+
+  it('AC-10 says why when the case does not wait for documents any more, and loads the case again', async () => {
+    const { page } = await openPage({ cases: [WAITING, { ...WAITING, allowedActions: [] }], registerStatus: 409 });
+    await show(page);
+    await page.getByTestId('register-documents').click();
+    await page.getByTestId('register-type').selectOption('PROOF_OF_INCOME');
+    await page.getByTestId('register-reference').fill('ARC-9');
+    await page.getByTestId('register-submit').click();
+    await page.getByTestId('no-actions').waitFor();
+    await page.close();
+  });
+
+  it('AC-10 speaks German and cancels without sending anything', async () => {
+    const { page, sent } = await openPage({ cases: [WAITING, WAITING], query: '?language=de' });
+    await show(page);
+    await page.getByTestId('register-documents').click();
+    assert.equal(await page.getByTestId('register-documents-form').getByText('Unterlage hinzufügen').count(), 1);
+    assert.equal(await page.getByTestId('register-submit').textContent(), 'Erfassen');
+    assert.deepEqual(await page.getByTestId('case-document-result').allTextContents(), ['Akzeptiert', 'Abgelehnt, Sonstiges, Coffee stain', 'noch nicht geprüft']);
+    await page.getByTestId('register-cancel').click();
+    await page.getByTestId('register-documents').waitFor();
+    assert.deepEqual(sent, []);
+    await page.close();
+  });
+
   it('11.5 shows the details of the loan request in the area information and the action in the area actions', async () => {
     const { page, pageErrors } = await openPage();
     const drawn = await show(page);

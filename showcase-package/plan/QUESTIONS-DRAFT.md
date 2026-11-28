@@ -463,3 +463,35 @@ Date: 2026-11-28
 Default taken: the page of a loan request is the web component of the area `all` and, for a cockpit with areas, `information` (number, customer with number and phone, advisor, amount, term, purpose, status, promised answer date, score and risk class once known) and `actions` ("Change advisor" for team leads, a note if the user has no action). The open tasks, the process and the list of changes of 11.5 follow with the stories of the case page. Everybody who sees a loan request in the cockpit may read it (`ADVISORS`, `TEAM_LEADS`, `BACK_OFFICE`, `RISK_TEAM`, `APPROVERS`).
 Why this default: the story brings the first version of the page; later stories add what 11.5 lists.
 Answer: open
+
+## ASK-059 The letter for missing documents carries the types, the rejected documents with their reasons and the deadline
+
+Story: S13
+Date: 2026-11-28
+Default taken: `MISSING_DOCUMENTS_REQUESTED` has the reference `<loan request number>-MISSING_DOCUMENTS_REQUESTED-<round>`, where the round is the number of finished document checks, so a round sends one letter even if the task is delivered twice and every new round sends a new one. Its data: `loanRequestNumber`, `missingDocumentTypes` (the required types without an accepted document), `rejectedDocuments` (each with `documentType`, `archiveReference`, `reason` and, if the clerk wrote one, `note`; only documents whose type is still missing) and `deadline` (the day). The wording belongs to the correspondence service. `LOAN_REQUEST_CLOSED_INCOMPLETE` has the reference `<number>-LOAN_REQUEST_CLOSED_INCOMPLETE` and carries `loanRequestNumber`.
+Why this default: 5.2 says the letter names the missing document types and the reasons, and the simulated service accepts any data; a letter per round is what a second rejection needs.
+Answer: open
+
+## ASK-060 The deadline of 14 days counts from the letter and is the property `loan-approval.missing-documents-within`
+
+Story: S13
+Date: 2026-11-28
+Default taken: the moment (letter time plus 14 days) is written to the loan request (`documentsDeadlineAt`) when the letter is sent, and the timer "14 days" reads it as `${documentsDeadline}`, like the other timers. The tests use PT20S. New documents registered before the deadline end the wait (the event-based gateway drops the timer) and every round which asks again gets a new deadline of its own. A registration which arrives at the very moment the timer fires is refused by the BPMS, nothing is stored, and the user sees an error and tries again (then the case is closed: 409).
+Why this default: 5.2 names no unit or source; the pattern of the withdrawal period and the offer expiry is the same.
+Answer: open
+
+## ASK-061 "Register missing documents" takes rows of type and archive reference, for advisors and the back office only
+
+Story: S13
+Date: 2026-11-28
+Default taken: the action is offered and accepted for `ADVISORS` and `BACK_OFFICE` (team leads do not get it, 11.5 lists only those two) while the status is `Waiting for documents`. The module refuses (400, field `documents`) no rows (`MISSING`), a row without type or reference (`INCOMPLETE`), and an archive reference that is twice in the rows or the case has already (`DUPLICATE`). Any other status answers 409 and the page loads the case again. The module does not look into the document archive. The case page also lists all documents with the result of their check, because the clerk and the advisor need it to see what to ask for.
+Why this default: 11.5 says "add rows of document type and archive reference"; checking a reference needs the archive, which the requirement does not mention.
+Answer: open
+
+## ASK-062 A closed case (Incomplete) has no actions at all
+
+Story: S13
+Date: 2026-11-28
+Default taken: status `Incomplete` ends the case: `Aggregate.isOpen()` is false, "Change advisor" is not offered and answers 409, and the case page shows no action. The process driver has no state "waiting for missing documents" yet: a clerk has to reject a document to reach it, and the driver plays one user only (ASK-014), so that state comes with the story of all demo scenarios.
+Why this default: 5.7 says `Incomplete` is the end of the case, and 4 says an ended case shows its final status and nothing more to do.
+Answer: open

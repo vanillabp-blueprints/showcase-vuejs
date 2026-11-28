@@ -31,6 +31,9 @@ public class Workflow {
   /** The message a team lead's change of the advisor sends. The boundary event of "Call customer" has this name. */
   private static final String ADVISOR_CHANGED = "Advisor changed";
 
+  /** The message the registration of new documents sends. The catch event of the model has this name. */
+  private static final String MISSING_DOCUMENTS_RECEIVED = "Missing documents received";
+
   /** The signal treasury's publication sends. The catch event of the model has this name. */
   private static final String INTEREST_RATES_PUBLISHED = "Interest rates published";
 
@@ -116,6 +119,20 @@ public class Workflow {
       final Aggregate loanRequest) {
 
     bpms.correlateMessage(loanRequest, ADVISOR_CHANGED);
+
+  }
+
+  /**
+   * Somebody registered the missing documents, and the aggregate holds them. The loan request waits
+   * at "Documents back in time?" and goes back to the document check. Only call this while it
+   * waits there: a message nobody waits for is an error of the BPMS.
+   *
+   * @param loanRequest The loan request which waits for the documents.
+   */
+  public void missingDocumentsReceived(
+      final Aggregate loanRequest) {
+
+    bpms.correlateMessage(loanRequest, MISSING_DOCUMENTS_RECEIVED);
 
   }
 

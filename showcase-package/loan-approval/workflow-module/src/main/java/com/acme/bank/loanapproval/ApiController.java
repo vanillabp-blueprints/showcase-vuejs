@@ -10,7 +10,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
 import com.acme.bank.loanapproval.api.server.model.CallAgain;
+import com.acme.bank.loanapproval.api.server.model.CaseDocument;
 import com.acme.bank.loanapproval.api.server.model.ChangeAdvisorInput;
+import com.acme.bank.loanapproval.api.server.model.RegisterDocumentsInput;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
 import com.acme.bank.loanapproval.api.server.model.CheckContractForm;
@@ -137,6 +139,11 @@ public class ApiController implements LoanApprovalApi {
         view.creditScore(),
         view.riskClass() == null ? null : new LocalizedText(view.riskClass().english(), view.riskClass().german()),
         view
+            .documents()
+            .stream()
+            .map(ApiController::caseDocumentOf)
+            .toList(),
+        view
             .allowedActions()
             .stream()
             .map(action -> CaseAction.valueOf(action.name()))
@@ -152,6 +159,22 @@ public class ApiController implements LoanApprovalApi {
 
     final var teamLead = cockpit.requireMemberOf(Groups.TEAM_LEADS);
     cases.changeAdvisor(loanRequestNumber, input.advisor(), teamLead.id());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void registerMissingDocuments(
+      final String loanRequestNumber,
+      final RegisterDocumentsInput input) {
+
+    final var user = cockpit.requireMemberOfOneOf(List.of(Groups.ADVISORS, Groups.BACK_OFFICE));
+    final var rows = (input.documents() == null) ? List.<com.acme.bank.loanapproval.api.server.model.DocumentHandedIn>of()
+        : input.documents();
+    cases.registerMissingDocuments(loanRequestNumber, rows
+        .stream()
+        .map(ApiController::documentOf)
+        .toList(), user.id());
 
   }
 
@@ -367,6 +390,24 @@ public class ApiController implements LoanApprovalApi {
 
   }
 
+  private static CaseDocument caseDocumentOf(
+      final DocumentHandedIn document) {
+
+    return new CaseDocument(
+        com.acme.bank.loanapproval.api.server.model.DocumentType.valueOf(document
+            .documentType()
+            .name()),
+        document.archiveReference(),
+        document.decision() == null ? null : DocumentDecision.valueOf(document
+            .decision()
+            .name()),
+        document.reason() == null ? null : RejectionReason.valueOf(document
+            .reason()
+            .name()),
+        document.note());
+
+  }
+
   private static DocumentHandedIn documentOf(
       final com.acme.bank.loanapproval.api.server.model.DocumentHandedIn document) {
 
@@ -407,6 +448,19 @@ public class ApiController implements LoanApprovalApi {
   @ResponseStatus(HttpStatus.NOT_FOUND)
   public void unknown(
       final UnknownLoanRequestException unknown) {
+    // The status says it all.
+  }
+
+  /**
+   * Documents for a loan request which does not wait for them are answered with 409, so the page says why and
+   * loads the case again.
+   *
+   * @param notWaiting The loan request which does not wait for documents.
+   */
+  @ExceptionHandler(LoanRequestNotWaitingForDocumentsException.class)
+  @ResponseStatus(HttpStatus.CONFLICT)
+  public void notWaitingForDocuments(
+      final LoanRequestNotWaitingForDocumentsException notWaiting) {
     // The status says it all.
   }
 

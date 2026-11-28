@@ -144,6 +144,19 @@ public class Aggregate {
   private Boolean documentsComplete;
 
   /**
+   * How many rounds of the document check are complete. The letter which asks for missing documents
+   * carries the number, so a round which is told twice sends one letter.
+   */
+  private int documentCheckRounds;
+
+  /**
+   * Until when the customer can hand in the missing documents: the moment the letter was sent plus
+   * the property {@code loan-approval.missing-documents-within}. The timer "14 days" reads it. Empty
+   * until the bank asked for documents.
+   */
+  private OffsetDateTime documentsDeadlineAt;
+
+  /**
    * Whether the customer agreed to the credit check on the phone. Empty until the advisor
    * completes "Call customer", which is the only thing which writes it: a draft never reaches
    * this attribute.
@@ -248,13 +261,14 @@ public class Aggregate {
   }
 
   /**
-   * Whether the case is still going on. A loan request ends when the loan is paid out.
+   * Whether the case is still going on. A loan request ends when the loan is paid out, or when the
+   * customer did not hand in the missing documents.
    *
-   * @return False once the loan is paid out.
+   * @return False once the loan is paid out or the loan request is incomplete.
    */
   public boolean isOpen() {
 
-    return status != LoanRequestStatus.PAID_OUT;
+    return (status != LoanRequestStatus.PAID_OUT) && (status != LoanRequestStatus.INCOMPLETE);
 
   }
 
@@ -311,6 +325,19 @@ public class Aggregate {
   public boolean isDocumentsAccepted() {
 
     return Boolean.TRUE.equals(documentsComplete);
+
+  }
+
+  /**
+   * When the customer has to hand in the missing documents, as the timer "14 days" reads it:
+   * counted from the stored moment, in the form every BPMS fires at the same moment.
+   *
+   * @return The deadline, or nothing as long as the bank did not ask for documents.
+   */
+  @SyncWithBPMS
+  public String getDocumentsDeadline() {
+
+    return timerDate(documentsDeadlineAt);
 
   }
 
@@ -468,6 +495,38 @@ public class Aggregate {
   }
 
   /**
+   * The documents a clerk rejected for a type the loan still has no accepted document of. These are
+   * the ones the customer has to hand in again, with the reason.
+   *
+   * @return The rejected documents, in the order they were handed in.
+   */
+  public List<DocumentHandedIn> rejectedDocumentsToReplace() {
+
+    final var missing = missingDocumentTypes();
+    return documents
+        .stream()
+        .filter(document -> document.decision() == CheckDecision.REJECT)
+        .filter(document -> missing.contains(document.documentType()))
+        .toList();
+
+  }
+
+  /**
+   * Adds documents the customer handed in after the request for missing documents. Nobody checked
+   * them yet, so the next round of the check opens a task for each of them and for no other.
+   * Documents which were accepted stay accepted.
+   *
+   * @param handedIn The new documents.
+   */
+  public void registerDocuments(
+      final List<DocumentHandedIn> handedIn) {
+
+    documents.addAll(handedIn);
+    documentsComplete = null;
+
+  }
+
+  /**
    * Writes what the clerks decided into the documents and decides whether the documents are
    * complete. Called once per round, by the transaction which completes the last check. A
    * document which was accepted before keeps its decision, and a document without a result
@@ -493,6 +552,7 @@ public class Aggregate {
       everyCheckedDocumentIsAccepted &= result.decision() == CheckDecision.ACCEPT;
     }
     documentsComplete = everyCheckedDocumentIsAccepted && missingDocumentTypes().isEmpty();
+    documentCheckRounds++;
 
   }
 

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.RiskClass;
 
 /**
@@ -21,6 +22,7 @@ import com.acme.bank.loanapproval.model.RiskClass;
  * @param promisedAnswerDate By when the bank promised an answer.
  * @param creditScore        The score from 0 to 1000, empty until the credit check reported it.
  * @param riskClass          The risk class, empty until the decision table decided it.
+ * @param documents          The documents of the loan request with the result of their check, once there is one.
  * @param allowedActions     The actions the user may do now, in the order the page shows them.
  */
 public record CaseView(
@@ -36,5 +38,6 @@ public record CaseView(
     LocalDate promisedAnswerDate,
     Integer creditScore,
     RiskClass riskClass,
+    List<DocumentHandedIn> documents,
     List<CaseAction> allowedActions) {
 }

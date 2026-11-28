@@ -12,6 +12,9 @@ public enum LoanRequestStatus {
   /** The back office checks the documents. */
   CHECKING_DOCUMENTS("Checking documents", "Dokumente werden geprüft"),
 
+  /** The bank asked the customer for missing or rejected documents and waits for them. */
+  WAITING_FOR_DOCUMENTS("Waiting for documents", "Warten auf Unterlagen"),
+
   /** The loan request waits for the score of its credit check. */
   CREDIT_CHECK("Credit check", "Bonitätsprüfung"),
 
@@ -31,7 +34,10 @@ public enum LoanRequestStatus {
   WAITING_FOR_PAYOUT("Waiting for payout", "Warten auf Auszahlung"),
 
   /** The loan is paid out and in the register of the portfolio. The case has ended. */
-  PAID_OUT("Paid out", "Ausgezahlt");
+  PAID_OUT("Paid out", "Ausgezahlt"),
+
+  /** The customer did not hand in the missing documents in time. The case has ended. */
+  INCOMPLETE("Incomplete", "Unvollständig");
 
   private final String english;
 

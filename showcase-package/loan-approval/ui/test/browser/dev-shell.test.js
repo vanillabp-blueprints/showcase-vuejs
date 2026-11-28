@@ -97,6 +97,8 @@ before(async () => {
     '--loan-approval.withdrawal-period=PT2S',
     '--loan-approval.large-loan-withdrawal-period=PT6S',
     '--loan-approval.payout-run-cron=*/2 * * * * *',
+    // The deadline for missing documents in seconds, so a case closes within a test.
+    '--loan-approval.missing-documents-within=PT40S',
     `--vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-approval`,
     `--vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-maintenance`,
   ]);
@@ -722,5 +724,91 @@ describe('the case page in the dev shell', () => {
     assert.equal(await lea.getByTestId('case-status').textContent(), 'Angefragt');
     assert.equal(await lea.getByTestId('case-term').textContent(), '60 Monate');
     await lea.close();
+  });
+});
+
+/** The status of a loan request in the cockpit, once it is the one asked for. */
+async function awaitStatus(page, number, status) {
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    if ((await caseOf(number))?.details?.status?.en === status) return;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the cockpit does not show the status ${status} for ${number}`);
+}
+
+/** The clerk rejects the proof of income as expired and accepts the other two: the bank waits for documents. */
+async function loanWaitingForDocuments() {
+  const { number } = await loanWithDocumentsToCheck();
+  const frank = await openAs('frank');
+  for (const task of await documentTasksOf(frank, number)) {
+    const data = task.documentType === 'PROOF_OF_INCOME' ? { decision: 'REJECT', reason: 'EXPIRED', note: 'Valid until June' } : { decision: 'ACCEPT' };
+    const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data });
+    assert.equal(answer.status(), 204);
+  }
+  await awaitStatus(frank, number, 'Waiting for documents');
+  await frank.close();
+  return { number, workflow: await caseOf(number) };
+}
+
+describe('the missing documents in the dev shell', () => {
+  it('AC-09 AC-10 the case page lists the rejected document and frank registers a new proof of income: only that document is checked again', async () => {
+    const { number, workflow } = await loanWaitingForDocuments();
+    const frank = await openAs('frank');
+    await frank.goto(`${devShell}/workflows/${workflow.id}`);
+
+    await frank.getByTestId('case-status').and(frank.getByText('Waiting for documents')).waitFor();
+    assert.deepEqual(await frank.getByTestId('case-document-result').allTextContents(), ['Accepted', 'Rejected, Expired, Valid until June', 'Accepted']);
+    await frank.getByTestId('register-documents').click();
+    await frank.getByTestId('register-submit').click();
+    await frank.getByTestId('register-problem').waitFor();
+    assert.equal(await frank.getByTestId('register-problem').textContent(), 'Every document needs a type and a reference.');
+    await frank.getByTestId('register-type').selectOption('PROOF_OF_INCOME');
+    await frank.getByTestId('register-reference').fill('ARC-2001');
+    await frank.getByTestId('register-submit').click();
+
+    await frank.locator('.v-snackbar', { hasText: 'The documents are registered.' }).waitFor();
+    await frank.getByTestId('case-status').and(frank.getByText('Checking documents')).waitFor();
+    await frank.getByTestId('no-actions').waitFor();
+    let open = [];
+    for (let attempt = 0; attempt < 60 && open.length !== 1; attempt += 1) {
+      open = await (await frank.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents`)).json();
+      if (open.length !== 1) await frank.waitForTimeout(500);
+    }
+    assert.equal(open.length, 1, 'only the new document gets a task');
+    assert.equal(open[0].archiveReference, 'ARC-2001');
+    await frank.close();
+  });
+
+  it('AC-10 an advisor registers too, a team lead sees no such action, and the German page is German', async () => {
+    const { workflow } = await loanWaitingForDocuments();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+    await lea.getByTestId('case-number').waitFor();
+    assert.equal(await lea.getByTestId('register-documents').count(), 0);
+    await lea.close();
+
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/workflows/${workflow.id}`);
+    await alice.getByTestId('register-documents').waitFor();
+    await alice.locator('.dev-shell-language').click();
+    await alice.getByRole('option', { name: 'Deutsch' }).click();
+    await alice.getByTestId('register-documents').getByText('Fehlende Unterlagen erfassen').waitFor();
+    assert.equal(await alice.getByTestId('case-status').textContent(), 'Warten auf Unterlagen');
+    assert.deepEqual(await alice.getByTestId('case-document-result').allTextContents(), ['Akzeptiert', 'Abgelehnt, Abgelaufen, Valid until June', 'Akzeptiert']);
+    await alice.close();
+  });
+
+  it('AC-11 without new documents the case closes as incomplete, the page shows it and offers no action', async () => {
+    const { number, workflow } = await loanWaitingForDocuments();
+    const frank = await openAs('frank');
+    await awaitStatus(frank, number, 'Incomplete');
+    assert.equal((await caseOf(number)).details.status.de, 'Unvollständig');
+    await frank.goto(`${devShell}/workflows/${workflow.id}`);
+    await frank.getByTestId('case-status').and(frank.getByText('Incomplete')).waitFor();
+    await frank.getByTestId('no-actions').waitFor();
+    assert.equal(await frank.getByTestId('register-documents').count(), 0);
+    for (let attempt = 0; attempt < 60 && !(await caseOf(number)).endedAt; attempt += 1) await frank.waitForTimeout(500);
+    assert.ok((await caseOf(number)).endedAt, 'the case has ended');
+    await frank.close();
   });
 });

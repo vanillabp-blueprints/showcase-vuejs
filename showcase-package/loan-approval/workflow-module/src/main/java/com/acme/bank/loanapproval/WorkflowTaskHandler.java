@@ -93,6 +93,9 @@ public class WorkflowTaskHandler {
   private PayoutService payouts;
 
   @Autowired
+  private MissingDocumentsService missingDocuments;
+
+  @Autowired
   private LoanApprovalProperties properties;
 
   @Autowired
@@ -121,6 +124,33 @@ public class WorkflowTaskHandler {
           + "' got the event "
           + event);
     }
+
+  }
+
+  /**
+   * The process reached "Request missing documents", after the document check found documents
+   * missing or rejected.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void requestMissingDocuments(
+      final Aggregate loanRequest) {
+
+    missingDocuments.request(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Send closing letter": the deadline for the missing documents passed.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void sendClosingLetter(
+      final Aggregate loanRequest) {
+
+    missingDocuments.close(loanRequest);
 
   }
 

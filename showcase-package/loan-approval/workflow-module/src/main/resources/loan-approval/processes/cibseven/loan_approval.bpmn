@@ -20,6 +20,7 @@
     <bpmn:callActivity id="Call_CheckDocuments" name="Check documents" calledElement="document_check">
       <bpmn:documentation>The documents are checked, one task per document. The section is a process of its own which shares the aggregate of the loan request.</bpmn:documentation>
       <bpmn:incoming>F03</bpmn:incoming>
+      <bpmn:incoming>F07</bpmn:incoming>
       <bpmn:outgoing>F11</bpmn:outgoing>
     </bpmn:callActivity>
     <bpmn:boundaryEvent id="Event_DocumentsMissing" name="Documents missing" attachedToRef="Call_CheckDocuments">
@@ -175,13 +176,48 @@
     <bpmn:endEvent id="End_RejectionTemporary">
       <bpmn:incoming>F17</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="End_DocumentsMissingTemporary">
+    <bpmn:serviceTask id="Task_RequestMissingDocuments" name="Request missing documents" camunda:expression="${requestMissingDocuments}">
+      <bpmn:documentation>Letter MISSING_DOCUMENTS_REQUESTED to the customer, naming the missing document types and the reasons. The status becomes Waiting for documents and the deadline is set.</bpmn:documentation>
       <bpmn:incoming>F04</bpmn:incoming>
+      <bpmn:outgoing>F05</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <!-- Somebody registers the new documents on the case page, or nobody does and the deadline fires. -->
+    <bpmn:eventBasedGateway id="Gw_DocumentsInTime" name="Documents back in time?">
+      <bpmn:incoming>F05</bpmn:incoming>
+      <bpmn:outgoing>F06</bpmn:outgoing>
+      <bpmn:outgoing>F08</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Event_MissingDocumentsReceived" name="Missing documents received">
+      <bpmn:incoming>F06</bpmn:incoming>
+      <bpmn:outgoing>F07</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_MissingDocumentsReceived_def" messageRef="Msg_MissingDocumentsReceived" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Event_DocumentsDeadline" name="14 days">
+      <bpmn:documentation>14 days after the letter that asks for the missing documents. The moment comes from the aggregate, which takes the duration from the property loan-approval.missing-documents-within.</bpmn:documentation>
+      <bpmn:incoming>F08</bpmn:incoming>
+      <bpmn:outgoing>F09</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Event_DocumentsDeadline_def">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${documentsDeadline}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Task_SendClosingLetter" name="Send closing letter" camunda:expression="${sendClosingLetter}">
+      <bpmn:documentation>Letter LOAN_REQUEST_CLOSED_INCOMPLETE to the customer. The status becomes Incomplete.</bpmn:documentation>
+      <bpmn:incoming>F09</bpmn:incoming>
+      <bpmn:outgoing>F10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_LoanRequestIncomplete" name="Loan request incomplete">
+      <bpmn:incoming>F10</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="F01" sourceRef="Start_LoanRequested" targetRef="Task_CallCustomer" />
     <bpmn:sequenceFlow id="F02" sourceRef="Event_AdvisorChanged" targetRef="Task_CallCustomer" />
     <bpmn:sequenceFlow id="F03" sourceRef="Task_CallCustomer" targetRef="Call_CheckDocuments" />
-    <bpmn:sequenceFlow id="F04" sourceRef="Event_DocumentsMissing" targetRef="End_DocumentsMissingTemporary" />
+    <bpmn:sequenceFlow id="F04" sourceRef="Event_DocumentsMissing" targetRef="Task_RequestMissingDocuments" />
+    <bpmn:sequenceFlow id="F05" sourceRef="Task_RequestMissingDocuments" targetRef="Gw_DocumentsInTime" />
+    <bpmn:sequenceFlow id="F06" sourceRef="Gw_DocumentsInTime" targetRef="Event_MissingDocumentsReceived" />
+    <bpmn:sequenceFlow id="F07" sourceRef="Event_MissingDocumentsReceived" targetRef="Call_CheckDocuments" />
+    <bpmn:sequenceFlow id="F08" sourceRef="Gw_DocumentsInTime" targetRef="Event_DocumentsDeadline" />
+    <bpmn:sequenceFlow id="F09" sourceRef="Event_DocumentsDeadline" targetRef="Task_SendClosingLetter" />
+    <bpmn:sequenceFlow id="F10" sourceRef="Task_SendClosingLetter" targetRef="End_LoanRequestIncomplete" />
     <bpmn:sequenceFlow id="F11" sourceRef="Call_CheckDocuments" targetRef="Task_RequestCreditCheck" />
     <bpmn:sequenceFlow id="F12" sourceRef="Task_RequestCreditCheck" targetRef="Event_CreditCheckFinished" />
     <bpmn:sequenceFlow id="F13" sourceRef="Event_CreditCheckFinished" targetRef="Task_DetermineRiskClass" />
@@ -221,6 +257,7 @@
   <bpmn:message id="Msg_AdvisorChanged" name="Advisor changed" />
   <bpmn:message id="Msg_CreditCheckFinished" name="Credit check finished" />
   <bpmn:message id="Msg_ContractSigned" name="Contract signed" />
+  <bpmn:message id="Msg_MissingDocumentsReceived" name="Missing documents received" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
     <bpmndi:BPMNPlane id="Plane_loan_approval" bpmnElement="loan_approval">
@@ -362,8 +399,35 @@
           <dc:Bounds x="650" y="425" width="80" height="28" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_DocumentsMissingTemporary_di" bpmnElement="End_DocumentsMissingTemporary">
-        <dc:Bounds x="362" y="500" width="36" height="36" />
+      <bpmndi:BPMNShape id="Task_RequestMissingDocuments_di" bpmnElement="Task_RequestMissingDocuments">
+        <dc:Bounds x="470" y="500" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_DocumentsInTime_di" bpmnElement="Gw_DocumentsInTime">
+        <dc:Bounds x="625" y="515" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="665" y="482" width="110" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_MissingDocumentsReceived_di" bpmnElement="Event_MissingDocumentsReceived">
+        <dc:Bounds x="772" y="522" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="752.5" y="563" width="75" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_DocumentsDeadline_di" bpmnElement="Event_DocumentsDeadline">
+        <dc:Bounds x="632" y="632" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="565" y="634" width="61" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendClosingLetter_di" bpmnElement="Task_SendClosingLetter">
+        <dc:Bounds x="720" y="610" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_LoanRequestIncomplete_di" bpmnElement="End_LoanRequestIncomplete">
+        <dc:Bounds x="882" y="632" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="852" y="673" width="96" height="28" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="F01_di" bpmnElement="F01">
         <di:waypoint x="128" y="400" />
@@ -381,7 +445,34 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F04_di" bpmnElement="F04">
         <di:waypoint x="380" y="458" />
-        <di:waypoint x="380" y="500" />
+        <di:waypoint x="380" y="540" />
+        <di:waypoint x="470" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F05_di" bpmnElement="F05">
+        <di:waypoint x="570" y="540" />
+        <di:waypoint x="625" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F06_di" bpmnElement="F06">
+        <di:waypoint x="675" y="540" />
+        <di:waypoint x="772" y="540" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F07_di" bpmnElement="F07">
+        <di:waypoint x="790" y="522" />
+        <di:waypoint x="790" y="470" />
+        <di:waypoint x="440" y="470" />
+        <di:waypoint x="440" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F08_di" bpmnElement="F08">
+        <di:waypoint x="650" y="565" />
+        <di:waypoint x="650" y="632" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F09_di" bpmnElement="F09">
+        <di:waypoint x="668" y="650" />
+        <di:waypoint x="720" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10">
+        <di:waypoint x="820" y="650" />
+        <di:waypoint x="882" y="650" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11">
         <di:waypoint x="460" y="400" />

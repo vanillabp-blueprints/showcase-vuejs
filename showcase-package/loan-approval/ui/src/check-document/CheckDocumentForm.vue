@@ -167,6 +167,7 @@ async function complete() {
         {{ texts.note }}
         <textarea v-model="note" rows="3" data-testid="note" :maxlength="longestNote + 1" :disabled="readOnly"></textarea>
         <span class="hint" :class="{ problem: noteIsTooLong }">{{ texts.noteHint }} ({{ note.length }})</span>
+        <span v-if="decision === 'REJECT' && reason === 'OTHER'" class="hint" data-testid="note-required">{{ texts.noteRequiredForOther }}</span>
       </label>
       <p v-if="wrongFields.includes('note')" class="problem" role="alert" data-testid="problem-note">{{ texts.problems.note }}</p>
       <p v-if="wrongFields.includes('tooLong')" class="problem" role="alert" data-testid="problem-too-long">{{ texts.problems.tooLong }}</p>

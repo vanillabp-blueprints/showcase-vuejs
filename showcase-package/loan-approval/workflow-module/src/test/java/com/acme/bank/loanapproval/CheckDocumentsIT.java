@@ -431,7 +431,8 @@ class CheckDocumentsIT extends ScenarioTest {
         .containsOnly("ACCEPT");
     assertThat(loanRequest.missingDocumentTypes())
         .containsExactly(com.acme.bank.loanapproval.model.DocumentType.BANK_STATEMENTS);
-    CockpitCases.awaitCase(cockpit, number, workflow -> workflow.getEndedAt() != null);
+    // The process asks for the missing documents now and waits, instead of ending.
+    awaitAggregate(loanRequests, number, found -> found.getStatus() == LoanRequestStatus.WAITING_FOR_DOCUMENTS);
 
   }
 

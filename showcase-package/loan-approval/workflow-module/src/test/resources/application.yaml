@@ -32,3 +32,5 @@ loan-approval:
   withdrawal-period: PT3S
   large-loan-withdrawal-period: PT9S
   payout-run-cron: "*/5 * * * * *"
+  # The deadline for missing documents: 14 days in the bank.
+  missing-documents-within: PT20S

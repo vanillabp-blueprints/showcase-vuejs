@@ -11,6 +11,9 @@ export const STYLE = `
 :host([hidden]) { display: none; }
 * { box-sizing: border-box; }
 h2 { font-size: 1.125rem; margin: 0 0 var(--space-4); }
+h3 { font-size: 1rem; margin: var(--space-4) 0 var(--space-2); }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-strong); }
 form { display: grid; gap: var(--space-3); min-width: min(34rem, 100%); max-width: 40rem; }
 label, fieldset { display: grid; gap: var(--space-1); font-weight: 600; margin: 0; padding: 0; border: 0; min-width: 0; }
 input, select, textarea { font: inherit; font-weight: 400; color: var(--text-color); background: var(--bg); padding: var(--space-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); min-width: 0; }

@@ -4,6 +4,9 @@ package com.acme.bank.loanapproval;
 public enum CaseAction {
 
   /** A team lead hands the loan request to another advisor. */
-  CHANGE_ADVISOR
+  CHANGE_ADVISOR,
+
+  /** An advisor or the back office registers the documents the customer handed in after the request for them. */
+  REGISTER_MISSING_DOCUMENTS
 
 }

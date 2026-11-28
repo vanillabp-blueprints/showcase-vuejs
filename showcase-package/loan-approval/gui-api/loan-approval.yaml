@@ -147,6 +147,44 @@ paths:
           description: There is no such loan request
         '409':
           description: The case has ended
+  /loan-approval/api/loan-requests/{loanRequestNumber}/documents:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    post:
+      tags:
+        - loan-approval
+      operationId: registerMissingDocuments
+      summary: Registers the documents the customer handed in after the request for missing documents
+      description: >
+        Advisors and the back office. Only while the loan request has the status 'Waiting for documents'.
+        The rows are added to the documents of the loan request, the process goes on with the document
+        check, and only the new documents get a task 'Check document'.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDocumentsInput'
+      responses:
+        '204':
+          description: The documents are registered and the check starts again
+        '400':
+          description: No rows, a row without type or archive reference, or an archive reference the case has already
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is neither an advisor nor in the back office
+        '404':
+          description: There is no such loan request
+        '409':
+          description: The loan request does not wait for documents (any more)
   /loan-approval/api/loan-requests/{loanRequestNumber}/call-customer:
     get:
       tags:
@@ -762,6 +800,34 @@ components:
       description: An action on the whole case which the page may offer
       enum:
         - CHANGE_ADVISOR
+        - REGISTER_MISSING_DOCUMENTS
+    RegisterDocumentsInput:
+      type: object
+      required:
+        - documents
+      properties:
+        documents:
+          type: array
+          description: The documents the customer handed in, one row per document
+          items:
+            $ref: '#/components/schemas/DocumentHandedIn'
+    CaseDocument:
+      type: object
+      required:
+        - documentType
+        - archiveReference
+      properties:
+        documentType:
+          $ref: '#/components/schemas/DocumentType'
+        archiveReference:
+          type: string
+        decision:
+          $ref: '#/components/schemas/DocumentDecision'
+        reason:
+          $ref: '#/components/schemas/RejectionReason'
+        note:
+          type: string
+          description: What the clerk wrote to the reason
     ChangeAdvisorInput:
       type: object
       required:
@@ -783,6 +849,7 @@ components:
         - purpose
         - status
         - promisedAnswerDate
+        - documents
         - allowedActions
       properties:
         loanRequestNumber:
@@ -814,6 +881,11 @@ components:
           description: 0 to 1000, there once the credit check reported it
         riskClass:
           $ref: '#/components/schemas/LocalizedText'
+        documents:
+          type: array
+          description: The documents of the loan request with the result of their check, once there is one
+          items:
+            $ref: '#/components/schemas/CaseDocument'
         allowedActions:
           type: array
           description: What the user may do now, in the order the page shows it
