@@ -273,6 +273,19 @@ public class WorkflowTaskHandler {
   }
 
   /**
+   * The process reached "Send offer expired letter", after the 14 days passed without an answer.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void sendOfferExpiredLetter(
+      final Aggregate loanRequest) {
+
+    contracts.expireOffer(loanRequest);
+
+  }
+
+  /**
    * The process reached "Await withdrawal period", the step in front of the timer: the loan is
    * about to wait, and the status says so.
    *

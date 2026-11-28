@@ -28,6 +28,9 @@ public class Workflow {
   /** The message the e-signature service's report sends when the customer signed. The catch event of the model has this name. */
   private static final String CONTRACT_SIGNED = "Contract signed";
 
+  /** The message the e-signature service's report sends when the customer declined. The catch event of the model has this name. */
+  private static final String CONTRACT_DECLINED = "Contract declined";
+
   /** The message a partner bank's answer sends. The receive task "Wait for partner answer" of the model has this name. */
   private static final String PARTNER_ANSWERED = "Partner answered";
 
@@ -124,6 +127,19 @@ public class Workflow {
       final Aggregate loanRequest) {
 
     bpms.correlateMessage(loanRequest, CONTRACT_SIGNED);
+
+  }
+
+  /**
+   * The customer declined to sign the contract. The loan request waits at "Customer's answer?" and
+   * ends. Only call this while it waits there: a message nobody waits for is an error of the BPMS.
+   *
+   * @param loanRequest The loan request which waits for the customer's answer.
+   */
+  public void contractDeclined(
+      final Aggregate loanRequest) {
+
+    bpms.correlateMessage(loanRequest, CONTRACT_DECLINED);
 
   }
 

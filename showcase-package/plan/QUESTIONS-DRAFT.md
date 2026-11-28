@@ -696,3 +696,27 @@ Default taken: "Remind partner bank" calls the partner bank once (the row keeps 
 Why this default: 5.4 says one reminder per partner bank and that a later answer is refused and does not count, and leaves open how a race between the timer and an answer is settled.
 Answer: open
 
+
+## ASK-088 A refusal and a signature count only while the case waits for the customer's answer
+
+Story: S21
+Date: 2026-11-28
+Default taken: the first answer of the e-signature service counts while the status is `Waiting for signature`: a refusal sets the status `Customer declined` and ends the case, a signature goes on to the check. An event which comes later (the same answer again, a signature after a refusal, an answer after the offer expired) is taken with 204 and changes nothing. The reason the customer gave is logged and not kept. The earlier default that a refusal changes nothing and the case waits for the expiry is gone.
+Why this default: requirement 5.2 lets the event "Contract declined" end the case, and 12 says the callback of the service may come twice and late.
+Answer: open
+
+## ASK-089 "Send offer expired letter" voids the envelope in the same step
+
+Story: S21
+Date: 2026-11-28
+Default taken: the model of the business has the timer, the void and the letter in two table rows but one service task "Send offer expired letter" after the timer. That task voids the envelope, sends the letter `OFFER_EXPIRED` (reference `<number>-OFFER_EXPIRED`, data `loanRequestNumber`, language of the customer) and sets the status `Offer expired`. If the service cannot void the envelope because it was answered meanwhile, the task fails and no letter is sent; a repeated delivery of the task voids nothing new and sends one letter.
+Why this default: 5.2 says "The envelope is voided" at the timer and has no task of its own for it, and a letter for a signed contract would be wrong.
+Answer: open
+
+## ASK-090 Statuses `Customer declined` and `Offer expired` in German
+
+Story: S21
+Date: 2026-11-28
+Default taken: German texts are `Kunde hat abgelehnt` and `Angebot abgelaufen`. The case counts as ended by its status, as for the other end statuses.
+Why this default: the requirement gives the English texts only.
+Answer: open

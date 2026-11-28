@@ -99,6 +99,7 @@
     <bpmn:eventBasedGateway id="Gw_CustomerAnswer" name="Customer's answer?">
       <bpmn:incoming>F36</bpmn:incoming>
       <bpmn:outgoing>F37</bpmn:outgoing>
+      <bpmn:outgoing>F38</bpmn:outgoing>
       <bpmn:outgoing>F40</bpmn:outgoing>
     </bpmn:eventBasedGateway>
     <!-- The e-signature service reports the signature. The signing date is kept on the aggregate. -->
@@ -107,6 +108,15 @@
       <bpmn:outgoing>F43</bpmn:outgoing>
       <bpmn:messageEventDefinition id="Event_ContractSigned_def" messageRef="Msg_ContractSigned" />
     </bpmn:intermediateCatchEvent>
+    <!-- The e-signature service reports that the customer declined. The status is set on the aggregate before the message. -->
+    <bpmn:intermediateCatchEvent id="Event_ContractDeclined" name="Contract declined">
+      <bpmn:incoming>F38</bpmn:incoming>
+      <bpmn:outgoing>F39</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="Event_ContractDeclined_def" messageRef="Msg_ContractDeclined" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End_CustomerDeclined" name="Customer declined">
+      <bpmn:incoming>F39</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:userTask id="Task_CheckContract" name="Check contract" camunda:formKey="checkContract">
       <bpmn:documentation>The back office checks the signed contract. Due 2 days after the task opens.</bpmn:documentation>
       <bpmn:incoming>F43</bpmn:incoming>
@@ -166,8 +176,13 @@
         <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${offerExpiry}</bpmn:timeDate>
       </bpmn:timerEventDefinition>
     </bpmn:intermediateCatchEvent>
-    <bpmn:endEvent id="End_OfferExpiredTemporary">
+    <bpmn:serviceTask id="Task_SendOfferExpiredLetter" name="Send offer expired letter" camunda:expression="${sendOfferExpiredLetter}">
+      <bpmn:documentation>Voids the envelope, sends the letter OFFER_EXPIRED to the customer and sets the status Offer expired.</bpmn:documentation>
       <bpmn:incoming>F41</bpmn:incoming>
+      <bpmn:outgoing>F42</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_OfferExpired" name="Offer expired">
+      <bpmn:incoming>F42</bpmn:incoming>
     </bpmn:endEvent>
     <!-- Technical step: it keeps the active partner banks, which the section loops over, and sets the status. -->
     <bpmn:serviceTask id="Task_DeterminePartnerBanks" name="Determine partner banks" camunda:expression="${determinePartnerBanks}">
@@ -434,12 +449,16 @@
     <bpmn:sequenceFlow id="F48" sourceRef="Task_PayOutLoan" targetRef="Task_RegisterLoan" />
     <bpmn:sequenceFlow id="F49" sourceRef="Task_RegisterLoan" targetRef="End_LoanPaidOut" />
     <bpmn:sequenceFlow id="F40" sourceRef="Gw_CustomerAnswer" targetRef="Event_OfferExpired" />
-    <bpmn:sequenceFlow id="F41" sourceRef="Event_OfferExpired" targetRef="End_OfferExpiredTemporary" />
+    <bpmn:sequenceFlow id="F38" sourceRef="Gw_CustomerAnswer" targetRef="Event_ContractDeclined" />
+    <bpmn:sequenceFlow id="F39" sourceRef="Event_ContractDeclined" targetRef="End_CustomerDeclined" />
+    <bpmn:sequenceFlow id="F41" sourceRef="Event_OfferExpired" targetRef="Task_SendOfferExpiredLetter" />
+    <bpmn:sequenceFlow id="F42" sourceRef="Task_SendOfferExpiredLetter" targetRef="End_OfferExpired" />
   </bpmn:process>
   <bpmn:signal id="Sig_InterestRatesPublished" name="Interest rates published" />
   <bpmn:message id="Msg_AdvisorChanged" name="Advisor changed" />
   <bpmn:message id="Msg_CreditCheckFinished" name="Credit check finished" />
   <bpmn:message id="Msg_ContractSigned" name="Contract signed" />
+  <bpmn:message id="Msg_ContractDeclined" name="Contract declined" />
   <bpmn:message id="Msg_PartnerAnswered" name="Partner answered" />
   <bpmn:message id="Msg_MissingDocumentsReceived" name="Missing documents received" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
@@ -632,8 +651,26 @@
           <dc:Bounds x="3036" y="545" width="30" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_OfferExpiredTemporary_di" bpmnElement="End_OfferExpiredTemporary">
-        <dc:Bounds x="3132" y="502" width="36" height="36" />
+      <bpmndi:BPMNShape id="Task_SendOfferExpiredLetter_di" bpmnElement="Task_SendOfferExpiredLetter">
+        <dc:Bounds x="3130" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_OfferExpired_di" bpmnElement="End_OfferExpired">
+        <dc:Bounds x="3272" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3257" y="545" width="66" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ContractDeclined_di" bpmnElement="Event_ContractDeclined">
+        <dc:Bounds x="3032" y="282" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3010" y="325" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_CustomerDeclined_di" bpmnElement="End_CustomerDeclined">
+        <dc:Bounds x="3132" y="282" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3107" y="325" width="86" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Sub_AssessRisk_di" bpmnElement="Sub_AssessRisk" isExpanded="true">
         <dc:Bounds x="1050" y="520" width="530" height="180" />
@@ -999,9 +1036,22 @@
         <di:waypoint x="2955" y="520" />
         <di:waypoint x="3032" y="520" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F38_di" bpmnElement="F38">
+        <di:waypoint x="2955" y="375" />
+        <di:waypoint x="2955" y="300" />
+        <di:waypoint x="3032" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F39_di" bpmnElement="F39">
+        <di:waypoint x="3068" y="300" />
+        <di:waypoint x="3132" y="300" />
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F41_di" bpmnElement="F41">
         <di:waypoint x="3068" y="520" />
-        <di:waypoint x="3132" y="520" />
+        <di:waypoint x="3130" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F42_di" bpmnElement="F42">
+        <di:waypoint x="3230" y="520" />
+        <di:waypoint x="3272" y="520" />
       </bpmndi:BPMNEdge>
           <bpmndi:BPMNEdge id="F18_di" bpmnElement="F18">
         <di:waypoint x="1490" y="718" />

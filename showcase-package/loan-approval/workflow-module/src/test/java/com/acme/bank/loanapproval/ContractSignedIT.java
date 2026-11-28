@@ -212,19 +212,17 @@ class ContractSignedIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("13.2 a customer who declines changes nothing: the case waits for the signature")
-  void aDeclinedContractChangesNothing() {
+  @DisplayName("13.2 a customer who declines signs nothing: the answer is taken and the contract has no signing date")
+  void aDeclinedContractIsNotSigned() {
 
     final var number = withPublishedRates.of(JACK_NOSIGN);
 
     final var envelope = awaitEnvelope(number, record -> record.answersTaken() > 0);
     assertThat(envelope.status()).isEqualTo("DECLINED");
     assertThat(envelope.lastAnswerStatus()).isEqualTo(204);
-    final var loanRequest = loanRequests
-        .findById(number)
-        .orElseThrow();
+    final var loanRequest = awaitAggregate(loanRequests, number,
+        found -> found.getStatus() == LoanRequestStatus.CUSTOMER_DECLINED);
     assertThat(loanRequest.getContractSignedAt()).isNull();
-    assertThat(loanRequest.getStatus()).isEqualTo(LoanRequestStatus.WAITING_FOR_SIGNATURE);
 
   }
 

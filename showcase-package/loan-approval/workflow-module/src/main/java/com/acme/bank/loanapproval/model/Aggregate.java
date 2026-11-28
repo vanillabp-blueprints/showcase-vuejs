@@ -326,15 +326,18 @@ public class Aggregate {
 
   /**
    * Whether the case is still going on. A loan request ends when the loan is paid out, when the
-   * customer did not hand in the missing documents, or when the bank rejects it.
+   * customer did not hand in the missing documents, when the bank rejects it, when the customer
+   * declines the contract, or when the offer expires.
    *
-   * @return False once the loan is paid out, rejected or incomplete.
+   * @return False once the loan is paid out, rejected, incomplete, declined or expired.
    */
   public boolean isOpen() {
 
     return (status != LoanRequestStatus.PAID_OUT)
         && (status != LoanRequestStatus.INCOMPLETE)
-        && (status != LoanRequestStatus.REJECTED);
+        && (status != LoanRequestStatus.REJECTED)
+        && (status != LoanRequestStatus.CUSTOMER_DECLINED)
+        && (status != LoanRequestStatus.OFFER_EXPIRED);
 
   }
 

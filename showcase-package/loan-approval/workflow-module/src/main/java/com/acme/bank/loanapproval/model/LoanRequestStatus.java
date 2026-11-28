@@ -49,7 +49,13 @@ public enum LoanRequestStatus {
   INCOMPLETE("Incomplete", "Unvollständig"),
 
   /** The bank rejected the loan request and told the customer in a letter. The case has ended. */
-  REJECTED("Rejected", "Abgelehnt");
+  REJECTED("Rejected", "Abgelehnt"),
+
+  /** The customer declined to sign the contract. The case has ended. */
+  CUSTOMER_DECLINED("Customer declined", "Kunde hat abgelehnt"),
+
+  /** The customer did not answer before the offer expired, the envelope is voided and the customer got a letter. The case has ended. */
+  OFFER_EXPIRED("Offer expired", "Angebot abgelaufen");
 
   private final String english;
 

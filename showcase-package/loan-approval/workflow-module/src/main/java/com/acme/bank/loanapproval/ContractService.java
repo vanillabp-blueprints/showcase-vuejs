@@ -105,9 +105,9 @@ public class ContractService implements SignatureEvents {
 
   /**
    * The e-signature service reports. The loan request is found by the reference of the contract,
-   * which is its number. The signature is taken once: an event which comes again, also with
-   * another moment, changes nothing. A customer who declines changes nothing either, since the
-   * case keeps waiting until the offer expires.
+   * which is its number. The first answer counts, while the case waits for it: a signature goes on
+   * to the check, a refusal ends the case. An event which comes again, also with another moment,
+   * or after the case went on or ended, changes nothing.
    *
    * @param event What the signer did.
    * @throws UnknownEnvelopeException If no loan request has a contract with this reference.
@@ -125,17 +125,18 @@ public class ContractService implements SignatureEvents {
                 .equals(event.envelopeId()))
         .orElseThrow(() -> new UnknownEnvelopeException(event));
 
+    if (loanRequest.getStatus() != LoanRequestStatus.WAITING_FOR_SIGNATURE) {
+      log.info("Loan request '{}' does not wait for the customer's answer, so the event of '{}' changes nothing",
+          loanRequest.getLoanRequestNumber(), event.envelopeId());
+      return;
+    }
     if (event.outcome() == SignatureEvent.Outcome.DECLINED) {
+      loanRequest.setStatus(LoanRequestStatus.CUSTOMER_DECLINED);
+      workflow.contractDeclined(loanRequest);
       log.info("The customer of loan request '{}' declined to sign: {}", loanRequest.getLoanRequestNumber(),
           event.declineReason());
       return;
     }
-    if (loanRequest.getContractSignedAt() != null) {
-      log.info("The signature of loan request '{}' came before, so the event of '{}' changes nothing",
-          loanRequest.getLoanRequestNumber(), event.envelopeId());
-      return;
-    }
-
     loanRequest.setContractSignedAt(event.occurredAt());
     loanRequest.setStatus(LoanRequestStatus.CHECKING_CONTRACT);
     workflow.caseChanged(loanRequest);
@@ -143,6 +144,36 @@ public class ContractService implements SignatureEvents {
 
     log.info("The customer of loan request '{}' signed on {}", loanRequest.getLoanRequestNumber(),
         loanRequest.signingDate());
+
+  }
+
+  /**
+   * "Send offer expired letter": the customer did not answer in time. The envelope is voided, so
+   * the customer cannot sign any more, and the customer gets the letter {@code OFFER_EXPIRED}. The
+   * loan request is closed with the status which ends the case. An envelope which cannot be voided
+   * was answered meanwhile, so the task fails instead of sending a letter. The reference of the letter has no round in it, so a task delivered twice sends one letter.
+   *
+   * @param loanRequest The loan request whose offer expired.
+   */
+  public void expireOffer(
+      final Aggregate loanRequest) {
+
+    final var number = loanRequest.getLoanRequestNumber();
+    if (!contractSigning.voidEnvelope(loanRequest.getContractEnvelopeId())) {
+      throw new IllegalStateException("The envelope '" + loanRequest.getContractEnvelopeId() + "' of loan request '"
+          + number + "' was answered while its offer expired");
+    }
+    final var letterId = correspondence.send(new Letter(
+        number + "-OFFER_EXPIRED",
+        Template.OFFER_EXPIRED,
+        Recipient.customer(loanRequest.getCustomerNumber()),
+        loanRequest.getCustomerPreferredLanguage(),
+        Map.of("loanRequestNumber", number),
+        List.of()));
+    loanRequest.setStatus(LoanRequestStatus.OFFER_EXPIRED);
+
+    log.info("The offer of loan request '{}' expired, the envelope is voided and the customer got the letter '{}'",
+        number, letterId);
 
   }
 
