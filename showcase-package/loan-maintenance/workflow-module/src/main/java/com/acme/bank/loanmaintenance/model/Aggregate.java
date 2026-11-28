@@ -8,6 +8,7 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import io.vanillabp.spi.service.NoSyncWithBPMS;
 import io.vanillabp.spi.service.SyncWithBPMS;
+import org.hibernate.envers.Audited;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -39,6 +40,7 @@ import lombok.NoArgsConstructor;
  *      "https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates">Workflow
  *      aggregates</a>
  */
+@Audited
 @Entity(name = "LoanMaintenance")
 @Table(name = "LOAN_MAINTENANCE")
 @Data

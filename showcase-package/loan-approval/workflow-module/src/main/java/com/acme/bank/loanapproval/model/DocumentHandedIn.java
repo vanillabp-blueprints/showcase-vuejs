@@ -3,26 +3,64 @@ package com.acme.bank.loanapproval.model;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import lombok.AccessLevel;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.ToString;
+import lombok.experimental.Accessors;
 
 /**
  * One document the customer handed in. The document itself lies in the document archive of the
  * bank, so the loan request keeps only its type, the number in that archive and, once the back
  * office checked it, the decision.
- *
- * @param documentType     What kind of document it is.
- * @param archiveReference The reference number in the document archive.
- * @param decision         What the back office decided, empty until the document is checked. A
- *                         document which was accepted once stays accepted.
- * @param reason           Why the back office rejected the document, empty otherwise.
- * @param note             What the clerk wrote to the reason, empty if nothing.
+ * A document which was accepted once stays accepted.
  */
 @Embeddable
-public record DocumentHandedIn(
-    @Enumerated(EnumType.STRING) DocumentType documentType,
-    String archiveReference,
-    @Enumerated(EnumType.STRING) CheckDecision decision,
-    @Enumerated(EnumType.STRING) RejectionReason reason,
-    String note) {
+@Getter
+@Accessors(fluent = true)
+@EqualsAndHashCode
+@ToString
+// Hibernate Envers reads an embeddable of an earlier state back through a constructor without arguments.
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class DocumentHandedIn {
+
+  @Enumerated(EnumType.STRING)
+  private DocumentType documentType;
+
+  private String archiveReference;
+
+  @Enumerated(EnumType.STRING)
+  private CheckDecision decision;
+
+  @Enumerated(EnumType.STRING)
+  private RejectionReason reason;
+
+  private String note;
+
+  /**
+   * One document with the result of its check.
+   *
+   * @param documentType     What kind of document it is.
+   * @param archiveReference The reference number in the document archive.
+   * @param decision         What the back office decided, empty until the document is checked.
+   * @param reason           Why the back office rejected the document, empty otherwise.
+   * @param note             What the clerk wrote to the reason, empty if nothing.
+   */
+  public DocumentHandedIn(
+      final DocumentType documentType,
+      final String archiveReference,
+      final CheckDecision decision,
+      final RejectionReason reason,
+      final String note) {
+
+    this.documentType = documentType;
+    this.archiveReference = archiveReference;
+    this.decision = decision;
+    this.reason = reason;
+    this.note = note;
+
+  }
 
   /**
    * A document which nobody checked yet.

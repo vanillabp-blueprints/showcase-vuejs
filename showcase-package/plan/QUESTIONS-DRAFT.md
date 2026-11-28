@@ -896,3 +896,43 @@ Date: 2026-11-28
 Default taken: the part "Changes" (every change with who and when) is left to its own story. The case list columns of the loan request (customer, amount, status, advisor) exist since the first case pages; the columns of the other cases belong to the story of their pages.
 Why this default: the plan puts them there.
 Answer: open
+
+## ASK-113 Where the history lives and what it audits
+
+Story: S27
+Date: 2026-11-28
+Default taken: Hibernate Envers audits the aggregates of both modules (loan request, overdraft request, credit check, portfolio review, with the partner bank answers and the documents of a loan request). Not audited: the task rows (drafts and the data of a form), the counters, the rates and the rows of the loan register and of the reviewed loans. The one revision entity is in the new Maven module `audit`, which both workflow modules depend on.
+Why this default: Envers allows one revision entity per persistence unit and the two modules share the unit, so it cannot sit in one of them; `interaction-api` is to hold nothing but the interface. The rows left out are not "a state of a case" a reader of the case asks for.
+Answer: open
+
+## ASK-114 Who is the person of a change
+
+Story: S27
+Date: 2026-11-28
+Default taken: the person is the user the Business Cockpit says is logged in on a write request (POST, PUT, DELETE) to the API of a workflow module; the user is bound to the thread for that request and every change committed on it names the user. Every other change, made on a thread of the process engine, of a timer or of a callback of a surrounding system, is a change of "the system" (stored without a name, shown as "the system" / "das System"). A step which the engine runs in the same transaction as the user's action (no wait state between) is therefore the user's.
+Why this default: the requirement names the person who caused an action and the system for what no person started; the engine decides in which transaction a step runs, and the module does not look into it.
+Answer: open
+
+## ASK-115 What a change shows
+
+Story: S27
+Date: 2026-11-28
+Default taken: one entry per change which differs in a value of the case page (status, advisor, customer, phone, amount, term, purpose, promised date, documents with their checks, score, risk class, approval, partner bank answers, rate, instalment, signing, end of the withdrawal period, withdrawal, loan account, payout), with the old and the new value in English and German. Documents and partner answers are one value each (a list in one text). A change which differs in nothing of that (a task draft) is left out. The entries are the oldest first, the first one has no old values.
+Why this default: 4 asks for "every state a case ever had, with who and when"; the page needs words, not rows of tables.
+Answer: open
+
+## ASK-116 Who reads the changes
+
+Story: S27
+Date: 2026-11-28
+Default taken: the changes of a loan request are open to everybody who sees the loan request in the cockpit (same groups as the case page), unknown loan request 404, other users 403. The part sits in the areas `body` and `all`, below the process.
+Why this default: the data of the page are visible to the same people; 11.5 puts "Changes" after "Process".
+Answer: open
+
+## ASK-117 What the history still lacks
+
+Story: S27
+Date: 2026-11-28
+Default taken: the case pages of the overdraft request, credit check and portfolio review, which show the changes of their aggregates, belong to their story; the history of those aggregates is kept now and read by `ReviewChanges` (portfolio review) for its page. The history is cleaned up never (the tables only grow, H2 in memory).
+Why this default: the plan puts the pages there; 4 does not name a retention time.
+Answer: open

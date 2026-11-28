@@ -96,6 +96,12 @@
       <artifactId>interaction-api</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- Who changed a case and when: the revision entity, which both workflow modules share. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>audit</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>

@@ -239,6 +239,37 @@ paths:
           description: The user does not see loan requests in the cockpit
         '404':
           description: There is no such loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/changes:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    get:
+      tags:
+        - loan-approval
+      operationId: getLoanRequestChanges
+      summary: Every change of the loan request, with who caused it and when
+      description: >
+        The part "Changes" of the case page. Every state the loan request had, as what differed from the state
+        before, the oldest first. The person is the user the Business Cockpit said was logged in when the change was
+        made; a change which no person caused, such as the score of the credit check, is a change of the system.
+        Open to everybody who sees a loan request in the cockpit.
+      responses:
+        '200':
+          description: The changes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Change'
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request
   /loan-approval/api/loan-requests/{loanRequestNumber}/advisor:
     parameters:
       - name: loanRequestNumber
@@ -1780,6 +1811,55 @@ components:
           description: Empty for the model the case runs on. For any other, the ids of the call activities which use it
           items:
             type: string
+    Change:
+      type: object
+      required:
+        - revision
+        - at
+        - bySystem
+        - changes
+      properties:
+        revision:
+          type: integer
+          format: int64
+          description: The number of the change, growing with every change of the application
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          description: The user name of the person who caused the change, empty if the system did
+        bySystem:
+          type: boolean
+          description: True if no person caused the change
+        changes:
+          type: array
+          description: What differs from the state before, in the order of the case page
+          items:
+            $ref: '#/components/schemas/FieldChange'
+    FieldChange:
+      type: object
+      required:
+        - field
+      properties:
+        field:
+          type: string
+          description: The name of the value, for example status, advisor or amount
+        from:
+          $ref: '#/components/schemas/ChangedValue'
+        to:
+          $ref: '#/components/schemas/ChangedValue'
+    ChangedValue:
+      type: object
+      description: A value in both languages. Empty if the value did not exist before or was taken away.
+      required:
+        - en
+        - de
+      properties:
+        en:
+          type: string
+        de:
+          type: string
     ProcessHistory:
       type: object
       required:

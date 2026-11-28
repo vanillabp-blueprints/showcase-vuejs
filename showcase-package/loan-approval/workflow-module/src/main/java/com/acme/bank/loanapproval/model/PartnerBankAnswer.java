@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
+import org.hibernate.envers.Audited;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -26,6 +27,7 @@ import lombok.ToString;
  * reads it from here.
  * </p>
  */
+@Audited
 @Entity(name = "LoanApprovalPartnerBankAnswer")
 @Table(name = "LOAN_APPROVAL_PARTNER_ANSWER")
 @Getter

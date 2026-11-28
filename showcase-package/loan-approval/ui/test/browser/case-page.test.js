@@ -53,6 +53,31 @@ const CASE = {
   partnerAnswers: [],
   allowedActions: ['CHANGE_ADVISOR', 'WITHDRAW_LOAN_REQUEST'],
 };
+const CHANGES = [
+  {
+    revision: 1,
+    at: '2026-11-28T09:00:00Z',
+    by: 'alice',
+    bySystem: false,
+    changes: [
+      { field: 'status', to: { en: 'Requested', de: 'Angefragt' } },
+      { field: 'amount', to: { en: '25000.00', de: '25000.00' } },
+    ],
+  },
+  {
+    revision: 2,
+    at: '2026-11-28T09:05:00Z',
+    bySystem: true,
+    changes: [{ field: 'creditScore', to: { en: '820', de: '820' } }],
+  },
+  {
+    revision: 3,
+    at: '2026-11-28T09:10:00Z',
+    by: 'lea',
+    bySystem: false,
+    changes: [{ field: 'advisor', from: { en: 'alice', de: 'alice' }, to: { en: 'erin', de: 'erin' } }],
+  },
+];
 const WAITING = {
   ...CASE,
   status: { en: 'Waiting for documents', de: 'Warten auf Unterlagen' },
@@ -89,7 +114,7 @@ after(async () => {
  * the advisor was changed or the loan request withdrawn. PUT answers `changeStatus` (204 by default) with `problems` as the body
  * of a 400, and keeps every body sent.
  */
-async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], history = HISTORY, historyStatus = 200, getStatus = 200, changeStatus = 204, registerStatus = 204, withdrawStatus = 204, problems = [], query = '' } = {}) {
+async function openPage({ changeList = CHANGES, changesStatus = 200, cases = [CASE, { ...CASE, advisor: 'erin' }], history = HISTORY, historyStatus = 200, getStatus = 200, changeStatus = 204, registerStatus = 204, withdrawStatus = 204, problems = [], query = '' } = {}) {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -99,6 +124,7 @@ async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], history 
     : route.fulfill({ status: getStatus })));
   await page.route(`**${CASE_PATH}/diagram`, (route) => route.fulfill({ contentType: 'application/xml', body: BPMN }));
   await page.route(`**${CASE_PATH}/history`, (route) => (historyStatus === 200 ? route.fulfill({ json: history }) : route.fulfill({ status: historyStatus })));
+  await page.route(`**${CASE_PATH}/changes`, (route) => (changesStatus === 200 ? route.fulfill({ json: changeList }) : route.fulfill({ status: changesStatus })));
   await page.route(`**${CASE_PATH}/advisor`, (route) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill(changeStatus === 400 ? { status: 400, json: { problems } } : { status: changeStatus });
@@ -512,5 +538,47 @@ describe('the action "Withdraw loan request"', () => {
     await page.getByTestId('withdraw-loan-request').waitFor();
     assert.deepEqual(sent, []);
     await page.close();
+  });
+});
+
+describe('the part "Changes"', () => {
+  it('AC-52 lists every change with the moment, the person and what differs, and names the system for what no person caused', async () => {
+    const { page, pageErrors } = await openPage();
+    await show(page);
+    await page.getByTestId('change').first().waitFor();
+    assert.equal(await page.getByTestId('change').count(), 3);
+    assert.deepEqual(await page.getByTestId('change-by').allTextContents(), ['alice', 'the system', 'lea']);
+    assert.match(await page.getByTestId('change-at').first().textContent(), /28 Nov 2026/);
+    assert.deepEqual(await page.getByTestId('change-field').evaluateAll((items) => items.map((item) => item.textContent.replace(/\s+/g, ' ').trim())), [
+      'Status: Requested',
+      'Amount: 25000.00',
+      'Credit score: 820',
+      'Advisor: alice \u2192 erin',
+    ]);
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-52 shows the part in German, with the values in German as well', async () => {
+    const { page } = await openPage({ query: '?language=de' });
+    await show(page);
+    await page.getByTestId('change').first().waitFor();
+    assert.match(await page.getByTestId('changes').textContent(), /Änderungen/);
+    assert.deepEqual(await page.getByTestId('change-by').allTextContents(), ['alice', 'das System', 'lea']);
+    assert.match(await page.getByTestId('change-field').first().textContent(), /Status: Angefragt/);
+    assert.match(await page.getByTestId('change-field').nth(2).textContent(), /Bonitätsscore/);
+    await page.close();
+  });
+
+  it('says so when nothing is recorded, and when the part may not be read', async () => {
+    const empty = await openPage({ changeList: [] });
+    await show(empty.page);
+    await empty.page.getByTestId('no-changes').waitFor();
+    await empty.page.close();
+    const forbidden = await openPage({ changesStatus: 403 });
+    await show(forbidden.page);
+    await forbidden.page.getByTestId('changes-error').waitFor();
+    assert.equal(await forbidden.page.getByTestId('changes-error').textContent(), 'The changes could not be read. Please try again.');
+    await forbidden.page.close();
   });
 });

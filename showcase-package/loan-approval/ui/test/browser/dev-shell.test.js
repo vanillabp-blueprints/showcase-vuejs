@@ -919,6 +919,24 @@ describe('the case page in the dev shell', () => {
     await alice.close();
   });
 
+  it('AC-52 the part "Changes" shows the request by alice, and the withdrawal by lea with the new status', async () => {
+    const { number, workflow } = await loanWithOpenCall();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+
+    await lea.getByTestId('change').first().waitFor();
+    assert.equal(await lea.getByTestId('change-by').first().textContent(), 'alice');
+    assert.match(await lea.getByTestId('change-field').first().textContent(), /Status: Requested/);
+    const withdrawn = await lea.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/withdrawal`, { data: { reason: 'The customer changed his mind' } });
+    assert.equal(withdrawn.status(), 204);
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+    await lea.locator('[data-testid="change"]:has-text("The customer changed his mind")').waitFor();
+    const row = lea.locator('[data-testid="change"]:has-text("The customer changed his mind")');
+    assert.equal(await row.getByTestId('change-by').textContent(), 'lea');
+    assert.match(await row.textContent(), /Status: Requested \u2192 Withdrawn/);
+    await lea.close();
+  });
+
   it('shows the page in German when the user chooses German', async () => {
     const { workflow } = await loanWithOpenCall();
     const lea = await openAs('lea');

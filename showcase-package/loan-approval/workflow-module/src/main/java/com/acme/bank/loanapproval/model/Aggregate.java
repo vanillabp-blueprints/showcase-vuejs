@@ -21,6 +21,8 @@ import com.acme.bank.loanapproval.model.usertask.Task;
 
 import io.vanillabp.spi.service.NoSyncWithBPMS;
 import io.vanillabp.spi.service.SyncWithBPMS;
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -63,6 +65,7 @@ import lombok.ToString;
  *      "https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates">Workflow
  *      aggregates</a>
  */
+@Audited
 @Entity(name = "LoanApproval")
 @Table(name = "LOAN_APPROVAL")
 @Data
@@ -142,6 +145,8 @@ public class Aggregate {
   @Builder.Default
   @ElementCollection(fetch = FetchType.EAGER)
   @CollectionTable(name = "LOAN_APPROVAL_DOCUMENT", joinColumns = @JoinColumn(name = "LOAN_REQUEST_NUMBER"))
+  // The position names a row in the history of changes, which cannot tell two equal rows apart.
+  @OrderColumn(name = "POSITION")
   private List<DocumentHandedIn> documents = new ArrayList<>();
 
   /**
@@ -312,6 +317,7 @@ public class Aggregate {
    * grows with every task the process opens. So read it inside a transaction of the service. It
    * is left out of {@code equals} and {@code hashCode}, which would load it.
    */
+  @NotAudited
   @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
   @MapKey(name = "taskId")
   @JoinTable(

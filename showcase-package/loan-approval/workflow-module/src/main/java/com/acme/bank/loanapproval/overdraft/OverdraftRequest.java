@@ -8,6 +8,7 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import io.vanillabp.spi.service.NoSyncWithBPMS;
 import io.vanillabp.spi.service.SyncWithBPMS;
+import org.hibernate.envers.Audited;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -33,6 +34,7 @@ import lombok.NoArgsConstructor;
  *      "https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates">Workflow
  *      aggregates</a>
  */
+@Audited
 @Entity(name = "OverdraftRequest")
 @Table(name = "OVERDRAFT_REQUEST")
 @Data

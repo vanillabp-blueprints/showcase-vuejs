@@ -119,6 +119,9 @@ public class ApiController implements LoanApprovalApi {
   @Autowired
   private Cockpit cockpit;
 
+  @Autowired
+  private CaseChangesService caseChanges;
+
   @Override
   public ModuleStatus status() {
 
@@ -270,6 +273,40 @@ public class ApiController implements LoanApprovalApi {
 
     cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
     return new InputStreamResource(caseProcess.diagram(loanRequestNumber, processDefinitionId));
+
+  }
+
+  @Override
+  public List<com.acme.bank.loanapproval.api.server.model.Change> getLoanRequestChanges(
+      final String loanRequestNumber) {
+
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    return caseChanges
+        .of(loanRequestNumber)
+        .stream()
+        .map(change -> new com.acme.bank.loanapproval.api.server.model.Change(
+            change.revision(),
+            change.at(),
+            change.by(),
+            change.bySystem(),
+            change
+                .fields()
+                .stream()
+                .map(field -> new com.acme.bank.loanapproval.api.server.model.FieldChange(
+                    field.field(),
+                    changed(field.from()),
+                    changed(field.to())))
+                .toList()))
+        .toList();
+
+  }
+
+  private static com.acme.bank.loanapproval.api.server.model.ChangedValue changed(
+      final com.acme.bank.audit.Value value) {
+
+    return (value == null)
+        ? null
+        : new com.acme.bank.loanapproval.api.server.model.ChangedValue(value.en(), value.de());
 
   }
 

@@ -1,8 +1,9 @@
-<!-- The area 'body': the open tasks of the case and its process. -->
+<!-- The area 'body': the open tasks of the case, its process and its changes. -->
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue';
 import type { BcElementProps } from '@acme/bc-module-kit';
 import { caseTextsOf } from '@shared';
+import ChangesView from './ChangesView.vue';
 import OpenTasks from './OpenTasks.vue';
 import ProcessView from './ProcessView.vue';
 
@@ -20,4 +21,5 @@ watch(() => workflow.value?.id, (_, __, onCleanup) => {
 <template>
   <OpenTasks :workflow="workflow" :texts="texts" :language="props.language ?? 'en'" :changes="changes" />
   <ProcessView :workflow="workflow" :texts="texts" :language="props.language ?? 'en'" :changes="changes" />
+  <ChangesView :workflow="workflow" :texts="texts" :language="props.language ?? 'en'" :changes="changes" />
 </template>

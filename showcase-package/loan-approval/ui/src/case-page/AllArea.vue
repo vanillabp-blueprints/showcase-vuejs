@@ -5,6 +5,7 @@ import type { BcElementProps } from '@acme/bc-module-kit';
 import { caseTextsOf } from '@shared';
 import CaseActions from './CaseActions.vue';
 import CaseDetails from './CaseDetails.vue';
+import ChangesView from './ChangesView.vue';
 import OpenTasks from './OpenTasks.vue';
 import ProcessView from './ProcessView.vue';
 import { useCase } from './use-case.ts';
@@ -21,6 +22,7 @@ const workflow = toRef(props, 'workflow');
     <CaseDetails :loaded="loaded" :texts="texts" :language="props.language ?? 'en'" :ended-at="workflow?.endedAt" />
     <OpenTasks :workflow="workflow" :texts="texts" :language="props.language ?? 'en'" :changes="changes" />
     <ProcessView :workflow="workflow" :texts="texts" :language="props.language ?? 'en'" :changes="changes" />
+    <ChangesView :workflow="workflow" :texts="texts" :language="props.language ?? 'en'" :changes="changes" />
     <CaseActions :loaded="loaded" :texts="texts" :language="props.language" :show-notification="props.showNotification" @changed="reload" @refused="reload" />
   </template>
   <p v-else-if="!problem" class="hint">{{ texts.loading }}</p>

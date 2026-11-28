@@ -14,6 +14,8 @@ import com.acme.bank.loanapproval.model.usertask.Task;
 
 import io.vanillabp.spi.service.NoSyncWithBPMS;
 import io.vanillabp.spi.service.SyncWithBPMS;
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,6 +49,7 @@ import lombok.ToString;
  *      "https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-aggregates">Workflow
  *      aggregates</a>
  */
+@Audited
 @Entity(name = "CreditCheck")
 @Table(name = "CREDIT_CHECK")
 @Data
@@ -129,6 +132,7 @@ public class CreditCheck {
    * it, so read it inside a transaction of the service. It is left out of {@code equals} and
    * {@code hashCode}, which would load it.
    */
+  @NotAudited
   @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
   @MapKey(name = "taskId")
   @JoinTable(
