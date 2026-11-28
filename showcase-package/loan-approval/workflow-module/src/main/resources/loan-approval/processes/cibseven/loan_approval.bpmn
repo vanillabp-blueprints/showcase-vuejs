@@ -179,15 +179,20 @@
       <bpmn:startEvent id="AR_Start">
         <bpmn:outgoing>A1</bpmn:outgoing>
       </bpmn:startEvent>
-      <!-- Yes when the amount is 100,000.00 EUR or more. A value which is missing takes the flow "no". The escalation of the "yes" flow comes with the story of the head of lending. -->
+      <!-- Yes when the amount is 100,000.00 EUR or more. A value which is missing takes the flow "no". -->
       <bpmn:exclusiveGateway id="Gw_VeryLargeLoan" name="Very large loan?" default="A5">
         <bpmn:documentation>Yes when the amount is 100,000.00 EUR or more. Decided before the task opens, so the head of lending knows while the risk is being assessed.</bpmn:documentation>
         <bpmn:incoming>A1</bpmn:incoming>
         <bpmn:outgoing>A3</bpmn:outgoing>
         <bpmn:outgoing>A5</bpmn:outgoing>
       </bpmn:exclusiveGateway>
-      <bpmn:exclusiveGateway id="Gw_VeryLargeLoanJoin">
+      <bpmn:intermediateThrowEvent id="Event_VeryLargeLoan" name="Very large loan">
         <bpmn:incoming>A3</bpmn:incoming>
+        <bpmn:outgoing>A4</bpmn:outgoing>
+        <bpmn:escalationEventDefinition id="Event_VeryLargeLoan_def" escalationRef="Esc_VeryLargeLoan" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:exclusiveGateway id="Gw_VeryLargeLoanJoin">
+        <bpmn:incoming>A4</bpmn:incoming>
         <bpmn:incoming>A5</bpmn:incoming>
         <bpmn:outgoing>A2</bpmn:outgoing>
       </bpmn:exclusiveGateway>
@@ -200,13 +205,26 @@
         <bpmn:incoming>A6</bpmn:incoming>
       </bpmn:endEvent>
       <bpmn:sequenceFlow id="A1" sourceRef="AR_Start" targetRef="Gw_VeryLargeLoan" />
-      <bpmn:sequenceFlow id="A3" name="yes" sourceRef="Gw_VeryLargeLoan" targetRef="Gw_VeryLargeLoanJoin">
+      <bpmn:sequenceFlow id="A3" name="yes" sourceRef="Gw_VeryLargeLoan" targetRef="Event_VeryLargeLoan">
         <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${veryLargeLoan}</bpmn:conditionExpression>
       </bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="A4" sourceRef="Event_VeryLargeLoan" targetRef="Gw_VeryLargeLoanJoin" />
       <bpmn:sequenceFlow id="A5" name="no" sourceRef="Gw_VeryLargeLoan" targetRef="Gw_VeryLargeLoanJoin" />
       <bpmn:sequenceFlow id="A2" sourceRef="Gw_VeryLargeLoanJoin" targetRef="Task_AssessRisk" />
       <bpmn:sequenceFlow id="A6" sourceRef="Task_AssessRisk" targetRef="AR_End" />
     </bpmn:subProcess>
+    <bpmn:boundaryEvent id="Event_HeadOfLending" name="Very large loan" attachedToRef="Sub_AssessRisk" cancelActivity="false">
+      <bpmn:outgoing>F18</bpmn:outgoing>
+      <bpmn:escalationEventDefinition id="Event_HeadOfLending_def" escalationRef="Esc_VeryLargeLoan" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_InformHeadOfLending" name="Inform head of lending" camunda:expression="${informHeadOfLending}">
+      <bpmn:documentation>Mail HEAD_OF_LENDING_VERY_LARGE_LOAN to the mailbox HEAD_OF_LENDING. The risk assessment goes on at the same time.</bpmn:documentation>
+      <bpmn:incoming>F18</bpmn:incoming>
+      <bpmn:outgoing>F19</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_HeadOfLendingInformed" name="Head of lending informed">
+      <bpmn:incoming>F19</bpmn:incoming>
+    </bpmn:endEvent>
     <bpmn:serviceTask id="Task_SendRejectionLetter" name="Send rejection letter" camunda:expression="${sendRejectionLetter}">
       <bpmn:documentation>Letter LOAN_REJECTED to the customer, with the reason the aggregate gives as the parameter reason. The status becomes Rejected.</bpmn:documentation>
       <bpmn:extensionElements>
@@ -274,6 +292,8 @@
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${riskClass == "MEDIUM" || riskClass == "HIGH"}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="F20" sourceRef="Sub_AssessRisk" targetRef="Gw_J1" />
+    <bpmn:sequenceFlow id="F18" sourceRef="Event_HeadOfLending" targetRef="Task_InformHeadOfLending" />
+    <bpmn:sequenceFlow id="F19" sourceRef="Task_InformHeadOfLending" targetRef="End_HeadOfLendingInformed" />
     <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="Task_SendRejectionLetter" />
     <bpmn:sequenceFlow id="F24" sourceRef="Task_SendRejectionLetter" targetRef="End_LoanRejected" />
     <bpmn:sequenceFlow id="F25" sourceRef="Gw_J1" targetRef="Gw_PartnerShareNeeded" />
@@ -305,6 +325,7 @@
   <bpmn:message id="Msg_ContractSigned" name="Contract signed" />
   <bpmn:message id="Msg_MissingDocumentsReceived" name="Missing documents received" />
   <bpmn:error id="Err_DocumentsMissing" name="Documents missing" errorCode="DOCUMENTS_MISSING" />
+  <bpmn:escalation id="Esc_VeryLargeLoan" name="Very large loan" escalationCode="veryLargeLoan" />
   <bpmndi:BPMNDiagram id="Diagram_loan_approval">
     <bpmndi:BPMNPlane id="Plane_loan_approval" bpmnElement="loan_approval">
       <bpmndi:BPMNShape id="Start_LoanRequested_di" bpmnElement="Start_LoanRequested">
@@ -439,6 +460,27 @@
       <bpmndi:BPMNShape id="Gw_VeryLargeLoan_di" bpmnElement="Gw_VeryLargeLoan" isMarkerVisible="true">
         <dc:Bounds x="1135" y="585" width="50" height="50" />
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_VeryLargeLoan_di" bpmnElement="Event_VeryLargeLoan">
+        <dc:Bounds x="1242" y="592" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1219" y="555" width="82" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_HeadOfLending_di" bpmnElement="Event_HeadOfLending">
+        <dc:Bounds x="1472" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1410" y="725" width="82" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_InformHeadOfLending_di" bpmnElement="Task_InformHeadOfLending">
+        <dc:Bounds x="1620" y="700" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_HeadOfLendingInformed_di" bpmnElement="End_HeadOfLendingInformed">
+        <dc:Bounds x="1782" y="722" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1766" y="765" width="68" height="42" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gw_VeryLargeLoanJoin_di" bpmnElement="Gw_VeryLargeLoanJoin" isMarkerVisible="true">
         <dc:Bounds x="1320" y="585" width="50" height="50" />
       </bpmndi:BPMNShape>
@@ -571,6 +613,10 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="A3_di" bpmnElement="A3">
         <di:waypoint x="1185" y="610" />
+        <di:waypoint x="1242" y="610" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="A4_di" bpmnElement="A4">
+        <di:waypoint x="1278" y="610" />
         <di:waypoint x="1320" y="610" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="A5_di" bpmnElement="A5">
@@ -686,6 +732,15 @@
       <bpmndi:BPMNEdge id="F41_di" bpmnElement="F41">
         <di:waypoint x="2068" y="520" />
         <di:waypoint x="2132" y="520" />
+      </bpmndi:BPMNEdge>
+          <bpmndi:BPMNEdge id="F18_di" bpmnElement="F18">
+        <di:waypoint x="1490" y="718" />
+        <di:waypoint x="1490" y="740" />
+        <di:waypoint x="1620" y="740" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F19_di" bpmnElement="F19">
+        <di:waypoint x="1720" y="740" />
+        <di:waypoint x="1782" y="740" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

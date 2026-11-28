@@ -178,6 +178,20 @@ public class WorkflowTaskHandler {
   }
 
   /**
+   * The process escalated a very large loan to the head of lending, and goes on with "Assess
+   * risk" at the same time.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void informHeadOfLending(
+      final Aggregate loanRequest) {
+
+    riskAssessments.informHeadOfLending(loanRequest);
+
+  }
+
+  /**
    * The process reached "Request credit check": the loan request asks for a credit check, a case
    * of its own, and then waits for its result.
    *

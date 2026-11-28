@@ -39,6 +39,9 @@ public class RiskAssessmentService {
   /** The mailbox of the risk team. The risk team works from it, so the cockpit sends no notification. */
   static final String RISK_TEAM_MAILBOX = "RISK_TEAM";
 
+  /** The mailbox of the head of lending. */
+  static final String HEAD_OF_LENDING_MAILBOX = "HEAD_OF_LENDING";
+
   /** The longest text of the collateral. */
   static final int LONGEST_COLLATERAL = 500;
 
@@ -85,6 +88,34 @@ public class RiskAssessmentService {
         List.of()));
 
     log.info("Loan request '{}' waits for the risk team, which got the mail '{}'", number, letterId);
+
+  }
+
+  /**
+   * The process escalated a very large loan: the head of lending must know while the risk is
+   * being assessed. The mailbox of the head of lending gets one mail. The reference of the mail
+   * has no task in it: a loan request is escalated once, so a task which the BPMS delivers twice
+   * sends one mail. The case itself does not change.
+   *
+   * @param loanRequest The loan request.
+   */
+  public void informHeadOfLending(
+      final Aggregate loanRequest) {
+
+    final var number = loanRequest.getLoanRequestNumber();
+    final var letterId = correspondence.send(new Letter(
+        number + "-HEAD_OF_LENDING_VERY_LARGE_LOAN",
+        Template.HEAD_OF_LENDING_VERY_LARGE_LOAN,
+        Recipient.internalMailbox(HEAD_OF_LENDING_MAILBOX),
+        "en",
+        Map.of(
+            "loanRequestNumber", number,
+            "customer", loanRequest.customerName(),
+            "amount", loanRequest.getAmount().toPlainString() + " EUR",
+            "riskClass", loanRequest.getRiskClass().name()),
+        List.of()));
+
+    log.info("The head of lending was told about the very large loan request '{}' by the mail '{}'", number, letterId);
 
   }
 

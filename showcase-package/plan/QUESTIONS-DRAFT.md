@@ -591,3 +591,19 @@ Date: 2026-11-28
 Default taken: the flow out of the section leads to `Gw_J1`, as the story names it, so a completed assessment of a loan below 100,000.00 EUR goes on to wait for the interest rates (the status changes there). The recommendation changes nothing yet: a recommendation `Reject` is handled by the approval step. The two days are the property `loan-approval.assess-risk-within`. The status `Risk assessment` ("Risikobewertung") is set when the task opens.
 Why this default: approval is not built; 5.7 gives the status for the section and no German word.
 Answer: open
+
+## ASK-075 The mail HEAD_OF_LENDING_VERY_LARGE_LOAN carries the same data as the mail to the risk team and is sent once, in English
+
+Story: S17
+Date: 2026-11-28
+Default taken: when the escalation of a very large loan reaches "Inform head of lending", the module writes one mail to the internal mailbox `HEAD_OF_LENDING` through the correspondence port, with the reference `<loan request number>-HEAD_OF_LENDING_VERY_LARGE_LOAN` (a task which the BPMS delivers twice sends one mail). The data are the loan request number, the customer name, the amount (`150000.00 EUR`) and the risk class. The language is `en`, as for every shared mailbox. The mail changes neither the status nor any task: the status stays "Risk assessment".
+Why this default: 5.2 names the mail and the mailbox and asks only that it goes while "Assess risk" is open; it gives no content, reference or language.
+Answer: open
+
+## ASK-076 The escalation has the code `veryLargeLoan`, and the path of the head of lending ends in its own end event
+
+Story: S17
+Date: 2026-11-28
+Default taken: the throw event "Very large loan" in the section and the non-interrupting boundary event on the section use the same escalation, with the code `veryLargeLoan` (an engine attribute, the business content is the model's). The path "Inform head of lending" leads to the end event "Head of lending informed", which ends only that path: "Assess risk" and the rest of the case go on. The flow "yes" of "Very large loan?" now passes the throw event before the join. The mail is not sent for a loan below 100,000.00 EUR, and a very large loan is always of the risk class HIGH or REJECT in practice, but the module does not depend on it.
+Why this default: the engines match throw and catch by the code; the model has none, the requirement says the assessment goes on at the same time.
+Answer: open
