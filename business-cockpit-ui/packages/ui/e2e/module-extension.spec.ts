@@ -1,6 +1,6 @@
 import { type ConsoleMessage, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { answerTheCockpit } from './cockpitAnswers';
+import { answerTheCockpit, task } from './cockpitAnswers';
 import { registryEntryOf, serveTheModules } from './modulesServed';
 
 // The module with a Header entry and two modules whose manifests do not name it.
@@ -89,4 +89,15 @@ test('EXT-009 an action the server refuses is answered with REFUSED and the HTTP
   const answers = await request(page, 'userTask.claim', { userTaskId: 't1' });
   expect(answers).toHaveLength(1);
   expect(answers[0]).toMatchObject({ requestId: 'request-1', ok: false, error: { code: 'REFUSED', status: 409 } });
+});
+
+test('CUST-006 the header of a task window shows no header parts of the modules, only the main window does', async ({ page }) => {
+  await answerTheCockpit(page, [task('t1', { workflowModuleId: 'vue-module' })]);
+  await serveTheModules(page, registry.map(({ id }) => id));
+  await page.route(/\/gui\/api\/v1\/usertask\/t1(\?.*)?$/, (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: task('t1', { workflowModuleId: 'vue-module' }) }) : route.fallback());
+  await page.goto('/tasks/t1');
+  await expect(page.getByTestId('back-to-list')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('header-parts')).toHaveCount(0);
 });

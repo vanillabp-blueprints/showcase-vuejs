@@ -46,7 +46,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
     <v-spacer />
     <TaskHeaderActions />
     <WorkflowHeaderActions />
-    <HeaderParts :user="user" />
+    <HeaderParts v-if="!isTaskPage" :user="user" />
     <span data-testid="current-user" class="user">{{ userName }}</span>
     <BackToListButton v-if="isTaskPage" />
     <v-app-bar-nav-icon v-else data-testid="menu-button" :aria-label="texts().openMenu" @click="$emit('openMenu')" />

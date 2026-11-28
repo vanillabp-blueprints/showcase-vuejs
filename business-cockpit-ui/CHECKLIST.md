@@ -558,3 +558,4 @@ them, mark both items as "not chosen".
 | `CUST-003` | The burger button in the header draws its icon from bundled SVG paths, not from an icon font, so it is visible without a click. | `Q-FRAMEWORK` |
 | `CUST-004` | The page shows the favicon of the design system (`favicon.svg`, `favicon.ico`), and the roles popover of the menu has a ground and edge of its own, with the text colour of the theme, in light and dark. | `Q-FRAMEWORK` |
 | `CUST-005` | A task that has ended (completed or cancelled) is left through the back button without the question about lost input, and the header of a task page has no toggle of the lists. | `Q-OWN-WINDOW` |
+| `CUST-006` | The extension point `Header` shows the parts of the workflow modules in the header of the main window only, not in the header of a task window. | `Q-EXTENSION-POINTS` |
