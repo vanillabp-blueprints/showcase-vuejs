@@ -82,9 +82,9 @@ public class OverdraftTaskHandler {
   @WorkflowTask
   public void recordGrantedLimit(
       final OverdraftRequest overdraftRequest,
-      @TaskParam("sharePercent") final Number sharePercent) {
+      @TaskParam("sharePercent") final Integer sharePercent) {
 
-    overdrafts.limitDecided(overdraftRequest, sharePercent.intValue());
+    overdrafts.limitDecided(overdraftRequest, sharePercent);
 
   }
 

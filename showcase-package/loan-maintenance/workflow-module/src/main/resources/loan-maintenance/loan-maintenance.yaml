@@ -48,3 +48,8 @@ vanillabp:
           # the other. VanillaBP cannot see that in the code, so the review is stated here. Whoever
           # changes the section reads Service.finished and AssessmentService again.
           concurrent-branches-reviewed: true
+          # Two expressions of the model walk into the application on purpose: the decision "Loan
+          # at risk?" asks the list of the loans at risk whether it holds the loan of the run, and
+          # the timer of the monthly start reads the cron of the property which a demo shortens.
+          # Both are the one place the rule lives in, so the model is meant as it is.
+          accept-expressions-in-the-model: true

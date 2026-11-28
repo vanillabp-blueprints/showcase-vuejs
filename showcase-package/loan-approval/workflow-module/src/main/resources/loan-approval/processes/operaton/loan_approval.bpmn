@@ -405,10 +405,10 @@
     <bpmn:sequenceFlow id="F14" sourceRef="Task_DetermineRiskClass" targetRef="Task_RecordRiskClass" />
     <bpmn:sequenceFlow id="F14R" sourceRef="Task_RecordRiskClass" targetRef="Gw_RiskClass" />
     <bpmn:sequenceFlow id="F15" name="low" sourceRef="Gw_RiskClass" targetRef="Gw_J1">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${riskClass == "LOW"}</bpmn:conditionExpression>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${lowRisk}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="F16" name="medium or high" sourceRef="Gw_RiskClass" targetRef="Sub_AssessRisk">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${riskClass == "MEDIUM" || riskClass == "HIGH"}</bpmn:conditionExpression>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${mediumOrHighRisk}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="F20" sourceRef="Sub_AssessRisk" targetRef="Task_ApproveLoan" />
     <bpmn:sequenceFlow id="F21" sourceRef="Task_ApproveLoan" targetRef="Gw_Approved" />

@@ -196,6 +196,32 @@ public class Aggregate {
   private RiskClass riskClass;
 
   /**
+   * Whether the decision table gave the class {@code LOW}: the loan request goes on without a risk
+   * assessment. The model asks this and not for the class itself.
+   *
+   * @return {@code true} for a low risk, {@code false} while nothing is decided.
+   */
+  @SyncWithBPMS
+  public boolean isLowRisk() {
+
+    return riskClass == RiskClass.LOW;
+
+  }
+
+  /**
+   * Whether the decision table gave the class {@code MEDIUM} or {@code HIGH}: the risk team has to
+   * assess the loan request.
+   *
+   * @return {@code true} for a medium or high risk, {@code false} while nothing is decided.
+   */
+  @SyncWithBPMS
+  public boolean isMediumOrHighRisk() {
+
+    return (riskClass == RiskClass.MEDIUM) || (riskClass == RiskClass.HIGH);
+
+  }
+
+  /**
    * What the approver decided: true for approved, false for rejected. Empty until "Approve loan"
    * is completed, and a decision which is empty is no approval.
    */
