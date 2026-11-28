@@ -10,7 +10,7 @@
 // there, only without the button.
 
 import type { BcPageParts, GuiApiData } from '@acme/bc-module-kit';
-import { ADVISORS, START_FORM, START_FORM_ELEMENTS } from '@loan-approval';
+import { ADVISORS, OVERDRAFT_FORM, OVERDRAFT_FORM_ELEMENTS, START_FORM, START_FORM_ELEMENTS } from '@loan-approval';
 
 /** A group of the user signed in, as the GUI API of the cockpit answers it. */
 type Group = { id: string };
@@ -22,5 +22,8 @@ const isAdvisor = (currentUser: GuiApiData): boolean =>
 export const header = (currentUser: GuiApiData | undefined): BcPageParts[] | undefined => {
   if (!currentUser?.id) return undefined;
   if (!isAdvisor(currentUser)) return undefined;
-  return [{ entry: START_FORM, element: START_FORM_ELEMENTS.button }];
+  return [
+    { entry: START_FORM, element: START_FORM_ELEMENTS.button },
+    { entry: OVERDRAFT_FORM, element: OVERDRAFT_FORM_ELEMENTS.button },
+  ];
 };

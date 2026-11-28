@@ -8,9 +8,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.simulator.testapi.server.CoreBankingApi;
 import com.acme.bank.simulator.testapi.server.model.LoanPayoutRecord;
+import com.acme.bank.simulator.testapi.server.model.OverdraftLimitRecord;
 
 /**
- * The part of the test API which tells what the simulated core banking paid out. The paths and the
+ * The part of the test API which tells what the simulated core banking paid out and which limits it set. The paths and the
  * parameters come from {@link CoreBankingApi}, generated from
  * {@code simulator/api/simulator-test-api.yaml}.
  */
@@ -19,6 +20,9 @@ public class CoreBankingTestApiController implements CoreBankingApi {
 
   @Autowired
   private LoanPayouts payouts;
+
+  @Autowired
+  private OverdraftLimits overdraftLimits;
 
   @Override
   public ResponseEntity<LoanPayoutRecord> loanPayout(
@@ -46,6 +50,23 @@ public class CoreBankingTestApiController implements CoreBankingApi {
         found.paidOutAt,
         found.requestsReceived.get(),
         1));
+
+  }
+
+  @Override
+  public ResponseEntity<OverdraftLimitRecord> currentAccount(
+      final String iban) {
+
+    final var found = overdraftLimits
+        .limit(iban)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+            "Core banking never set an overdraft limit on " + iban + "."));
+    return ResponseEntity.ok(new OverdraftLimitRecord(
+        iban,
+        found.request.limit(),
+        found.request.reference(),
+        found.setAt,
+        found.requestsReceived.get()));
 
   }
 

@@ -36,6 +36,8 @@ import com.acme.bank.loanapproval.api.server.model.LocalizedText;
 import com.acme.bank.loanapproval.api.server.model.CaseAction;
 import com.acme.bank.loanapproval.api.server.model.ModuleStatus;
 import com.acme.bank.loanapproval.api.server.model.OpenTask;
+import com.acme.bank.loanapproval.api.server.model.OverdraftRequestInput;
+import com.acme.bank.loanapproval.api.server.model.RequestedOverdraft;
 import com.acme.bank.loanapproval.api.server.model.Problem;
 import com.acme.bank.loanapproval.api.server.model.Refusal;
 import com.acme.bank.loanapproval.api.server.model.RequestedLoan;
@@ -43,6 +45,8 @@ import com.acme.bank.loanapproval.api.server.model.WithdrawInput;
 import com.acme.bank.loanapproval.creditcheck.CreditCheckService;
 import com.acme.bank.loanapproval.creditcheck.RateManuallyEntry;
 import com.acme.bank.loanapproval.creditcheck.UnknownCreditCheckException;
+import com.acme.bank.loanapproval.overdraft.OverdraftForm;
+import com.acme.bank.loanapproval.overdraft.OverdraftService;
 import com.acme.bank.loanapproval.model.CheckDecision;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.DocumentType;
@@ -80,6 +84,9 @@ public class ApiController implements LoanApprovalApi {
   private Service loanApproval;
 
   @Autowired
+  private OverdraftService overdrafts;
+
+  @Autowired
   private ContractService contracts;
 
   @Autowired
@@ -111,7 +118,7 @@ public class ApiController implements LoanApprovalApi {
     cockpit.requireMemberOf(Groups.ADVISORS);
     return loanApproval
         .customer(customerNumber)
-        .map(customer -> new CustomerName(customer.customerNumber(), customer.name()))
+        .map(customer -> new CustomerName(customer.customerNumber(), customer.name(), customer.currentAccounts()))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "There is no customer with this number."));
 
   }
@@ -136,6 +143,23 @@ public class ApiController implements LoanApprovalApi {
             .toList());
 
     return new RequestedLoan(loanApproval.request(form));
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.CREATED)
+  public RequestedOverdraft requestOverdraft(
+      final OverdraftRequestInput overdraftRequest) {
+
+    // The advisor is the user the cockpit says is logged in. What the form says is not trusted.
+    final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
+    final var form = new OverdraftForm(
+        advisor.id(),
+        overdraftRequest.customerNumber(),
+        overdraftRequest.currentAccount(),
+        overdraftRequest.requestedLimit());
+
+    return new RequestedOverdraft(overdrafts.request(form));
 
   }
 

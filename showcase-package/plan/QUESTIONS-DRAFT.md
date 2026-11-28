@@ -752,3 +752,35 @@ Date: 2026-11-28
 Default taken: the button "Customer withdraws" of "Call customer" and the action "Withdraw loan request" call the same operation `withdrawLoanRequest` and show the same reason form. The status `Withdrawn` reads `Zurückgezogen` in German. The form closes itself and says that the task is closed; the process closes the task.
 Why this default: both say "withdraws the loan request as in 5.6" and the requirement gives the English status text only.
 Answer: open
+
+## ASK-095 Who may request an overdraft, and which accounts the form offers
+
+Story: S23
+Date: 2026-11-28
+Default taken: only members of `ADVISORS` request an overdraft (403 for everybody else, also a team lead). The advisor of the case is the advisor of the customer in core banking, as for a loan request. The form offers the current accounts of the customer once the number is found, and chooses the account at once if there is only one. The module refuses an account which is not one of the customer's (400, field `currentAccount`, code `NOT_OF_THE_CUSTOMER`). The requested limit is refused outside 500 to 10,000 EUR (`OUT_OF_RANGE`) or not in steps of 100 EUR (`NOT_IN_STEPS`). To offer the accounts, the answer of `customerOf` carries the IBANs.
+Why this default: requirement 8 names the group and the three rules of the fields and says nothing about the case of a wrong account or a team lead.
+Answer: open
+
+## ASK-096 The share comes from the decision table, the rounding and the 200 EUR from the module
+
+Story: S23
+Date: 2026-11-28
+Default taken: the decision table `overdraft_limit.dmn` gives the share in percent (100, 50, 25, and 0 for every score it does not list, so also a missing score). The module rounds the share of the requested limit down to full 100 EUR and grants the limit only from 200 EUR on. A model task "Record granted limit" (the same pattern as "Record risk class") hands the share to the module; the gateway "Limit granted?" reads whether a limit is granted and takes the rejection as its default flow. A rejected request has no granted limit even if the table found a share.
+Why this default: 8 says the table gives the share, rounded down to full 100 EUR, and that below 200 EUR the request is rejected; rounding in a FEEL expression would differ per engine.
+Answer: open
+
+## ASK-097 Letters, statuses and German texts of an overdraft request
+
+Story: S23
+Date: 2026-11-28
+Default taken: `OVERDRAFT_CONFIRMED` (reference `<number>-OVERDRAFT_CONFIRMED`) carries `overdraftRequestNumber`, `currentAccount` and `grantedLimit`; `OVERDRAFT_REJECTED` carries `overdraftRequestNumber`; both go to the customer in the customer's language, once per request. Core banking is called with the request number as reference, so a task delivered twice sets the limit once. The statuses read `Credit check` / `Bonitätsprüfung`, `Limit set` / `Limit gesetzt`, `Rejected` / `Abgelehnt`; the end statuses are set by the two letter tasks. Case list columns: customer, requested limit, granted limit (once granted), status. Visible to `ADVISORS`, `TEAM_LEADS`, `RISK_TEAM` (section 3).
+Why this default: 8 and 11.5 give the content of the letters and the columns only in outline and the German status texts not at all.
+Answer: open
+
+## ASK-098 The case page and process driver demo points of an overdraft request
+
+Story: S23
+Date: 2026-11-28
+Default taken: the case page of an overdraft request is left to the story of the other case pages; this story brings title, columns and the header button with its form. The process driver has no demo point for an overdraft request: 13.4 lists none.
+Why this default: the plan puts the pages in a later story, and 13.4 names only loan request points.
+Answer: open

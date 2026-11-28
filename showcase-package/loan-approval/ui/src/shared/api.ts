@@ -32,6 +32,7 @@ export type {
   LoanRequest,
   LoanRequestCase,
   LocalizedText,
+  OverdraftRequestInput,
   Problem,
   RateManuallyForm,
   RateManuallyInput,

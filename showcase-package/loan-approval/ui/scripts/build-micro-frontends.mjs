@@ -49,6 +49,7 @@ const buildTime = new Date(Number.parseInt(BUILD_ID, 36));
 const entries = {
   Header: 'src/data/header.ts',
   StartForm: 'src/start-form/start-form.ts',
+  OverdraftForm: 'src/overdraft-form/overdraft-form.ts',
   CallCustomerForm: 'src/call-customer/call-customer-form.ts',
   CheckDocumentForm: 'src/check-document/check-document-form.ts',
   CheckContractForm: 'src/check-contract/check-contract-form.ts',

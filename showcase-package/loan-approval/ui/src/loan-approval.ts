@@ -20,6 +20,15 @@ export const BPMN_PROCESS_ID = 'loan_approval';
  */
 export const START_FORM = 'StartForm';
 
+/** The id of the BPMN process of an overdraft request, as the case list reports it. */
+export const BPMN_PROCESS_ID_OVERDRAFT = 'overdraft_request';
+
+/**
+ * The visual entry with the button "Request an overdraft" and its form. It is a file of its own. A
+ * cockpit loads it only when it draws its header, and only for an advisor.
+ */
+export const OVERDRAFT_FORM = 'OverdraftForm';
+
 /** The id of the BPMN process of the document check, called from the loan request. Its tasks belong to the loan request. */
 export const BPMN_PROCESS_ID_DOCUMENT_CHECK = 'document_check';
 
@@ -107,6 +116,14 @@ export const START_FORM_ELEMENTS = {
   form: elementName.custom('request-loan-form'),
 };
 
+/** The web components of the visual entry of the overdraft request. Neither shows a workflow or a user task. */
+export const OVERDRAFT_FORM_ELEMENTS = {
+  /** The button "Request an overdraft" in the header of the cockpit. */
+  button: elementName.custom('request-overdraft-button'),
+  /** The start form, which the cockpit shows in a modal dialog. */
+  form: elementName.custom('request-overdraft-form'),
+};
+
 /** The keys of the details a case reports. The backend writes them, and the columns of the case list read them. */
 export const DETAILS = {
   customer: 'customer',
@@ -116,6 +133,8 @@ export const DETAILS = {
   promisedAnswerDate: 'promisedAnswerDate',
   riskClass: 'riskClass',
   askedFor: 'askedFor',
+  requestedLimit: 'requestedLimit',
+  grantedLimit: 'grantedLimit',
 } as const;
 
 /**

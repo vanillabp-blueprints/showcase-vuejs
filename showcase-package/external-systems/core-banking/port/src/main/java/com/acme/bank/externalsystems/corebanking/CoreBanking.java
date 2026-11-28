@@ -1,5 +1,6 @@
 package com.acme.bank.externalsystems.corebanking;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 /**
@@ -36,5 +37,20 @@ public interface CoreBanking {
    */
   LoanAccount payOutLoan(
       LoanPayout payout);
+
+  /**
+   * Sets the overdraft limit of a current account. Setting the same limit again with the same
+   * reference does nothing: core banking keeps the first one.
+   *
+   * @param iban      The IBAN of the current account.
+   * @param limit     The limit in EUR. It replaces the limit the account has.
+   * @param reference The number of the overdraft request. It makes the call repeatable.
+   * @throws IllegalArgumentException If core banking refuses the limit, for example because the
+   *                                  account does not exist. The message is the reason it gave.
+   */
+  void setOverdraftLimit(
+      String iban,
+      BigDecimal limit,
+      String reference);
 
 }

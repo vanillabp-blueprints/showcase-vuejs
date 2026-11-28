@@ -7,7 +7,7 @@
 // languages, so the cockpit shows the one of the user ('i18n').
 
 import type { ColumnsOfWorkflowFunction, GuiApiData } from '@acme/bc-module-kit';
-import { BPMN_PROCESS_ID, DETAILS } from '@loan-approval';
+import { BPMN_PROCESS_ID, BPMN_PROCESS_ID_OVERDRAFT, DETAILS } from '@loan-approval';
 
 const column = (title: { en: string; de: string }, key: string, priority: number, width: string, type?: 'i18n') => ({
   title,
@@ -22,6 +22,14 @@ const column = (title: { en: string; de: string }, key: string, priority: number
 });
 
 export const workflowListColumns: ColumnsOfWorkflowFunction<GuiApiData> = (workflow) => {
+  if (workflow.bpmnProcessId === BPMN_PROCESS_ID_OVERDRAFT) {
+    return [
+      column({ en: 'Customer', de: 'Kunde' }, DETAILS.customer, 10, '14rem'),
+      column({ en: 'Requested limit', de: 'Gewünschter Rahmen' }, DETAILS.requestedLimit, 20, '12rem', 'i18n'),
+      column({ en: 'Granted limit', de: 'Gewährter Rahmen' }, DETAILS.grantedLimit, 30, '12rem', 'i18n'),
+      column({ en: 'Status', de: 'Status' }, DETAILS.status, 40, '12rem', 'i18n'),
+    ];
+  }
   if (workflow.bpmnProcessId !== BPMN_PROCESS_ID) return undefined;
   return [
     column({ en: 'Customer', de: 'Kunde' }, DETAILS.customer, 10, '14rem'),

@@ -36,6 +36,8 @@ const { BUILD_ID } = await import(pathToFileURL(join(projectDir, 'src', 'bc-buil
 
 const BUTTON = `loan-approval-${BUILD_ID}-request-loan-button`;
 const FORM = `loan-approval-${BUILD_ID}-request-loan-form`;
+const OVERDRAFT_BUTTON = `loan-approval-${BUILD_ID}-request-overdraft-button`;
+const OVERDRAFT_FORM = `loan-approval-${BUILD_ID}-request-overdraft-form`;
 
 let server;
 let browser;
@@ -69,10 +71,22 @@ after(async () => {
  */
 async function mockApi(page, { status = 201, problems = [] } = {}) {
   const received = [];
+  const overdrafts = [];
+  // Not enumerable: the tests of the loan request compare `received` with an array.
+  Object.defineProperty(received, 'overdrafts', { value: overdrafts });
   await page.route('**/wm/loan-approval/api/customers/*', async (route) => {
     const number = new URL(route.request().url()).pathname.split('/').pop();
-    if (number === 'C-100001') return route.fulfill({ status: 200, json: { customerNumber: number, name: 'Jane Roe' } });
+    if (number === 'C-100001') return route.fulfill({ status: 200, json: { customerNumber: number, name: 'Jane Roe', currentAccounts: ['AT611904300234573201'] } });
+    if (number === 'C-100009') return route.fulfill({ status: 200, json: { customerNumber: number, name: 'Two Accounts', currentAccounts: ['AT611904300234573291', 'AT611904300234573292'] } });
     return route.fulfill({ status: 404 });
+  });
+  await page.route('**/wm/loan-approval/api/overdraft-requests', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.fulfill({ status: 405 });
+    overdrafts.push(request.postDataJSON());
+    if (status === 400) return route.fulfill({ status, json: { problems } });
+    if (status !== 201) return route.fulfill({ status });
+    return route.fulfill({ status: 201, json: { overdraftRequestNumber: `OD-2026-00000${overdrafts.length}` } });
   });
   await page.route('**/wm/loan-approval/api/loan-requests', async (route) => {
     const request = route.request();
@@ -124,7 +138,7 @@ async function fillIn(page, changes = {}) {
 const dialogs = (page) => page.locator('dialog[data-bc-dialog]');
 
 describe('the data entry Header', () => {
-  it('names the button of the start form for an advisor, and for nobody else', async () => {
+  it('names the buttons of the two start forms for an advisor, and for nobody else', async () => {
     const { page } = await openPage('?header');
     const answers = await page.evaluate(async (users) => [
       await window.bcTest.host.ask('loan-approval', 'Header', users.alice),
@@ -132,7 +146,12 @@ describe('the data entry Header', () => {
       await window.bcTest.host.ask('loan-approval', 'Header', users.john),
       await window.bcTest.host.ask('loan-approval', 'Header', undefined),
     ], { alice, lea, john });
-    assert.deepEqual(answers, [[{ entry: 'StartForm', element: BUTTON }], undefined, undefined, undefined]);
+    assert.deepEqual(answers, [
+      [{ entry: 'StartForm', element: BUTTON }, { entry: 'OverdraftForm', element: OVERDRAFT_BUTTON }],
+      undefined,
+      undefined,
+      undefined,
+    ]);
     await page.close();
   });
 
@@ -141,7 +160,7 @@ describe('the data entry Header', () => {
     await page.evaluate((user) => window.bcTest.host.ask('loan-approval', 'Header', user), alice);
     const loaded = await loadedFiles(page);
     assert.ok(loaded.includes(`/wm/loan-approval/${manifest().entries.Header}`), loaded.join(', '));
-    assert.ok(!loaded.some((path) => path.includes('StartForm-')), loaded.join(', '));
+    assert.ok(!loaded.some((path) => /\/(StartForm|OverdraftForm)-/.test(path)), loaded.join(', '));
     for (const path of loaded.filter((loadedPath) => loadedPath.endsWith('.js'))) {
       const source = readFileSync(join(microFrontends, path.slice('/wm/loan-approval/'.length)), 'utf8');
       assert.deepEqual(findFrameworkCode(source), [], path);
@@ -153,7 +172,10 @@ describe('the data entry Header', () => {
 describe('a cockpit with a header', () => {
   it('shows the button "Request a loan" in a shadow root of its own', async () => {
     const { page, pageErrors } = await openPage('?header');
-    assert.deepEqual(await showHeader(page), [{ moduleId: 'loan-approval', element: BUTTON }]);
+    assert.deepEqual(await showHeader(page), [
+      { moduleId: 'loan-approval', element: BUTTON },
+      { moduleId: 'loan-approval', element: OVERDRAFT_BUTTON },
+    ]);
     const button = page.getByTestId('request-loan');
     assert.equal(await button.textContent(), 'Request a loan');
     assert.equal(await page.locator(`#header ${BUTTON}`).evaluate((element) => element.shadowRoot?.mode), 'open');
@@ -318,6 +340,134 @@ describe('a cockpit with a header', () => {
   });
 });
 
+describe('the button and the form "Request an overdraft"', () => {
+  const openOverdraftForm = async (page) => {
+    await page.getByTestId('request-overdraft').click();
+    await page.getByTestId('overdraft-form').waitFor();
+  };
+
+  it('AC-40 shows the button next to the other one, opens the form in a dialog and creates an overdraft request through the module', async () => {
+    const { page, pageErrors, received } = await openPage('?header');
+    await showHeader(page);
+    assert.equal(await page.getByTestId('request-overdraft').textContent(), 'Request an overdraft');
+    await openOverdraftForm(page);
+    assert.equal(await dialogs(page).getAttribute('data-bc-dialog'), OVERDRAFT_FORM);
+    assert.equal(await page.getByTestId('overdraft-current-account').isDisabled(), true, 'no account before the customer is found');
+
+    await page.getByTestId('overdraft-customer-number').fill('C-100001');
+    assert.equal(await page.getByTestId('overdraft-customer-name').textContent(), 'Jane Roe');
+    await page.getByTestId('overdraft-requested-limit').fill('1500');
+    await page.getByTestId('overdraft-request').click();
+
+    await dialogs(page).waitFor({ state: 'detached' });
+    assert.deepEqual(received.overdrafts, [{
+      requestedBy: 'alice',
+      customerNumber: 'C-100001',
+      currentAccount: 'AT611904300234573201',
+      requestedLimit: 1500,
+    }]);
+    await page.waitForFunction(() => window.bcTest.notifications.length > 0);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.notifications), [
+      { moduleId: 'loan-approval', level: 'success', text: 'The overdraft request was created. Its number is OD-2026-000001', sticky: false },
+    ]);
+    assert.deepEqual(received, [], 'no loan request was sent');
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-40 offers every current account of a customer with several, and the advisor chooses one', async () => {
+    const { page, received } = await openPage('?header');
+    await showHeader(page);
+    await openOverdraftForm(page);
+    await page.getByTestId('overdraft-customer-number').fill('C-100009');
+    await page.getByTestId('overdraft-customer-name').waitFor();
+    const options = await page.getByTestId('overdraft-current-account').locator('option:not([disabled])').allTextContents();
+    assert.deepEqual(options, ['AT611904300234573291', 'AT611904300234573292']);
+    await page.getByTestId('overdraft-requested-limit').fill('500');
+    await page.getByTestId('overdraft-request').click();
+    assert.equal(await page.getByTestId('problem-overdraft-currentAccount').textContent(), 'This field is required.');
+    await page.getByTestId('overdraft-current-account').selectOption('AT611904300234573292');
+    await page.getByTestId('overdraft-request').click();
+    await dialogs(page).waitFor({ state: 'detached' });
+    assert.equal(received.overdrafts[0].currentAccount, 'AT611904300234573292');
+    await page.close();
+  });
+
+  const wrongValues = [
+    ['a limit of 400', { requestedLimit: '400' }, 'requestedLimit', 'The limit is between 500 and 10,000 EUR.'],
+    ['a limit of 10,100', { requestedLimit: '10100' }, 'requestedLimit', 'The limit is between 500 and 10,000 EUR.'],
+    ['a limit of 650', { requestedLimit: '650' }, 'requestedLimit', 'The limit goes in steps of 100 EUR.'],
+    ['no limit', { requestedLimit: '' }, 'requestedLimit', 'This field is required.'],
+    ['a customer number in the wrong format', { customerNumber: '100001' }, 'customerNumber', 'The customer number is C- and 6 digits.'],
+  ];
+  for (const [description, changes, field, message] of wrongValues) {
+    it(`AC-40 ${description} sends nothing and the form says what is wrong`, async () => {
+      const { page, received } = await openPage('?header');
+      await showHeader(page);
+      await openOverdraftForm(page);
+      const values = { customerNumber: 'C-100001', requestedLimit: '1500', ...changes };
+      await page.getByTestId('overdraft-customer-number').fill(values.customerNumber);
+      await page.getByTestId('overdraft-requested-limit').fill(values.requestedLimit);
+      await page.getByTestId('overdraft-request').click();
+      assert.equal(await page.getByTestId(`problem-overdraft-${field}`).textContent(), message);
+      assert.deepEqual(received.overdrafts, []);
+      assert.equal(await dialogs(page).count(), 1);
+      await page.close();
+    });
+  }
+
+  it('AC-40 a customer number nobody knows says that there is no such customer', async () => {
+    const { page, received } = await openPage('?header');
+    await showHeader(page);
+    await openOverdraftForm(page);
+    await page.getByTestId('overdraft-customer-number').fill('C-999999');
+    await page.getByTestId('problem-overdraft-customerNumber').waitFor();
+    assert.equal(await page.getByTestId('problem-overdraft-customerNumber').textContent(), 'There is no customer with this number.');
+    await page.getByTestId('overdraft-requested-limit').fill('1500');
+    await page.getByTestId('overdraft-request').click();
+    assert.deepEqual(received.overdrafts, []);
+    await page.close();
+  });
+
+  it('shows the fields the module names when it refuses, and keeps the dialog open', async () => {
+    const { page, received } = await openPage('?header', { status: 400, problems: [{ field: 'currentAccount', code: 'NOT_OF_THE_CUSTOMER' }] });
+    await showHeader(page);
+    await openOverdraftForm(page);
+    await page.getByTestId('overdraft-customer-number').fill('C-100001');
+    await page.getByTestId('overdraft-requested-limit').fill('1500');
+    await page.getByTestId('overdraft-request').click();
+    await page.getByTestId('overdraft-form-refused').waitFor();
+    assert.equal(await page.getByTestId('problem-overdraft-currentAccount').textContent(), 'This is not a current account of the customer.');
+    assert.equal(received.overdrafts.length, 1);
+    assert.equal(await dialogs(page).count(), 1);
+    await page.close();
+  });
+
+  it('"Cancel" closes the dialog and sends nothing', async () => {
+    const { page, received } = await openPage('?header');
+    await showHeader(page);
+    await openOverdraftForm(page);
+    await page.getByTestId('overdraft-customer-number').fill('C-100001');
+    await page.getByTestId('overdraft-cancel').click();
+    await dialogs(page).waitFor({ state: 'detached' });
+    assert.deepEqual(received.overdrafts, []);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.notifications), []);
+    await page.close();
+  });
+
+  it('speaks the language of the user', async () => {
+    const { page } = await openPage('?header&language=de');
+    await showHeader(page);
+    assert.equal(await page.getByTestId('request-overdraft').textContent(), 'Überziehungsrahmen beantragen');
+    await openOverdraftForm(page);
+    assert.equal(await page.getByTestId('overdraft-cancel').textContent(), 'Abbrechen');
+    await page.getByTestId('overdraft-requested-limit').fill('650');
+    await page.getByTestId('overdraft-request').click();
+    assert.equal(await page.getByTestId('problem-overdraft-requestedLimit').textContent(), 'Der Rahmen geht in Schritten von 100 EUR.');
+    await page.close();
+  });
+});
+
 describe('who sees the button', () => {
   it('AC-07 a user without a group gets no button, and nothing of the module is loaded', async () => {
     // The cockpit leaves loan-approval out of the list of modules for this user, because the
@@ -337,16 +487,19 @@ describe('who sees the button', () => {
     assert.equal(await page.locator(BUTTON).count(), 0);
     const loaded = await loadedFiles(page);
     assert.ok(loaded.includes(`/wm/loan-approval/${manifest().entries.Header}`), loaded.join(', '));
-    assert.ok(!loaded.some((path) => path.includes('StartForm-')), loaded.join(', '));
+    assert.ok(!loaded.some((path) => /\/(StartForm|OverdraftForm)-/.test(path)), loaded.join(', '));
     assert.deepEqual(await page.evaluate(() => window.bcTest.errors), []);
     assert.deepEqual(pageErrors, []);
     await page.close();
   });
 
-  it('a second module without the entry Header changes nothing: the header shows the one button', async () => {
+  it('a second module without the entry Header changes nothing: the header shows the two buttons', async () => {
     const { page, pageErrors } = await openPage('?header&modules=loan-approval,module-without-header');
-    assert.deepEqual(await showHeader(page), [{ moduleId: 'loan-approval', element: BUTTON }]);
-    assert.equal(await page.locator('#header > *').count(), 1);
+    assert.deepEqual(await showHeader(page), [
+      { moduleId: 'loan-approval', element: BUTTON },
+      { moduleId: 'loan-approval', element: OVERDRAFT_BUTTON },
+    ]);
+    assert.equal(await page.locator('#header > *').count(), 2);
     assert.ok((await loadedFiles(page)).includes('/wm/module-without-header/bc-manifest.json'));
     assert.deepEqual(await page.evaluate(() => window.bcTest.errors), []);
     assert.deepEqual(pageErrors, []);
@@ -360,7 +513,7 @@ describe('a cockpit without a header', () => {
     assert.deepEqual(await showHeader(page), []);
     assert.equal(await page.locator(BUTTON).count(), 0);
     const loaded = await loadedFiles(page);
-    assert.ok(!loaded.some((path) => /\/(Header|StartForm)-/.test(path)), loaded.join(', '));
+    assert.ok(!loaded.some((path) => /\/(Header|StartForm|OverdraftForm)-/.test(path)), loaded.join(', '));
     assert.deepEqual(await page.evaluate(() => window.bcTest.errors), []);
     assert.deepEqual(pageErrors, []);
     await page.close();

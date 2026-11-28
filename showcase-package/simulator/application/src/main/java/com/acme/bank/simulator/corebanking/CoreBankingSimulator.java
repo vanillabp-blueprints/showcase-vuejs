@@ -28,8 +28,8 @@ import com.acme.bank.externalsystems.corebanking.api.server.model.OverdraftLimit
  * <p>
  * The interface comes from {@link DefaultApi}, generated from {@code core-banking.yaml}. Paying
  * out a loan is played: the first call for a loan request opens its loan account (201), every
- * later call gets the same account (200). Setting an overdraft limit is not played yet, because
- * no business step calls it.
+ * later call gets the same account (200). Setting an overdraft limit is played too: the account must
+ * exist, and the same reference sets it once.
  * </p>
  */
 @RestController
@@ -37,6 +37,9 @@ public class CoreBankingSimulator implements DefaultApi {
 
   @Autowired
   private LoanPayouts payouts;
+
+  @Autowired
+  private OverdraftLimits overdraftLimits;
 
   private static final Map<String, Customer> CUSTOMERS = Map.of(
       "C-100001", customer("C-100001", "Jane", "Roe", "alice", 1),
@@ -119,7 +122,24 @@ public class CoreBankingSimulator implements DefaultApi {
       final String iban,
       final OverdraftLimit overdraftLimit) {
 
-    throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "The simulator does not play overdraft limits yet.");
+    final var accountExists = CUSTOMERS
+        .values()
+        .stream()
+        .flatMap(customer -> customer
+            .currentAccounts()
+            .stream())
+        .anyMatch(account -> account
+            .iban()
+            .equals(iban));
+    if (!accountExists) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Current account " + iban + " does not exist.");
+    }
+    if ((overdraftLimit.limit() == null) || (overdraftLimit.limit().signum() < 0)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The limit is not a number from 0 on.");
+    }
+
+    final var set = overdraftLimits.set(iban, overdraftLimit);
+    return ResponseEntity.ok(new OverdraftLimitSet(iban, set.request.limit(), "EUR", set.request.reference(), set.setAt));
 
   }
 

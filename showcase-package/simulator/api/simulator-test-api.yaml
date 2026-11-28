@@ -281,8 +281,47 @@ paths:
                 $ref: '#/components/schemas/LoanPayoutRecord'
         '404':
           description: Core banking never paid out a loan for this loan request number
+  /simulator/test-api/core-banking/current-accounts/{iban}:
+    get:
+      tags:
+      - CoreBanking
+      operationId: currentAccount
+      summary: Tells which overdraft limit the simulated core banking set on a current account
+      description: A test asks for the limit, the reference of the overdraft request which set it and how
+        often the bank asked. Core banking sets a limit once per reference.
+      parameters:
+      - name: iban
+        in: path
+        required: true
+        description: The IBAN of the current account, for example AT611904300234573202
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverdraftLimitRecord'
+        '404':
+          description: Core banking never set an overdraft limit on this current account
 components:
   schemas:
+    OverdraftLimitRecord:
+      type: object
+      required: [iban, overdraftLimit, reference, setAt, requestsReceived]
+      properties:
+        iban:
+          type: string
+        overdraftLimit:
+          type: number
+        reference:
+          type: string
+        setAt:
+          type: string
+          format: date-time
+        requestsReceived:
+          type: integer
     LoanPayoutRecord:
       type: object
       required: [loanAccountNumber, loanRequestNumber, customerNumber, amount, termMonths, interestRatePercent, monthlyInstalment, payoutIban, paidOutAt, requestsReceived, accountsOpened]

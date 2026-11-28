@@ -18,6 +18,8 @@ info:
     'openAssessRisk' names its task. The form of the user task 'Approve loan' calls
     'getApproveLoanForm', 'saveApproveLoanDraft' and 'completeApproveLoan' (the approvers, not the person who
     assessed the risk of the loan and not the person who requested it); 'openApproveLoan' names its task.
+    The start form behind the button 'Request an overdraft' calls 'customerOf' (which also lists the current
+    accounts of the customer) and 'requestOverdraft'.
   version: 1.0.0
 servers:
   - url: http://localhost:8090
@@ -59,6 +61,37 @@ paths:
                 $ref: '#/components/schemas/CustomerName'
         '404':
           description: There is no customer with this number
+  /loan-approval/api/overdraft-requests:
+    post:
+      tags:
+        - loan-approval
+      operationId: requestOverdraft
+      summary: Starts an overdraft request with what an advisor typed into the start form
+      description: >
+        The module reads the customer, checks that the current account is one of the customer's,
+        creates the overdraft request with a new number and starts the process. The cockpit learns
+        about the case from the module. Only advisors.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OverdraftRequestInput'
+      responses:
+        '201':
+          description: The overdraft request exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestedOverdraft'
+        '400':
+          description: A value is wrong. No overdraft request was created. The answer names each wrong field.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not an advisor
   /loan-approval/api/loan-requests:
     post:
       tags:
@@ -1294,12 +1327,46 @@ components:
       required:
         - customerNumber
         - name
+        - currentAccounts
       properties:
         customerNumber:
           type: string
         name:
           type: string
           description: First and last name
+        currentAccounts:
+          type: array
+          description: The IBANs of the current accounts of the customer. The form of the overdraft request offers them.
+          items:
+            type: string
+    OverdraftRequestInput:
+      type: object
+      required:
+        - requestedBy
+        - customerNumber
+        - currentAccount
+        - requestedLimit
+      properties:
+        requestedBy:
+          type: string
+          description: The user name of the advisor who presses the button
+        customerNumber:
+          type: string
+          description: 'C- and 6 digits'
+        currentAccount:
+          type: string
+          description: The IBAN of one of the current accounts of the customer
+        requestedLimit:
+          type: number
+          description: EUR, 500.00 to 10000.00 in steps of 100.00
+    RequestedOverdraft:
+      type: object
+      required:
+        - overdraftRequestNumber
+      properties:
+        overdraftRequestNumber:
+          type: string
+          description: 'OD-<year>-<6 digits>'
     DocumentType:
       type: string
       enum:

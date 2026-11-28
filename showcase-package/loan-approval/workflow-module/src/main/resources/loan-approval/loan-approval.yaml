@@ -63,3 +63,8 @@ vanillabp:
           concurrent-branches-reviewed: true
         document_check:
           concurrent-branches-reviewed: true
+        overdraft_request:
+          # The decision table "Determine overdraft limit" reads the score, a whole number. The
+          # overdraft request has no parallel branches: nothing runs at the same time.
+          declared-aggregate-values:
+            - score

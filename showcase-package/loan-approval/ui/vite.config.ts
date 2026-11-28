@@ -30,6 +30,7 @@ export default defineConfig({
       '@data': fileURLToPath(new URL('./src/data', import.meta.url)),
       '@case-page': fileURLToPath(new URL('./src/case-page', import.meta.url)),
       '@start-form': fileURLToPath(new URL('./src/start-form', import.meta.url)),
+      '@overdraft-form': fileURLToPath(new URL('./src/overdraft-form', import.meta.url)),
       '@call-customer': fileURLToPath(new URL('./src/call-customer', import.meta.url)),
       '@check-document': fileURLToPath(new URL('./src/check-document', import.meta.url)),
       '@check-contract': fileURLToPath(new URL('./src/check-contract', import.meta.url)),

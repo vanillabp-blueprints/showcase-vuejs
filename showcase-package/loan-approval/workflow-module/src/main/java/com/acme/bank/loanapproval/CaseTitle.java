@@ -13,7 +13,7 @@ import com.acme.bank.loanapproval.model.DocumentType;
  * The words the cockpit shows about a loan request, in English and in German. The cockpit picks
  * the language of the user.
  */
-final class CaseTitle {
+public final class CaseTitle {
 
   private static final Locale ENGLISH = Locale.ENGLISH;
 
@@ -175,7 +175,7 @@ final class CaseTitle {
    * @param amount The amount in EUR.
    * @return The amount per language code, for example "25,000.00 EUR" and "25.000,00 EUR".
    */
-  static Map<String, Object> amountPerLanguage(
+  public static Map<String, Object> amountPerLanguage(
       final BigDecimal amount) {
 
     return Map.of("en", amount(amount, ENGLISH), "de", amount(amount, GERMAN));

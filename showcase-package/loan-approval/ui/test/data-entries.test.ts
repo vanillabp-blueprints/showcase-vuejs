@@ -4,13 +4,16 @@ import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
 import { workflowPage } from '../src/data/workflow-page';
-import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, OVERDRAFT_FORM_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
 describe('the data entry Header', () => {
-  it('names the button for an advisor', () => {
-    expect(header(userOf('ADVISORS'))).toEqual([{ entry: 'StartForm', element: START_FORM_ELEMENTS.button }]);
+  it('names the button of the loan request and the button of the overdraft request for an advisor', () => {
+    expect(header(userOf('ADVISORS'))).toEqual([
+      { entry: 'StartForm', element: START_FORM_ELEMENTS.button },
+      { entry: 'OverdraftForm', element: OVERDRAFT_FORM_ELEMENTS.button },
+    ]);
   });
 
   it.each([['TEAM_LEADS'], ['BACK_OFFICE', 'RISK_TEAM'], []])('names nothing for the groups %s', (...groups) => {
@@ -31,8 +34,17 @@ describe('the data entry WorkflowList', () => {
     expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.amount', 'details.status']);
   });
 
+  it('adds customer, requested limit, granted limit and status to the case list of an overdraft request', () => {
+    const columns = workflowListColumns({ bpmnProcessId: 'overdraft_request' });
+
+    expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.requestedLimit', 'details.grantedLimit', 'details.status']);
+    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.requestedLimit', 'details.grantedLimit', 'details.status']);
+    expect(columns?.map((column) => column.title.en)).toEqual(['Customer', 'Requested limit', 'Granted limit', 'Status']);
+    expect(columns?.map((column) => column.title.de)).toEqual(['Kunde', 'Gewünschter Rahmen', 'Gewährter Rahmen', 'Status']);
+  });
+
   it('adds nothing to the cases of other processes', () => {
-    expect(workflowListColumns({ bpmnProcessId: 'overdraft_request' })).toBeUndefined();
+    expect(workflowListColumns({ bpmnProcessId: 'portfolio_review' })).toBeUndefined();
   });
 });
 

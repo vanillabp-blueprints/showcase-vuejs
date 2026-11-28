@@ -323,6 +323,109 @@ describe('the form "Request a loan" in the dev shell', () => {
   });
 });
 
+describe('the form "Request an overdraft" in the dev shell', () => {
+  /** Waits until the simulated cockpit lists the case and the case has ended. */
+  async function endedCase(page, number) {
+    let shown;
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      shown = await caseOf(number);
+      if (shown?.endedAt) return shown;
+      await page.waitForTimeout(500);
+    }
+    throw new Error(`the case ${number} did not end: ${JSON.stringify(shown)}`);
+  }
+
+  async function requestOverdraft(page, customerNumber, limit) {
+    await page.getByTestId('request-overdraft').click();
+    await page.getByTestId('overdraft-form').waitFor();
+    await page.getByTestId('overdraft-customer-number').fill(customerNumber);
+    await page.getByTestId('overdraft-customer-name').waitFor();
+    await page.getByTestId('overdraft-requested-limit').fill(limit);
+    await page.getByTestId('overdraft-request').click();
+    const toast = page.locator('.v-snackbar', { hasText: 'The overdraft request was created. Its number is' });
+    await toast.waitFor();
+    const number = /OD-\d{4}-\d{6}/.exec(await toast.textContent())?.[0];
+    assert.ok(number, 'the notification names the number of the overdraft request');
+    assert.equal(await page.getByTestId('overdraft-form').count(), 0, 'the dialog is closed');
+    return number;
+  }
+
+  it('AC-40 alice sees the button, requests 1,500 EUR for John Signing and the limit is set to 700 EUR', async () => {
+    const page = await openAs('alice');
+    await page.getByTestId('request-overdraft').waitFor();
+    assert.equal(await page.getByTestId('request-overdraft').textContent(), 'Request an overdraft');
+    const number = await requestOverdraft(page, 'C-100002', '1500');
+
+    const shown = await endedCase(page, number);
+    assert.equal(shown.title.en, `Overdraft request ${number}, John Signing, 1,500.00 EUR`);
+    assert.equal(shown.title.de, `Überziehungsrahmen ${number}, John Signing, 1.500,00 EUR`);
+    assert.equal(shown.details.status.en, 'Limit set');
+    assert.equal(shown.details.grantedLimit.en, '700.00 EUR');
+    assert.equal(shown.details.grantedLimit.de, '700,00 EUR');
+    await page.close();
+  });
+
+  it('AC-41 alice requests 600 EUR for Mark Medium and the overdraft is rejected without a granted limit', async () => {
+    const page = await openAs('alice');
+    const number = await requestOverdraft(page, 'C-100007', '600');
+
+    const shown = await endedCase(page, number);
+    assert.equal(shown.details.status.en, 'Rejected');
+    assert.equal(shown.details.status.de, 'Abgelehnt');
+    assert.equal(shown.details.grantedLimit, undefined);
+    await page.close();
+  });
+
+  it('AC-40 values the bank does not accept create no case and are explained', async () => {
+    const page = await openAs('alice');
+    await page.getByTestId('request-overdraft').click();
+    await page.getByTestId('overdraft-form').waitFor();
+    await page.getByTestId('overdraft-customer-number').fill('C-100002');
+    await page.getByTestId('overdraft-customer-name').waitFor();
+    assert.equal(await page.getByTestId('overdraft-current-account').inputValue(), 'AT611904300234573202', 'one account is chosen at once');
+    for (const [limit, message] of [
+      ['499', 'The limit is between 500 and 10,000 EUR.'],
+      ['10100', 'The limit is between 500 and 10,000 EUR.'],
+      ['650', 'The limit goes in steps of 100 EUR.'],
+    ]) {
+      await page.getByTestId('overdraft-requested-limit').fill(limit);
+      await page.getByTestId('overdraft-request').click();
+      assert.equal(await page.getByTestId('problem-overdraft-requestedLimit').textContent(), message);
+      assert.equal(await page.getByTestId('overdraft-form').count(), 1, 'the dialog stays open');
+    }
+    await page.getByTestId('overdraft-customer-number').fill('C-999999');
+    await page.getByTestId('problem-overdraft-customerNumber').waitFor();
+    assert.equal(await page.getByTestId('problem-overdraft-customerNumber').textContent(), 'There is no customer with this number.');
+    await page.close();
+  });
+
+  it('shows the button and the form in German when the user chooses German', async () => {
+    const page = await openAs('alice');
+    await page.locator('.dev-shell-language').click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+    await page.getByTestId('request-overdraft').getByText('Überziehungsrahmen beantragen').waitFor();
+    await page.getByTestId('request-overdraft').click();
+    await page.getByTestId('overdraft-form').waitFor();
+    await page.getByTestId('overdraft-requested-limit').fill('650');
+    await page.getByTestId('overdraft-request').click();
+    assert.equal(await page.getByTestId('problem-overdraft-requestedLimit').textContent(), 'Der Rahmen geht in Schritten von 100 EUR.');
+    await page.close();
+  });
+
+  it('AC-07 lea and john see no button to request an overdraft, and the module refuses their request', async () => {
+    for (const user of ['lea', 'john']) {
+      const page = await openAs(user);
+      await page.waitForTimeout(1000);
+      assert.equal(await page.getByTestId('request-overdraft').count(), 0, user);
+      const answer = await page.request.post(`${devShell}/wm/loan-approval/api/overdraft-requests`, {
+        data: { requestedBy: 'alice', customerNumber: 'C-100002', currentAccount: 'AT611904300234573202', requestedLimit: 1000 },
+      });
+      assert.equal(answer.status(), 403, user);
+      await page.close();
+    }
+  });
+});
+
 describe('the form of the task "Call customer" in the dev shell', () => {
   it('AC-01 shows the case data to read and lets the advisor save a draft, which the next visit finds', async () => {
     const page = await openAs('alice');

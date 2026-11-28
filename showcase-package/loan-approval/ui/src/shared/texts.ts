@@ -128,6 +128,72 @@ export type StartFormTexts = (typeof startFormTexts)['en'];
 export const startFormTextsOf = (language: string | undefined): StartFormTexts =>
   (startFormTexts[language as Language] ?? startFormTexts.en) as StartFormTexts;
 
+const overdraftFormTexts = {
+  en: {
+    requestOverdraft: 'Request an overdraft',
+    title: 'Request an overdraft',
+    customerNumber: 'Customer number',
+    customerNumberHint: 'C- and 6 digits, for example C-100002',
+    currentAccount: 'Current account',
+    currentAccountHint: 'One of the current accounts of the customer. The form offers them once the customer is found.',
+    requestedLimit: 'Requested limit in EUR',
+    requestedLimitHint: '500 to 10,000, in steps of 100',
+    request: 'Request',
+    cancel: 'Cancel',
+    sending: 'Sending…',
+    created: 'The overdraft request was created. Its number is',
+    refusedByModule: 'The overdraft request was not accepted. Please check the marked fields.',
+    failed: 'The loan service did not answer. Please try again.',
+    problems: {
+      MISSING: 'This field is required.',
+      WRONG_FORMAT: 'The customer number is C- and 6 digits.',
+      UNKNOWN: 'There is no customer with this number.',
+      NOT_OF_THE_CUSTOMER: 'This is not a current account of the customer.',
+      OUT_OF_RANGE: 'The value is out of range.',
+      NOT_IN_STEPS: 'The limit goes in steps of 100 EUR.',
+    },
+    limitRange: 'The limit is between 500 and 10,000 EUR.',
+    limitSteps: 'The limit goes in steps of 100 EUR.',
+  },
+  de: {
+    requestOverdraft: 'Überziehungsrahmen beantragen',
+    title: 'Überziehungsrahmen beantragen',
+    customerNumber: 'Kundennummer',
+    customerNumberHint: 'C- und 6 Ziffern, zum Beispiel C-100002',
+    currentAccount: 'Girokonto',
+    currentAccountHint: 'Eines der Girokonten des Kunden. Das Formular bietet sie an, sobald der Kunde gefunden ist.',
+    requestedLimit: 'Gewünschter Rahmen in EUR',
+    requestedLimitHint: '500 bis 10.000, in Schritten von 100',
+    request: 'Beantragen',
+    cancel: 'Abbrechen',
+    sending: 'Wird gesendet…',
+    created: 'Der Überziehungsrahmen wurde beantragt. Seine Nummer ist',
+    refusedByModule: 'Der Überziehungsrahmen wurde nicht angenommen. Bitte prüfen Sie die markierten Felder.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+    problems: {
+      MISSING: 'Dieses Feld ist erforderlich.',
+      WRONG_FORMAT: 'Die Kundennummer besteht aus C- und 6 Ziffern.',
+      UNKNOWN: 'Es gibt keinen Kunden mit dieser Nummer.',
+      NOT_OF_THE_CUSTOMER: 'Das ist kein Girokonto des Kunden.',
+      OUT_OF_RANGE: 'Der Wert liegt außerhalb des erlaubten Bereichs.',
+      NOT_IN_STEPS: 'Der Rahmen geht in Schritten von 100 EUR.',
+    },
+    limitRange: 'Der Rahmen liegt zwischen 500 und 10.000 EUR.',
+    limitSteps: 'Der Rahmen geht in Schritten von 100 EUR.',
+  },
+} as const;
+
+export type OverdraftFormTexts = (typeof overdraftFormTexts)['en'];
+
+/**
+ * The texts of the button and the form "Request an overdraft" for a language. An unknown language
+ * gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const overdraftFormTextsOf = (language: string | undefined): OverdraftFormTexts =>
+  (overdraftFormTexts[language as Language] ?? overdraftFormTexts.en) as OverdraftFormTexts;
+
 const withdrawTexts = {
   en: {
     hint: 'The customer withdraws the loan request. Whatever the case is doing ends at once, and the customer gets a letter. This cannot be undone.',

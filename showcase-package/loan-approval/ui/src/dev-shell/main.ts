@@ -8,6 +8,8 @@ import AssessRiskForm from '@assess-risk/AssessRiskForm.vue';
 import CallCustomerForm from '@call-customer/CallCustomerForm.vue';
 import CreditCheckAllArea from '@credit-check-page/CreditCheckAllArea.vue';
 import CreditCheckInformationArea from '@credit-check-page/CreditCheckInformationArea.vue';
+import RequestOverdraftButton from '@overdraft-form/RequestOverdraftButton.vue';
+import RequestOverdraftForm from '@overdraft-form/RequestOverdraftForm.vue';
 import RateManuallyForm from '@rate-manually/RateManuallyForm.vue';
 import CheckContractForm from '@check-contract/CheckContractForm.vue';
 import CheckDocumentForm from '@check-document/CheckDocumentForm.vue';
@@ -16,7 +18,7 @@ import { userTaskForm } from '@data/user-task-form';
 import { workflowPage } from '@data/workflow-page';
 import { userTaskListColumns } from '@data/user-task-list';
 import { workflowListColumns } from '@data/workflow-list';
-import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
+import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, OVERDRAFT_FORM_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
 import { STYLE } from '@shared';
 import RequestLoanButton from '@start-form/RequestLoanButton.vue';
 import RequestLoanForm from '@start-form/RequestLoanForm.vue';
@@ -28,6 +30,8 @@ import { devShellPages } from './devShellPages';
 const components = {
   [START_FORM_ELEMENTS.button]: RequestLoanButton,
   [START_FORM_ELEMENTS.form]: RequestLoanForm,
+  [OVERDRAFT_FORM_ELEMENTS.button]: RequestOverdraftButton,
+  [OVERDRAFT_FORM_ELEMENTS.form]: RequestOverdraftForm,
   [CALL_CUSTOMER_ELEMENT]: CallCustomerForm,
   [CHECK_DOCUMENT_ELEMENT]: CheckDocumentForm,
   [CHECK_CONTRACT_ELEMENT]: CheckContractForm,

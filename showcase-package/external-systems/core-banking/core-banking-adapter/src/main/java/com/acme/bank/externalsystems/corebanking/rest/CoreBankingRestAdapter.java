@@ -1,5 +1,6 @@
 package com.acme.bank.externalsystems.corebanking.rest;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import org.springframework.web.client.HttpClientErrorException;
@@ -84,6 +85,27 @@ public class CoreBankingRestAdapter implements CoreBanking {
 
       final var opened = client.payOutLoan(request);
       return new LoanAccount(opened.loanAccountNumber(), opened.loanRequestNumber(), opened.paidOutAt());
+
+    } catch (HttpClientErrorException.NotFound | HttpClientErrorException.BadRequest refused) {
+
+      throw new IllegalArgumentException(detailOf(refused), refused);
+
+    }
+
+  }
+
+  @Override
+  public void setOverdraftLimit(
+      final String iban,
+      final BigDecimal limit,
+      final String reference) {
+
+    try {
+
+      client.setOverdraftLimit(iban, new com.acme.bank.externalsystems.corebanking.api.client.model.OverdraftLimit(
+          limit,
+          com.acme.bank.externalsystems.corebanking.api.client.model.OverdraftLimit.CurrencyEnum.EUR,
+          reference));
 
     } catch (HttpClientErrorException.NotFound | HttpClientErrorException.BadRequest refused) {
 
