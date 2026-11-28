@@ -144,6 +144,10 @@ const givenByOf = (row: RightRow): string => (row.givenBy === givenByTheOrganisa
   cursor: default;
 }
 .overview {
+  /* The popover lies on the menu, so it needs its own, lighter ground, an edge and its own text colour. */
+  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, rgb(var(--v-theme-surface)));
+  color: rgb(var(--v-theme-on-surface));
+  border: 1px solid color-mix(in srgb, rgb(var(--v-theme-on-surface)) 35%, transparent);
   max-width: min(32rem, 90vw);
   max-height: 66vh;
   overflow: auto;

@@ -159,3 +159,24 @@ test('NAV-029 the menu lists the screens, the notification settings, the languag
   await expect(page).toHaveURL(/\/notifications$/);
   await expect(page.getByTestId('menu')).not.toBeInViewport();
 });
+
+test('CUST-004 the page offers the favicon of the design system', async ({ page }) => {
+  await answerTheCockpit(page);
+  await page.goto('/');
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg');
+  const answer = await page.request.get('/favicon.svg');
+  expect(answer.headers()['content-type']).toContain('svg');
+});
+
+test('CUST-004 the overview popover has its own ground, distinct from the menu behind it', async ({ page }) => {
+  await answerTheCockpit(page);
+  await page.route('**/group-hierarchy', (route) => route.fulfill({ json: { givenByOrganisation: [], modules: [] } }));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('user-short-name').hover();
+  const card = page.getByTestId('rights-overview');
+  await expect(card).toBeVisible();
+  const ground = (locator: typeof card) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await ground(card)).not.toBe(await ground(page.getByTestId('menu')));
+});
