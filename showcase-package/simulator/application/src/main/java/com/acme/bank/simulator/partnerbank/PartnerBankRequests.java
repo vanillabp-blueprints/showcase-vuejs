@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -155,6 +156,9 @@ public class PartnerBankRequests {
 
   private final ConcurrentHashMap<String, Request> requests = new ConcurrentHashMap<>();
 
+  /** The partner banks which take requests and reminders and never answer. A test makes one silent. */
+  private final Set<String> silent = ConcurrentHashMap.newKeySet();
+
   private final AtomicInteger partnerReferenceNumbers = new AtomicInteger(55100);
 
   private final ScheduledExecutorService answers = Executors.newScheduledThreadPool(3, runnable -> {
@@ -255,10 +259,39 @@ public class PartnerBankRequests {
 
   }
 
+  /**
+   * From now on the partner bank takes requests and reminders and does not answer.
+   *
+   * @param partnerBankId The partner bank, for example {@code PB-SOUTH}.
+   */
+  void silence(
+      final String partnerBankId) {
+
+    silent.add(partnerBankId);
+    log.info("The partner bank '{}' says nothing from now on", partnerBankId);
+
+  }
+
+  /**
+   * The partner bank answers again. A request which it never answered stays unanswered.
+   *
+   * @param partnerBankId The partner bank, for example {@code PB-SOUTH}.
+   */
+  void unsilence(
+      final String partnerBankId) {
+
+    silent.remove(partnerBankId);
+
+  }
+
   private void answer(
       final Request request,
       final int attempt) {
 
+    if (silent.contains(request.partnerBankId)) {
+      log.info("The partner bank '{}' says nothing about '{}'", request.partnerBankId, request.requestReference);
+      return;
+    }
     synchronized (request) {
       if (!request.isAnswered()) {
         request.status = (request.behaviour == Behaviour.REFUSES_AT_ONCE)

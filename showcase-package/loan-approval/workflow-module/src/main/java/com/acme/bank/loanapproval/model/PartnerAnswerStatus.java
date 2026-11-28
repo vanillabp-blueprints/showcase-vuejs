@@ -10,6 +10,9 @@ public enum PartnerAnswerStatus {
   OFFERED,
 
   /** The partner bank refused. */
-  REFUSED
+  REFUSED,
+
+  /** The partner bank did not answer before the deadline. A later answer is refused and does not count. */
+  MISSING
 
 }

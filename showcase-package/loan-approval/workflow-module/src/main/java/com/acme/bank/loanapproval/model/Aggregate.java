@@ -1,6 +1,7 @@
 package com.acme.bank.loanapproval.model;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -256,6 +257,20 @@ public class Aggregate {
   @OrderColumn(name = "POSITION")
   @Column(name = "PARTNER_BANK_ID")
   private List<String> partnerBanksAsked = new ArrayList<>();
+
+  /**
+   * How long after it was asked a partner bank is reminded: the property {@code loan-approval.partner-reminder-after}
+   * at the moment the loan request reached "Determine partner banks". The timer "2 days" of every run of
+   * the section reads it, so a loan request keeps the value it started with. Empty before that.
+   */
+  private Duration partnerReminderPeriod;
+
+  /**
+   * How long after it was asked a partner bank may take to answer: the property {@code loan-approval.partner-answer-within}
+   * at the moment the loan request reached "Determine partner banks". The timer "3 days" reads it. Empty
+   * before that.
+   */
+  private Duration partnerDeadlinePeriod;
 
   /**
    * Whether a partner bank made a valid offer. Empty until "Choose best offer" has decided, and a
@@ -599,6 +614,41 @@ public class Aggregate {
   public List<String> getPartnerBankIds() {
 
     return List.copyOf(partnerBanksAsked);
+
+  }
+
+  /**
+   * When a partner bank is reminded, as the timer "2 days" reads it: an ISO-8601 duration, counted from
+   * the moment the run of the section starts waiting.
+   *
+   * @return The wait, or nothing as long as the partner banks were not determined.
+   */
+  @SyncWithBPMS
+  public String getPartnerReminderAfter() {
+
+    return durationOf(partnerReminderPeriod);
+
+  }
+
+  /**
+   * When the answer of a partner bank is given up, as the timer "3 days" reads it: an ISO-8601
+   * duration, counted from the moment the run of the section starts waiting.
+   *
+   * @return The wait, or nothing as long as the partner banks were not determined.
+   */
+  @SyncWithBPMS
+  public String getPartnerDeadlineAfter() {
+
+    return durationOf(partnerDeadlinePeriod);
+
+  }
+
+  private static String durationOf(
+      final Duration period) {
+
+    return (period == null)
+        ? null
+        : period.toString();
 
   }
 

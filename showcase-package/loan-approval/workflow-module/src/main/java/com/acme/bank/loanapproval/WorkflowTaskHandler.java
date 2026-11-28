@@ -495,6 +495,36 @@ public class WorkflowTaskHandler {
   }
 
   /**
+   * The timer "2 days" of the run for one partner bank fired: the partner bank has not answered.
+   *
+   * @param loanRequest   The loan request.
+   * @param partnerBankId The partner bank this run waits for: the element of the loop.
+   */
+  @WorkflowTask
+  public void remindPartnerBank(
+      final Aggregate loanRequest,
+      @MultiInstanceElement(GET_PARTNER_OFFER) final String partnerBankId) {
+
+    partnerOffers.remindPartnerBank(loanRequest, partnerBankId);
+
+  }
+
+  /**
+   * The timer "3 days" of the run for one partner bank fired: the partner bank has still not answered.
+   *
+   * @param loanRequest   The loan request.
+   * @param partnerBankId The partner bank this run waits for: the element of the loop.
+   */
+  @WorkflowTask
+  public void recordMissingAnswer(
+      final Aggregate loanRequest,
+      @MultiInstanceElement(GET_PARTNER_OFFER) final String partnerBankId) {
+
+    partnerOffers.recordMissingAnswer(loanRequest, partnerBankId);
+
+  }
+
+  /**
    * The process reached "Choose best offer": every partner bank answered.
    *
    * @param loanRequest The loan request.

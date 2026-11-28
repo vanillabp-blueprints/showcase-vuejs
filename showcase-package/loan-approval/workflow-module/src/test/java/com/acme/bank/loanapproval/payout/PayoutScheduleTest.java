@@ -17,7 +17,7 @@ import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 class PayoutScheduleTest {
 
   private static final LoanApprovalProperties DEFAULTS = new LoanApprovalProperties(null, null, null, null, null,
-      null, null, null, null, null, null, null, null, null);
+      null, null, null, null, null, null, null, null, null, null, null);
 
   private final PayoutSchedule schedule = PayoutSchedule.of(DEFAULTS);
 
@@ -98,7 +98,7 @@ class PayoutScheduleTest {
   void thePropertiesChangeEverything() {
 
     final var seconds = PayoutSchedule.of(new LoanApprovalProperties(null, null, null, null, null,
-        Duration.ofSeconds(3), Duration.ofSeconds(9), null, null, null, null, "*/5 * * * * *", ZoneId.of("UTC"), null));
+        Duration.ofSeconds(3), Duration.ofSeconds(9), null, null, null, null, "*/5 * * * * *", ZoneId.of("UTC"), null, null, null));
     final var signed = OffsetDateTime.parse("2026-12-01T10:00:01Z");
 
     assertThat(seconds.withdrawalPeriodEnds(signed, new BigDecimal("9999.99"))).isEqualTo(signed.plusSeconds(3));
@@ -111,7 +111,7 @@ class PayoutScheduleTest {
   @DisplayName("AC-36 a cron which is no cron stops the start instead of the first payout")
   void aWrongCronIsRefusedAtOnce() {
 
-    assertThatThrownBy(() -> new LoanApprovalProperties(null, null, null, null, null, null, null, null, null, null, null, "every day", null, null))
+    assertThatThrownBy(() -> new LoanApprovalProperties(null, null, null, null, null, null, null, null, null, null, null, "every day", null, null, null, null))
         .isInstanceOf(IllegalArgumentException.class);
 
   }

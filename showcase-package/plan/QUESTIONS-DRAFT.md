@@ -679,3 +679,20 @@ Date: 2026-11-28
 Default taken: all runs of "Wait for partner answer" wait for the same message, so the receive task keeps its partner bank in the local variable `loan_approval-Partner answered` (an input mapping, which only the engines of the Camunda 7 family need; Camunda 8 gets the subscription from its adapter) and the module correlates the message "Partner answered" with the partner bank as the correlation id. "Request partner offer" locks the loan request until its transaction ends and writes only the row of its partner bank, so an answer which comes at once waits for the row, and a second delivery of the task asks nobody again. The three requests go out in parallel, one per run. The Camunda 8 copy of the model is written and not run.
 Why this default: the engine cannot tell the runs apart by the aggregate alone, and the partner bank may answer before the request is committed.
 Answer: open
+
+## ASK-086 The waiting times of the two timers are taken once and run from the start of each wait
+
+Story: S20
+Date: 2026-11-28
+Default taken: "Determine partner banks" stores the two waiting times on the loan request (`loan-approval.partner-reminder-after`, default 2 days, and `loan-approval.partner-answer-within`, default 3 days), and the boundary timers "2 days" and "3 days" read them as ISO-8601 durations. A timer counts from the moment its own run starts waiting, which is the moment right after its request went out. A loan request keeps the times it started with. The tests run them as 6 and 14 seconds, and the test configuration of Camunda 7 lets the job executor sleep until the next timer is due (`sleep-until-something-is-due`), because its polling would fire both timers in one round.
+Why this default: 5.4 counts both times "after the request" and the section runs once per partner bank, so a date per loan request would be the same for every bank, while the start of the wait is the request.
+Answer: open
+
+## ASK-087 One reminder, and what a late or racing answer does
+
+Story: S20
+Date: 2026-11-28
+Default taken: "Remind partner bank" calls the partner bank once (the row keeps `remindedAt`; a repeated delivery of the task or an answered bank gets none, and a 409 of the partner bank to a reminder is taken as already answered). "Record missing answer" sets the row to `MISSING`, which ends the run; the row stays for the case page. A later answer gets 409 from the callback of the bank and changes nothing, also if it would be the best offer. A bank which answered in the moment the timer fired keeps its answer. If every partner bank is missing or refused, "Offer found?" takes the flow "no" as before. The simulator got a test API to make a partner bank silent, as the simulated banks of 13.3 would otherwise never miss a deadline.
+Why this default: 5.4 says one reminder per partner bank and that a later answer is refused and does not count, and leaves open how a race between the timer and an answer is settled.
+Answer: open
+

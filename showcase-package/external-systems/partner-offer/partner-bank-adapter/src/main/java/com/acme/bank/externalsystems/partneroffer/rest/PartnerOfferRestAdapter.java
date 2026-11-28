@@ -2,6 +2,8 @@ package com.acme.bank.externalsystems.partneroffer.rest;
 
 import java.net.URI;
 
+import org.springframework.web.client.HttpClientErrorException;
+
 import com.acme.bank.externalsystems.partneroffer.OfferRequest;
 import com.acme.bank.externalsystems.partneroffer.PartnerOffer;
 import com.acme.bank.externalsystems.partneroffer.api.client.PartnerOfferClient;
@@ -60,6 +62,18 @@ public class PartnerOfferRestAdapter implements PartnerOffer {
             request.creditScore(),
             URI.create(callbackUrl)))
         .partnerReference();
+
+  }
+
+  @Override
+  public void remind(
+      final String partnerReference) {
+
+    try {
+      client.remindPartner(partnerReference);
+    } catch (HttpClientErrorException.Conflict answeredBefore) {
+      // The partner bank answered while the reminder was on its way: nothing is left to remind of.
+    }
 
   }
 

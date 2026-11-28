@@ -246,12 +246,52 @@
         <bpmn:incoming>P2</bpmn:incoming>
         <bpmn:outgoing>P3</bpmn:outgoing>
       </bpmn:receiveTask>
+      <bpmn:boundaryEvent id="Event_ReminderDue" name="2 days" attachedToRef="Task_WaitForPartnerAnswer" cancelActivity="false">
+        <bpmn:documentation>2 days after the request. The partner bank can still answer. The waiting time comes from the aggregate, which takes it from the property loan-approval.partner-reminder-after.</bpmn:documentation>
+        <bpmn:outgoing>P4</bpmn:outgoing>
+        <bpmn:timerEventDefinition id="Event_ReminderDue_def">
+          <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=partnerReminderAfter</bpmn:timeDuration>
+        </bpmn:timerEventDefinition>
+      </bpmn:boundaryEvent>
+      <bpmn:boundaryEvent id="Event_PartnerDeadline" name="3 days" attachedToRef="Task_WaitForPartnerAnswer">
+        <bpmn:documentation>3 days after the request. A later answer is not taken. The waiting time comes from the aggregate, which takes it from the property loan-approval.partner-answer-within.</bpmn:documentation>
+        <bpmn:outgoing>P6</bpmn:outgoing>
+        <bpmn:timerEventDefinition id="Event_PartnerDeadline_def">
+          <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">=partnerDeadlineAfter</bpmn:timeDuration>
+        </bpmn:timerEventDefinition>
+      </bpmn:boundaryEvent>
+      <bpmn:sendTask id="Task_RemindPartnerBank" name="Remind partner bank">
+        <bpmn:documentation>One reminder to the partner bank. It can still answer afterwards.</bpmn:documentation>
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="remindPartnerBank" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>P4</bpmn:incoming>
+        <bpmn:outgoing>P5</bpmn:outgoing>
+      </bpmn:sendTask>
+      <bpmn:endEvent id="PO_EndReminder" name="Reminder sent">
+        <bpmn:incoming>P5</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:serviceTask id="Task_RecordMissingAnswer" name="Record missing answer">
+        <bpmn:documentation>The answer of the partner bank is recorded as missing. A later answer is refused and does not count.</bpmn:documentation>
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="recordMissingAnswer" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>P6</bpmn:incoming>
+        <bpmn:outgoing>P7</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="PO_EndNoAnswer" name="No answer">
+        <bpmn:incoming>P7</bpmn:incoming>
+      </bpmn:endEvent>
       <bpmn:endEvent id="PO_End" name="Partner answered">
         <bpmn:incoming>P3</bpmn:incoming>
       </bpmn:endEvent>
       <bpmn:sequenceFlow id="P1" sourceRef="PO_Start" targetRef="Task_RequestPartnerOffer" />
       <bpmn:sequenceFlow id="P2" sourceRef="Task_RequestPartnerOffer" targetRef="Task_WaitForPartnerAnswer" />
       <bpmn:sequenceFlow id="P3" sourceRef="Task_WaitForPartnerAnswer" targetRef="PO_End" />
+      <bpmn:sequenceFlow id="P4" sourceRef="Event_ReminderDue" targetRef="Task_RemindPartnerBank" />
+      <bpmn:sequenceFlow id="P5" sourceRef="Task_RemindPartnerBank" targetRef="PO_EndReminder" />
+      <bpmn:sequenceFlow id="P6" sourceRef="Event_PartnerDeadline" targetRef="Task_RecordMissingAnswer" />
+      <bpmn:sequenceFlow id="P7" sourceRef="Task_RecordMissingAnswer" targetRef="PO_EndNoAnswer" />
     </bpmn:subProcess>
     <bpmn:serviceTask id="Task_ChooseBestOffer" name="Choose best offer">
       <bpmn:documentation>A valid offer has exactly half the amount as its share and holds for at least 30 days after it arrived. The lowest funding margin wins, the first partner bank if two are the same.</bpmn:documentation>
@@ -531,7 +571,7 @@
         <dc:Bounds x="1330" y="360" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Sub_GetPartnerOffer_di" bpmnElement="Sub_GetPartnerOffer" isExpanded="true">
-        <dc:Bounds x="1470" y="320" width="560" height="160" />
+        <dc:Bounds x="1470" y="240" width="560" height="320" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PO_Start_di" bpmnElement="PO_Start">
         <dc:Bounds x="1510" y="382" width="36" height="36" />
@@ -546,6 +586,36 @@
         <dc:Bounds x="1930" y="382" width="36" height="36" />
         <bpmndi:BPMNLabel>
           <dc:Bounds x="1908" y="425" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_ReminderDue_di" bpmnElement="Event_ReminderDue">
+        <dc:Bounds x="1772" y="342" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1812" y="326" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_PartnerDeadline_di" bpmnElement="Event_PartnerDeadline">
+        <dc:Bounds x="1742" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1782" y="454" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RemindPartnerBank_di" bpmnElement="Task_RemindPartnerBank">
+        <dc:Bounds x="1840" y="260" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PO_EndReminder_di" bpmnElement="PO_EndReminder">
+        <dc:Bounds x="1982" y="282" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1948" y="242" width="103" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordMissingAnswer_di" bpmnElement="Task_RecordMissingAnswer">
+        <dc:Bounds x="1840" y="470" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PO_EndNoAnswer_di" bpmnElement="PO_EndNoAnswer">
+        <dc:Bounds x="1982" y="492" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1964" y="535" width="75" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_ChooseBestOffer_di" bpmnElement="Task_ChooseBestOffer">
@@ -894,6 +964,24 @@
       <bpmndi:BPMNEdge id="P3_di" bpmnElement="P3">
         <di:waypoint x="1850" y="400" />
         <di:waypoint x="1930" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P4_di" bpmnElement="P4">
+        <di:waypoint x="1790" y="342" />
+        <di:waypoint x="1790" y="300" />
+        <di:waypoint x="1840" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P5_di" bpmnElement="P5">
+        <di:waypoint x="1940" y="300" />
+        <di:waypoint x="1982" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P6_di" bpmnElement="P6">
+        <di:waypoint x="1760" y="458" />
+        <di:waypoint x="1760" y="510" />
+        <di:waypoint x="1840" y="510" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="P7_di" bpmnElement="P7">
+        <di:waypoint x="1940" y="510" />
+        <di:waypoint x="1982" y="510" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F28_di" bpmnElement="F28">
         <di:waypoint x="2030" y="400" />

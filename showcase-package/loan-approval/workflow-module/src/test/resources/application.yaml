@@ -37,3 +37,6 @@ loan-approval:
   # The agency has 2 days to answer in the bank. A customer it never answers gets the manual rating
   # after seconds.
   agency-answer-within: PT8S
+  # A partner bank is reminded after 2 days and its answer is given up after 3 days in the bank.
+  partner-reminder-after: PT6S
+  partner-answer-within: PT14S

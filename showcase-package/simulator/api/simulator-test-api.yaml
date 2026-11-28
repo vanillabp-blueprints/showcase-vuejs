@@ -197,6 +197,42 @@ paths:
                 $ref: '#/components/schemas/PartnerRequestRecord'
         '404':
           description: The partner bank was never asked with this reference
+  /simulator/test-api/partner-bank/silent/{partnerBankId}:
+    put:
+      tags:
+      - PartnerBank
+      operationId: silencePartnerBank
+      summary: Makes a simulated partner bank say nothing
+      description: A silent partner bank takes requests and reminders like any other, but never answers. A
+        test uses it to see what the bank does with a partner bank which does not answer. The partner bank
+        stays silent until it is allowed to speak again.
+      parameters:
+      - name: partnerBankId
+        in: path
+        required: true
+        description: The partner bank, for example PB-SOUTH
+        schema:
+          type: string
+      responses:
+        '204':
+          description: The partner bank says nothing from now on
+    delete:
+      tags:
+      - PartnerBank
+      operationId: unsilencePartnerBank
+      summary: Lets a simulated partner bank answer again
+      description: Undoes the silence of the partner bank. A request which was never answered stays
+        unanswered.
+      parameters:
+      - name: partnerBankId
+        in: path
+        required: true
+        description: The partner bank, for example PB-SOUTH
+        schema:
+          type: string
+      responses:
+        '204':
+          description: The partner bank answers again
   /simulator/test-api/correspondence/letters/{reference}:
     get:
       tags:

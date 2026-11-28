@@ -39,6 +39,11 @@ import org.springframework.scheduling.support.CronExpression;
  * @param activePartnerBanks The partner banks which are asked for a share of a very large loan, in the
  *                           order which also settles a tie between two offers. The default is all three
  *                           partner banks of the bank. A partner bank which is not listed is set inactive.
+ * @param partnerReminderAfter How long after a partner bank was asked, if it has not answered, it gets its
+ *                           one reminder. The timer "2 days" of the model fires then. The unit is a day.
+ * @param partnerAnswerWithin How long after a partner bank was asked it may take to answer. The timer
+ *                           "3 days" of the model fires then, the answer is recorded as missing, and a
+ *                           later answer is refused. The unit is a day.
  * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
  *                           default is every working day at 16:00.
  * @param payoutRunZone      The time zone of the bank's business day. The cron counts in it, and so does
@@ -60,7 +65,9 @@ public record LoanApprovalProperties(
     Duration assessRiskWithin,
     String payoutRunCron,
     ZoneId payoutRunZone,
-    List<String> activePartnerBanks) {
+    List<String> activePartnerBanks,
+    Duration partnerReminderAfter,
+    Duration partnerAnswerWithin) {
 
   public LoanApprovalProperties {
 
@@ -107,6 +114,12 @@ public record LoanApprovalProperties(
       activePartnerBanks = List.of("PB-NORTH", "PB-SOUTH", "PB-EAST");
     }
     activePartnerBanks = List.copyOf(activePartnerBanks);
+    if (partnerReminderAfter == null) {
+      partnerReminderAfter = Duration.ofDays(2);
+    }
+    if (partnerAnswerWithin == null) {
+      partnerAnswerWithin = Duration.ofDays(3);
+    }
     // A cron which is no cron stops the start. It must not wait for the first payout.
     CronExpression.parse(payoutRunCron);
 

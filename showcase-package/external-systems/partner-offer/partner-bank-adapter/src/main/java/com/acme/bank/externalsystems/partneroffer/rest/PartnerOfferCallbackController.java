@@ -1,8 +1,10 @@
 package com.acme.bank.externalsystems.partneroffer.rest;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.acme.bank.externalsystems.partneroffer.AnswerTooLateException;
 import com.acme.bank.externalsystems.partneroffer.PartnerAnswer;
 import com.acme.bank.externalsystems.partneroffer.PartnerAnswers;
 import com.acme.bank.externalsystems.partneroffer.UnknownOfferRequestException;
@@ -15,7 +17,8 @@ import com.acme.bank.externalsystems.partneroffer.callback.server.DefaultApi;
  *
  * <p>
  * The bank answers 204 when it took the answer, and also when it took the same answer before. It
- * answers 404 when it does not know the request. The partner bank tries again on any other
+ * answers 404 when it does not know the request and 409 when the deadline of the request is over. The
+ * partner bank tries again on any other
  * answer, so a failure of the module is not hidden here.
  * </p>
  */
@@ -53,6 +56,10 @@ public class PartnerOfferCallbackController implements DefaultApi {
     } catch (UnknownOfferRequestException unknown) {
       return ResponseEntity
           .notFound()
+          .build();
+    } catch (AnswerTooLateException tooLate) {
+      return ResponseEntity
+          .status(HttpStatus.CONFLICT)
           .build();
     }
 

@@ -23,4 +23,13 @@ public interface PartnerOffer {
   String request(
       OfferRequest request);
 
+  /**
+   * Reminds a partner bank of a request it has not answered. A second reminder for the same request
+   * does nothing, and a partner bank which has answered already needs none.
+   *
+   * @param partnerReference The reference the partner bank gave the request.
+   */
+  void remind(
+      String partnerReference);
+
 }

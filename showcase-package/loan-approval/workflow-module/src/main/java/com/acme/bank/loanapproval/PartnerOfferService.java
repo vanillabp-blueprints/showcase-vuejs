@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.acme.bank.externalsystems.partneroffer.AnswerTooLateException;
 import com.acme.bank.externalsystems.partneroffer.OfferRequest;
 import com.acme.bank.externalsystems.partneroffer.PartnerAnswer;
 import com.acme.bank.externalsystems.partneroffer.PartnerAnswers;
@@ -52,8 +53,8 @@ public class PartnerOfferService implements PartnerAnswers {
 
   /**
    * "Determine partner banks": the loan request is about to wait for the partner banks. It keeps
-   * the active partner banks, which the section "Get partner offer" runs for, and the status says
-   * so. A second delivery of the task keeps the same list.
+   * the active partner banks, which the section "Get partner offer" runs for, and the waiting times
+   * of its two timers, and the status says so. A second delivery of the task keeps the same list.
    *
    * @param loanRequest The loan request, which needs a partner share.
    */
@@ -66,6 +67,8 @@ public class PartnerOfferService implements PartnerAnswers {
     loanRequest
         .getPartnerBanksAsked()
         .addAll(properties.activePartnerBanks());
+    loanRequest.setPartnerReminderPeriod(properties.partnerReminderAfter());
+    loanRequest.setPartnerDeadlinePeriod(properties.partnerAnswerWithin());
     loanRequest.setStatus(LoanRequestStatus.WAITING_FOR_PARTNER_BANKS);
     workflow.caseChanged(loanRequest);
 
@@ -129,10 +132,11 @@ public class PartnerOfferService implements PartnerAnswers {
    *
    * @param answer What the partner bank answered.
    * @throws UnknownOfferRequestException If no request of a loan request has this reference.
+   * @throws AnswerTooLateException       If the bank gave up waiting for this answer: it is not taken.
    */
   @Override
   public void take(
-      final PartnerAnswer answer) throws UnknownOfferRequestException {
+      final PartnerAnswer answer) throws UnknownOfferRequestException, AnswerTooLateException {
 
     final var loanRequest = PartnerRequestReference
         .loanRequestNumberOf(answer.requestReference())
@@ -150,6 +154,11 @@ public class PartnerOfferService implements PartnerAnswers {
             .equals(answer.partnerReference()))
         .findFirst()
         .orElseThrow(() -> new UnknownOfferRequestException(answer));
+    if (asked.isMissing()) {
+      log.info("The answer of '{}' to '{}' came after the deadline, so it is not taken", asked.getPartnerBankId(),
+          answer.requestReference());
+      throw new AnswerTooLateException(answer);
+    }
     if (!asked.isWaiting()) {
       log.info("The answer of '{}' to '{}' came before, so this one changes nothing", asked.getPartnerBankId(),
           answer.requestReference());
@@ -171,6 +180,71 @@ public class PartnerOfferService implements PartnerAnswers {
     }
     workflow.caseChanged(loanRequest);
     workflow.partnerAnswered(loanRequest, asked.getPartnerBankId());
+
+  }
+
+  /**
+   * "Remind partner bank": the partner bank has not answered 2 days after it was asked. It gets one
+   * reminder, and can still answer. A partner bank which answered while the timer fired, or which was
+   * reminded before, gets none.
+   *
+   * @param loanRequest   The loan request.
+   * @param partnerBankId The partner bank this run waits for: the element of the loop.
+   */
+  public void remindPartnerBank(
+      final Aggregate loanRequest,
+      final String partnerBankId) {
+
+    final var number = loanRequest.getLoanRequestNumber();
+    final var row = lockedRowOf(number, partnerBankId);
+    if (!row.isWaiting() || row.isReminded()) {
+      log.info("The partner bank '{}' needs no reminder about loan request '{}'", partnerBankId, number);
+      return;
+    }
+
+    partnerOffer.remind(row.getPartnerReference());
+    row.takeReminder(OffsetDateTime.now(clock));
+
+    log.info("The partner bank '{}' was reminded about loan request '{}'", partnerBankId, number);
+
+  }
+
+  /**
+   * "Record missing answer": the partner bank has not answered 3 days after it was asked. Its answer
+   * is recorded as missing, and an answer which comes later is refused and does not count. A partner
+   * bank which answered while the timer fired keeps its answer.
+   *
+   * @param loanRequest   The loan request.
+   * @param partnerBankId The partner bank this run waits for: the element of the loop.
+   */
+  public void recordMissingAnswer(
+      final Aggregate loanRequest,
+      final String partnerBankId) {
+
+    final var number = loanRequest.getLoanRequestNumber();
+    final var row = lockedRowOf(number, partnerBankId);
+    if (!row.isWaiting()) {
+      log.info("The partner bank '{}' answered loan request '{}' before the deadline", partnerBankId, number);
+      return;
+    }
+
+    row.takeMissingAnswer(OffsetDateTime.now(clock));
+    workflow.caseChanged(loanRequest);
+
+    log.info("The partner bank '{}' did not answer loan request '{}' in time", partnerBankId, number);
+
+  }
+
+  private PartnerBankAnswer lockedRowOf(
+      final String number,
+      final String partnerBankId) {
+
+    return loanRequests
+        .lockedById(number)
+        .orElseThrow(() -> new IllegalStateException("There is no loan request '" + number + "'"))
+        .partnerAnswerOf(partnerBankId)
+        .orElseThrow(() -> new IllegalStateException(
+            "The partner bank '" + partnerBankId + "' was not asked about loan request '" + number + "'"));
 
   }
 

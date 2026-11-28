@@ -11,7 +11,7 @@ import com.acme.bank.simulator.testapi.server.model.PartnerRequestRecord;
 
 /**
  * The part of the test API which tells what the simulated partner banks were asked and what they
- * answered. The paths and the parameters come from {@link PartnerBankApi}, generated from
+ * answered, and which makes a partner bank silent. The paths and the parameters come from {@link PartnerBankApi}, generated from
  * {@code simulator/api/simulator-test-api.yaml}.
  */
 @RestController
@@ -46,6 +46,28 @@ public class PartnerBankTestApiController implements PartnerBankApi {
         request.status,
         request.answersTaken.get(),
         request.lastAnswerStatus));
+
+  }
+
+  @Override
+  public ResponseEntity<Void> silencePartnerBank(
+      final String partnerBankId) {
+
+    requests.silence(partnerBankId);
+    return ResponseEntity
+        .noContent()
+        .build();
+
+  }
+
+  @Override
+  public ResponseEntity<Void> unsilencePartnerBank(
+      final String partnerBankId) {
+
+    requests.unsilence(partnerBankId);
+    return ResponseEntity
+        .noContent()
+        .build();
 
   }
 

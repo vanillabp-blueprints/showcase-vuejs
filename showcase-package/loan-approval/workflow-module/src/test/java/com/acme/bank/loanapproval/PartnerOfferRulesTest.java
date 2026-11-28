@@ -146,11 +146,13 @@ class PartnerOfferRulesTest {
   @DisplayName("all three partner banks are active unless the configuration lists others, and only the listed ones are asked")
   void theActivePartnerBanksComeFromTheConfiguration() {
 
-    final var defaults = new LoanApprovalProperties(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    final var defaults = new LoanApprovalProperties(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     final var south = new LoanApprovalProperties(null, null, null, null, null, null, null, null, null, null, null, null, null,
-        List.of("PB-SOUTH"));
+        List.of("PB-SOUTH"), null, null);
 
     assertThat(defaults.activePartnerBanks()).containsExactly("PB-NORTH", "PB-SOUTH", "PB-EAST");
+    assertThat(defaults.partnerReminderAfter()).as("AC-26 the reminder after 2 days").isEqualTo(java.time.Duration.ofDays(2));
+    assertThat(defaults.partnerAnswerWithin()).as("AC-27 the deadline after 3 days").isEqualTo(java.time.Duration.ofDays(3));
     assertThat(south.activePartnerBanks()).containsExactly("PB-SOUTH");
 
   }

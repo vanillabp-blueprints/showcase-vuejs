@@ -50,7 +50,10 @@ public class PartnerBankAnswer {
   @Enumerated(EnumType.STRING)
   private PartnerAnswerStatus status;
 
-  /** When the answer arrived. Empty until then. */
+  /** When the bank reminded the partner bank. Empty until then: a partner bank is reminded once. */
+  private OffsetDateTime remindedAt;
+
+  /** When the answer arrived, or when the bank gave up waiting for it. Empty until then. */
   private OffsetDateTime answeredAt;
 
   /** For an offer: what the partner bank asks for its share, in percent per year. */
@@ -117,6 +120,53 @@ public class PartnerBankAnswer {
   public boolean isValidOffer() {
 
     return (status == PartnerAnswerStatus.OFFERED) && Boolean.TRUE.equals(offerValid);
+
+  }
+
+  /**
+   * Whether the bank reminded the partner bank before.
+   *
+   * @return True after the reminder.
+   */
+  public boolean isReminded() {
+
+    return remindedAt != null;
+
+  }
+
+  /**
+   * Keeps that the partner bank was reminded.
+   *
+   * @param at When the reminder was sent.
+   */
+  public void takeReminder(
+      final OffsetDateTime at) {
+
+    remindedAt = at;
+
+  }
+
+  /**
+   * Keeps that the partner bank did not answer in time. Its answer does not count from now on.
+   *
+   * @param at When the bank gave up waiting.
+   */
+  public void takeMissingAnswer(
+      final OffsetDateTime at) {
+
+    status = PartnerAnswerStatus.MISSING;
+    answeredAt = at;
+
+  }
+
+  /**
+   * Whether the bank gave up waiting for the answer of the partner bank.
+   *
+   * @return True once the deadline is over and no answer came.
+   */
+  public boolean isMissing() {
+
+    return status == PartnerAnswerStatus.MISSING;
 
   }
 
