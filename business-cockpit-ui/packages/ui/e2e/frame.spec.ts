@@ -138,6 +138,14 @@ test('NAV-013 in another view the header shows the title, the toggle, the user a
   await expect(header.getByTestId('menu-button')).toBeVisible();
 });
 
+test('CUST-003 the menu button draws its burger icon without an icon font', async ({ page }) => {
+  await answerTheCockpit(page);
+  await page.goto('/notifications');
+
+  const path = page.getByTestId('menu-button').locator('svg path');
+  await expect(path).toHaveAttribute('d', /^M/);
+});
+
 test('NAV-029 the menu lists the screens, the notification settings, the language switch, the theme switch and, last, the logout', async ({ page }) => {
   await answerTheCockpit(page);
   await page.goto('/');
