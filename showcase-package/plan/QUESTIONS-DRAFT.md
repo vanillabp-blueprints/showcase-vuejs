@@ -543,3 +543,19 @@ Date: 2026-11-28
 Default taken: the page shows number, customer (name and number), who asked and the number of the asking case, status, agency reference, score, source of the score and who rated by hand, in the areas `all` and `information`, no `actions`. The link to the asking case "if the user may see it" needs the address of a case in the cockpit and the groups of the user, and comes with the story of all case pages. The case list columns of a credit check are left to that story as well.
 Why this default: the story names the page, and the link is listed in the later story for the four kinds of case.
 Answer: open
+
+## ASK-069 The reason of the rejection letter is derived from the loan request, and the letter has one reference per loan request
+
+Story: S15
+Date: 2026-11-28
+Default taken: the task "Send rejection letter" gets the reason as the parameter `reason`, which its input mapping reads from `getRejectionReason()` of the aggregate (no process variable). For now the only path that reaches the task is the risk class `REJECT` (also when the table gave nothing), so the reason is always `CREDIT_SCORE_TOO_LOW`. The stories of the approval and of the partner banks bring the other two reasons and extend the getter. The reference of the letter is `<loan request number>-LOAN_REJECTED`, so a task the BPMS delivers twice sends one letter. The letter data carry the loan request number, the amount (`25000.00 EUR`) and the reason.
+Why this default: 5.2 names three reasons on one task; the model has one task for all paths and `bpmn/` stays unchanged, so the value must come from the case, not from the path.
+Answer: open
+
+## ASK-070 The status Rejected ends the case in the module and is shown as "Rejected" / "Abgelehnt"
+
+Story: S15
+Date: 2026-11-28
+Default taken: `Rejected` is set by the same task which sends the letter, before the end event "Loan rejected". `isOpen()` of the loan request is false from then on, so the case page offers no action. German text: "Abgelehnt". The case page and the Vue parts needed no change, because they show the localized status they get; a browser test shows both languages.
+Why this default: 5.7 gives the status for the end "Loan rejected"; the German word is not in the requirement.
+Answer: open

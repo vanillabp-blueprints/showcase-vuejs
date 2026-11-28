@@ -815,6 +815,35 @@ describe('the missing documents in the dev shell', () => {
   });
 });
 
+describe('a loan request with a low score in the dev shell', () => {
+  it('AC-17 Rita Low is rejected: the case page shows the status Rejected in both languages and offers no action', async () => {
+    const alice = await openAs('alice');
+    const number = await requestLoanAs(alice, 'C-100006');
+    const call = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer/${await callOf(alice, number)}`, {
+      data: { creditCheckConsent: true },
+    });
+    assert.equal(call.status(), 204);
+    const frank = await openAs('frank');
+    for (const task of await documentTasksOf(frank, number)) {
+      const answer = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
+      assert.equal(answer.status(), 204);
+    }
+    await awaitStatus(frank, number, 'Rejected');
+    const rejected = await caseOf(number);
+    assert.equal(rejected.details.status.de, 'Abgelehnt');
+    await alice.goto(`${devShell}/workflows/${rejected.id}`);
+    await alice.getByTestId('case-status').and(alice.getByText('Rejected')).waitFor();
+    await alice.getByTestId('no-actions').waitFor();
+    await alice.locator('.dev-shell-language').click();
+    await alice.getByRole('option', { name: 'Deutsch' }).click();
+    await alice.getByTestId('case-status').and(alice.getByText('Abgelehnt')).waitFor();
+    for (let attempt = 0; attempt < 60 && !(await caseOf(number)).endedAt; attempt += 1) await alice.waitForTimeout(500);
+    assert.ok((await caseOf(number)).endedAt, 'the case has ended');
+    await alice.close();
+    await frank.close();
+  });
+});
+
 /** The open task "Rate customer manually" of a credit check, as soon as the 10 seconds of the test are over. */
 async function ratingOf(page, creditCheckNumber) {
   for (let attempt = 0; attempt < 240; attempt += 1) {

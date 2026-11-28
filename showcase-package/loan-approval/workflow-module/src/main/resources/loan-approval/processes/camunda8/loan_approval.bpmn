@@ -216,8 +216,19 @@
     <bpmn:endEvent id="End_RiskAssessmentTemporary">
       <bpmn:incoming>F16</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:endEvent id="End_RejectionTemporary">
+    <bpmn:serviceTask id="Task_SendRejectionLetter" name="Send rejection letter">
+      <bpmn:documentation>Letter LOAN_REJECTED to the customer, with the reason the aggregate gives as the parameter reason. The status becomes Rejected.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="sendRejectionLetter" />
+        <zeebe:ioMapping>
+          <zeebe:input source="=rejectionReason" target="reason" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
       <bpmn:incoming>F17</bpmn:incoming>
+      <bpmn:outgoing>F24</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_LoanRejected" name="Loan rejected">
+      <bpmn:incoming>F24</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:serviceTask id="Task_RequestMissingDocuments" name="Request missing documents">
       <bpmn:documentation>Letter MISSING_DOCUMENTS_REQUESTED to the customer, naming the missing document types and the reasons. The status becomes Waiting for documents and the deadline is set.</bpmn:documentation>
@@ -278,7 +289,8 @@
     <bpmn:sequenceFlow id="F16" name="medium or high" sourceRef="Gw_RiskClass" targetRef="End_RiskAssessmentTemporary">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=riskClass = "MEDIUM" or riskClass = "HIGH"</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="End_RejectionTemporary" />
+    <bpmn:sequenceFlow id="F17" name="reject" sourceRef="Gw_RiskClass" targetRef="Task_SendRejectionLetter" />
+    <bpmn:sequenceFlow id="F24" sourceRef="Task_SendRejectionLetter" targetRef="End_LoanRejected" />
     <bpmn:sequenceFlow id="F25" sourceRef="Gw_J1" targetRef="Gw_PartnerShareNeeded" />
     <bpmn:sequenceFlow id="F26" name="yes" sourceRef="Gw_PartnerShareNeeded" targetRef="End_PartnerOffersTemporary">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=partnerShareNeeded</bpmn:conditionExpression>
@@ -436,8 +448,14 @@
       <bpmndi:BPMNShape id="End_RiskAssessmentTemporary_di" bpmnElement="End_RiskAssessmentTemporary">
         <dc:Bounds x="1047" y="490" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_RejectionTemporary_di" bpmnElement="End_RejectionTemporary">
-        <dc:Bounds x="1047" y="280" width="36" height="36" />
+      <bpmndi:BPMNShape id="Task_SendRejectionLetter_di" bpmnElement="Task_SendRejectionLetter">
+        <dc:Bounds x="1015" y="180" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_LoanRejected_di" bpmnElement="End_LoanRejected">
+        <dc:Bounds x="1047" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1081" y="113" width="75" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_RequestCreditCheck_di" bpmnElement="Task_RequestCreditCheck">
         <dc:Bounds x="520" y="360" width="100" height="80" />
@@ -553,7 +571,11 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17">
         <di:waypoint x="1065" y="375" />
-        <di:waypoint x="1065" y="316" />
+        <di:waypoint x="1065" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F24_di" bpmnElement="F24">
+        <di:waypoint x="1065" y="180" />
+        <di:waypoint x="1065" y="138" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="F25_di" bpmnElement="F25">
         <di:waypoint x="1200" y="400" />

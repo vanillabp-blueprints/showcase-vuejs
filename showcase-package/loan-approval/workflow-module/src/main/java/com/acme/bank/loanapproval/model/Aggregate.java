@@ -261,14 +261,30 @@ public class Aggregate {
   }
 
   /**
-   * Whether the case is still going on. A loan request ends when the loan is paid out, or when the
-   * customer did not hand in the missing documents.
+   * Whether the case is still going on. A loan request ends when the loan is paid out, when the
+   * customer did not hand in the missing documents, or when the bank rejects it.
    *
-   * @return False once the loan is paid out or the loan request is incomplete.
+   * @return False once the loan is paid out, rejected or incomplete.
    */
   public boolean isOpen() {
 
-    return (status != LoanRequestStatus.PAID_OUT) && (status != LoanRequestStatus.INCOMPLETE);
+    return (status != LoanRequestStatus.PAID_OUT)
+        && (status != LoanRequestStatus.INCOMPLETE)
+        && (status != LoanRequestStatus.REJECTED);
+
+  }
+
+  /**
+   * Why the letter of rejection is sent: what the task "Send rejection letter" brings along as its
+   * parameter {@code reason}. The loan request is rejected on this path because the decision
+   * table gave the class {@code REJECT}, or gave nothing at all, so the score is too low.
+   *
+   * @return The name of the reason.
+   */
+  @SyncWithBPMS
+  public String getRejectionReason() {
+
+    return LoanRejectionReason.CREDIT_SCORE_TOO_LOW.name();
 
   }
 

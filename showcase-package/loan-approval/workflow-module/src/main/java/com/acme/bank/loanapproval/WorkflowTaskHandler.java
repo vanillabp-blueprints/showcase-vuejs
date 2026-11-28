@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 import com.acme.bank.loanapproval.model.Aggregate;
+import com.acme.bank.loanapproval.model.LoanRejectionReason;
 import com.acme.bank.loanapproval.model.usertask.CallCustomerTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
 
@@ -96,6 +97,9 @@ public class WorkflowTaskHandler {
   private MissingDocumentsService missingDocuments;
 
   @Autowired
+  private RejectionService rejections;
+
+  @Autowired
   private LoanApprovalProperties properties;
 
   @Autowired
@@ -151,6 +155,22 @@ public class WorkflowTaskHandler {
       final Aggregate loanRequest) {
 
     missingDocuments.close(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Send rejection letter". Why the loan request is rejected arrives as the
+   * parameter {@code reason}, which the input mapping of the task brings into its scope.
+   *
+   * @param loanRequest The loan request.
+   * @param reason      The name of the reason.
+   */
+  @WorkflowTask
+  public void sendRejectionLetter(
+      final Aggregate loanRequest,
+      @TaskParam("reason") final String reason) {
+
+    rejections.reject(loanRequest, LoanRejectionReason.valueOf(reason));
 
   }
 

@@ -37,7 +37,10 @@ public enum LoanRequestStatus {
   PAID_OUT("Paid out", "Ausgezahlt"),
 
   /** The customer did not hand in the missing documents in time. The case has ended. */
-  INCOMPLETE("Incomplete", "Unvollständig");
+  INCOMPLETE("Incomplete", "Unvollständig"),
+
+  /** The bank rejected the loan request and told the customer in a letter. The case has ended. */
+  REJECTED("Rejected", "Abgelehnt");
 
   private final String english;
 
