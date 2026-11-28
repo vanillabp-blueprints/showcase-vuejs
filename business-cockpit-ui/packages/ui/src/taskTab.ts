@@ -22,9 +22,9 @@ export const openTaskInTab = (event: Event, taskUrl: string): void => {
   window.open(taskUrl);
 };
 
-// Only the assignee could lose input, so only for such a task the cockpit asks and warns.
+// Only the assignee of a task that is still going could lose input, so only for such a task the cockpit asks and warns.
 export const mayLoseInput = (task: UserTask | undefined, user: User | undefined): boolean =>
-  !!task?.assignee && task.assignee.id === user?.id;
+  !!task?.assignee && task.assignee.id === user?.id && !task.endedAt;
 
 const warnOnLeave = (event: BeforeUnloadEvent): void => event.preventDefault();
 

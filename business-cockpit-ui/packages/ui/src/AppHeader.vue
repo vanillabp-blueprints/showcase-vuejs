@@ -18,7 +18,7 @@ import { language, texts } from './wording';
 defineProps<{ title: string; user: User; userName: string }>();
 defineEmits<{ openMenu: [] }>();
 
-// A task has the burger menu replaced by the way back to the list.
+// A task has the burger menu and the toggle of the lists replaced by the way back to the list.
 const isTaskPage = computed(() => router.currentRoute.value.meta.screen === 'task');
 
 // An open task or case gives the header the look of its row in the list.
@@ -38,7 +38,7 @@ const labelWithCount = (label: string, count: number | undefined): string =>
 <template>
   <v-app-bar flat border :class="openState && `state-${openState}`">
     <router-link to="/" class="title">{{ title }}</router-link>
-    <div data-testid="list-toggle" class="toggle">
+    <div v-if="!isTaskPage" data-testid="list-toggle" class="toggle">
       <v-btn v-for="part in toggleParts" :key="part.screen" :to="addressOf(part.screen)" variant="text" :title="noticeOfCount(part.count())">
         {{ labelWithCount(part.label(), part.count()) }}
       </v-btn>

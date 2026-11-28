@@ -192,3 +192,22 @@ test('TF-045 a list page answers the question on the channel with its visibility
   await asker.goto('/tasks/t1');
   expect(policies.size).toBe(1);
 });
+
+test('CUST-005 a completed or cancelled task of the user is left without a question and the header of a task has no list toggle', async ({ page, context }) => {
+  await answerForAllTabs(context, [
+    loanTask('done', { assignee: clara, endedAt: '2026-01-02T08:00:00Z', endReason: 'COMPLETED' }),
+    loanTask('gone', { assignee: clara, endedAt: '2026-01-02T08:00:00Z', endReason: 'CANCELLED' }),
+  ]);
+  await page.goto('/tasks');
+
+  for (const id of ['done', 'gone']) {
+    const [opened] = await Promise.all([context.waitForEvent('page'), page.evaluate((path) => { window.open(path, '_blank'); }, `/tasks/${id}`)]);
+    await opened.waitForLoadState();
+    await expect(backButton(opened)).toBeVisible();
+    await expect(opened.getByTestId('list-toggle')).toHaveCount(0);
+    let nativeDialogs = 0;
+    opened.on('dialog', (dialog) => { nativeDialogs++; void dialog.dismiss(); });
+    await Promise.all([opened.waitForEvent('close'), backButton(opened).click().catch(() => undefined)]);
+    expect(nativeDialogs).toBe(0);
+  }
+});
