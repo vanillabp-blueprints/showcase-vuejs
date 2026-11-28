@@ -133,7 +133,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S08 | The customer signs the contract | done | `sh plan/checks/S08.sh` |
 | S09 | The back office checks the contract and the copies are sent | done | `sh plan/checks/S09.sh` |
 | S10 | The loan is paid out after the withdrawal period and entered in the register of loan-maintenance | done | `sh plan/checks/S10.sh` |
-| S11 | The advisor cannot reach the customer | open | `sh plan/checks/S11.sh` |
+| S11 | The advisor cannot reach the customer | done | `sh plan/checks/S11.sh` |
 | S12 | A team lead hands the case to another advisor | open | `sh plan/checks/S12.sh` |
 | S13 | Missing or rejected documents are requested, registered and rechecked | open | `sh plan/checks/S13.sh` |
 | S14 | The agency does not answer and the risk team rates the customer manually | open | `sh plan/checks/S14.sh` |

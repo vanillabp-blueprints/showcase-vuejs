@@ -27,7 +27,9 @@ import org.springframework.scheduling.support.CronExpression;
  * @param largeLoanWithdrawalPeriod The same for a large loan, 10,000.00 EUR or more. The unit is a day.
  * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
  *                           default is every working day at 16:00.
- * @param payoutRunZone      The time zone the cron counts in. The default is the time of Vienna.
+ * @param payoutRunZone      The time zone of the bank's business day. The cron counts in it, and so does
+ *                           the follow-up date of a call which did not reach the customer. The default is
+ *                           the time of Vienna.
  */
 @ConfigurationProperties("loan-approval")
 public record LoanApprovalProperties(

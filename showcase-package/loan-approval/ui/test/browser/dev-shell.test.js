@@ -284,6 +284,27 @@ describe('the form "Request a loan" in the dev shell', () => {
     await page.close();
   });
 
+  it('AC-04 "Not reached" keeps the task open, counts the attempt and shows when it comes back', async () => {
+    const page = await openAs('alice');
+    const number = await requestLoanAs(page);
+    const taskId = await callOf(page, number);
+    await openTask(page, taskId);
+
+    await page.getByTestId('not-reached').click();
+
+    await page.getByTestId('not-reached-done').waitFor();
+    assert.equal(await page.getByTestId('attempts').textContent(), '1');
+    assert.notEqual((await page.getByTestId('follow-up-date').textContent()).trim(), '');
+    assert.ok(!(await caseOf(number)).endedAt, 'the case goes on waiting for the call');
+    await openTask(page, taskId);
+    await page.getByTestId('follow-up-date').waitFor();
+    assert.equal(await page.getByTestId('attempts').textContent(), '1', 'the next visit finds the attempt');
+    await page.getByTestId('credit-check-consent').check();
+    await page.getByTestId('customer-confirmed').click();
+    await page.getByTestId('completed').waitFor();
+    await page.close();
+  });
+
   it('shows the form in German when the user chooses German', async () => {
     const page = await openAs('alice');
     await page.locator('.dev-shell-language').click();

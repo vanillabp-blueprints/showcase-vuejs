@@ -241,7 +241,7 @@ class CallCustomerIT extends ScenarioTest {
     assertThat(stored()
         .taskOf(number, taskId)
         .orElseThrow()
-        .data()).isEqualTo(new CallCustomerTaskData(0, true));
+        .data()).isEqualTo(new CallCustomerTaskData(0, true, null));
     assertThat(loanRequests
         .findById(number)
         .orElseThrow()
@@ -287,7 +287,7 @@ class CallCustomerIT extends ScenarioTest {
     assertThat(task.open()).isFalse();
     assertThat(task.canceled()).isFalse();
     assertThat(task.completedBy()).isEqualTo("alice");
-    assertThat(task.data()).isEqualTo(new CallCustomerTaskData(0, true));
+    assertThat(task.data()).isEqualTo(new CallCustomerTaskData(0, true, null));
     await()
         .atMost(Duration.ofMinutes(1))
         .until(() -> stored()

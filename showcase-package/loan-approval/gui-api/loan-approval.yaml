@@ -182,6 +182,39 @@ paths:
           description: The user is no advisor
         '404':
           description: The task is not open on this loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/call-customer/{taskId}/not-reached:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    post:
+      tags:
+        - loan-approval
+      operationId: customerNotReached
+      summary: The advisor did not reach the customer. The task stays open.
+      description: >
+        The attempt is counted and the task gets a follow-up date, the next working day at 09:00.
+        After the third attempt the customer gets the letter PLEASE_CALL_US, once.
+      responses:
+        '200':
+          description: The task stays open, and this is what it looks like now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallAgain'
+        '403':
+          description: The user is no advisor
+        '404':
+          description: The task is not open on this loan request
   /loan-approval/api/loan-requests/{loanRequestNumber}/check-documents:
     get:
       tags:
@@ -423,6 +456,23 @@ components:
         creditCheckConsent:
           type: boolean
           description: The draft of the checkbox 'Customer agrees to the credit check'
+        followUpDate:
+          type: string
+          format: date-time
+          description: When the task comes back into the list of open tasks. Empty until a call did not reach the customer
+    CallAgain:
+      type: object
+      required:
+        - attempts
+        - followUpDate
+      properties:
+        attempts:
+          type: integer
+          description: How often the advisor called without reaching the customer, this call included
+        followUpDate:
+          type: string
+          format: date-time
+          description: When the task comes back into the list of open tasks
     OpenTask:
       type: object
       required:

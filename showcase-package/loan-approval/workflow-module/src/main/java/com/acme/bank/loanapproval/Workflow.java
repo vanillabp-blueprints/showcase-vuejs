@@ -116,4 +116,20 @@ public class Workflow {
 
   }
 
+  /**
+   * A user task changed without the process doing anything the cockpit notices, for example its
+   * follow-up date and its title. The cockpit asks the details provider of the task again.
+   * The report is sent after the transaction has been committed.
+   *
+   * @param loanRequest The loan request.
+   * @param taskId      The id of the user task.
+   */
+  public void taskChanged(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    businessCockpit.aggregateChanged(loanRequest, taskId);
+
+  }
+
 }

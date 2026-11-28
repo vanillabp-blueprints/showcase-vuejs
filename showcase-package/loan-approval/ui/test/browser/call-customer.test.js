@@ -61,7 +61,7 @@ after(async () => {
  * Answers the module API of the task in the browser. `form` is what GET returns, `statusOf` gives
  * the status for a method (200 or 204 by default), and every body sent by PUT and POST is kept.
  */
-async function openPage({ form = FORM, statusOf = () => undefined, query = '' } = {}) {
+async function openPage({ form = FORM, statusOf = () => undefined, query = '', notReached = undefined } = {}) {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -73,6 +73,12 @@ async function openPage({ form = FORM, statusOf = () => undefined, query = '' } 
     const status = statusOf(method);
     if (status !== undefined && status !== 200 && status !== 204) return route.fulfill({ status, json: status === 400 ? { problems: [{ field: 'creditCheckConsent', code: 'MISSING' }] } : undefined });
     return method === 'GET' ? route.fulfill({ status: 200, json: form }) : route.fulfill({ status: 204 });
+  });
+  await page.route('**/wm/loan-approval/api/loan-requests/*/call-customer/*/not-reached', async (route) => {
+    const status = statusOf('NOT_REACHED');
+    sent.push({ method: 'POST', path: new URL(route.request().url()).pathname });
+    if (status !== undefined) return route.fulfill({ status });
+    return route.fulfill({ status: 200, json: notReached ?? { attempts: FORM.attempts + 1, followUpDate: '2026-11-30T09:00:00+01:00' } });
   });
   await page.goto(`${server.url}/${query}`);
   await page.waitForFunction(() => window.bcTest !== undefined);
@@ -157,6 +163,43 @@ describe('the form of "Call customer" in the host of the module kit', () => {
     await page.getByTestId('saved').waitFor();
     assert.deepEqual(sent.map(({ method, body }) => [method, body]), [['PUT', { creditCheckConsent: false }]]);
     assert.equal(await page.getByTestId('completed').count(), 0);
+    await page.close();
+  });
+
+  it('AC-04 "Not reached" counts the attempt, shows the follow-up date and keeps the task open', async () => {
+    const { page, sent, pageErrors } = await openPage({ query: '?language=en' });
+    await showForm(page);
+    await page.getByTestId('not-reached').waitFor();
+    assert.equal(await page.getByTestId('not-reached').textContent(), 'Not reached');
+    assert.equal(await page.getByTestId('not-reached').isEnabled(), true, 'it needs no checkbox');
+    assert.equal(await page.getByTestId('follow-up-date').count(), 0, 'no follow-up date before a call did not reach the customer');
+
+    await page.getByTestId('not-reached').click();
+
+    await page.getByTestId('not-reached-done').waitFor();
+    assert.deepEqual(sent, [{ method: 'POST', path: '/wm/loan-approval/api/loan-requests/LR-2026-000001/call-customer/task-1/not-reached' }]);
+    assert.equal(await page.getByTestId('attempts').textContent(), '3');
+    assert.match(await page.getByTestId('follow-up-date').textContent(), /30 Nov 2026/);
+    assert.equal(await page.getByTestId('completed').count(), 0, 'the task is not completed');
+    assert.equal(await page.getByTestId('not-reached').isEnabled(), true, 'the advisor may call again');
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('AC-04 shows the button in German', async () => {
+    const { page } = await openPage({ query: '?language=de' });
+    await showForm(page);
+    await page.getByTestId('not-reached').waitFor();
+    assert.equal(await page.getByTestId('not-reached').textContent(), 'Nicht erreicht');
+    await page.close();
+  });
+
+  it('AC-04 says so when the module answers 403 to "Not reached"', async () => {
+    const { page } = await openPage({ statusOf: (method) => (method === 'NOT_REACHED' ? 403 : undefined) });
+    await showForm(page);
+    await page.getByTestId('not-reached').click();
+    await page.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await page.getByTestId('not-reached-done').count(), 0);
     await page.close();
   });
 

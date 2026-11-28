@@ -13,6 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.acme.bank.externalsystems.corebanking.CoreBanking;
 import com.acme.bank.externalsystems.corebanking.Customer;
+import com.acme.bank.externalsystems.correspondence.Correspondence;
+import com.acme.bank.externalsystems.correspondence.Letter;
+import com.acme.bank.externalsystems.correspondence.Recipient;
+import com.acme.bank.externalsystems.correspondence.Template;
 import com.acme.bank.externalsystems.creditrating.Inquiry;
 import com.acme.bank.loanapproval.LoanRequestRefusedException.Problem;
 import com.acme.bank.loanapproval.config.LoanApprovalAutoConfiguration;
@@ -66,6 +70,9 @@ public class Service {
 
   @Autowired
   private CreditCheckService creditChecks;
+
+  @Autowired
+  private Correspondence correspondence;
 
   @Autowired
   private InterestRateService interestRates;
@@ -235,7 +242,8 @@ public class Service {
         loanRequest.getPurpose(),
         loanRequest.getPromisedAnswerDate(),
         draft.attempts(),
-        draft.creditCheckConsent());
+        draft.creditCheckConsent(),
+        draft.callAgainAt());
 
   }
 
@@ -291,6 +299,61 @@ public class Service {
 
     log.info("'{}' called the customer of loan request '{}', who agrees to the credit check", user,
         loanRequestNumber);
+
+  }
+
+  /**
+   * "Not reached": the advisor called and did not reach the customer. The task stays open, the
+   * attempt is counted and the task comes back on the next working day at 09:00. The attempt which
+   * is the third one makes the bank write to the customer, once: the reference of the letter is
+   * the same for every loan request, so the correspondence service sends it once, even if this
+   * runs again.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @param taskId            The id of the user task.
+   * @param user              The advisor who called.
+   * @return The attempts so far and the follow-up date.
+   * @throws BcUnknownTaskException If the loan request has no such task.
+   * @throws BcTaskNotOpenException If the task is done.
+   */
+  public CallAgainView customerNotReached(
+      final String loanRequestNumber,
+      final String taskId,
+      final String user) {
+
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final var task = openCallTask(loanRequest, taskId);
+    final CallCustomerTaskData form = task.getData();
+    final var followUp = CallAgainRules.followUpAfter(OffsetDateTime.now(clock), properties.payoutRunZone());
+
+    final var attempted = form.notReached(followUp);
+    task.saveDraft(attempted);
+    loanRequest.setLastActionBy(user);
+    if (attempted.attempts() == CallAgainRules.ATTEMPT_AFTER_WHICH_THE_CUSTOMER_GETS_A_LETTER) {
+      askCustomerToCallUs(loanRequest);
+    }
+    workflow.taskChanged(loanRequest, taskId);
+
+    log.info("'{}' did not reach the customer of loan request '{}', attempt {}, the task comes back at {}", user,
+        loanRequestNumber, attempted.attempts(), followUp);
+
+    return new CallAgainView(attempted.attempts(), followUp);
+
+  }
+
+  private void askCustomerToCallUs(
+      final Aggregate loanRequest) {
+
+    final var number = loanRequest.getLoanRequestNumber();
+    final var letterId = correspondence.send(new Letter(
+        number + "-PLEASE_CALL_US",
+        Template.PLEASE_CALL_US,
+        Recipient.customer(loanRequest.getCustomerNumber()),
+        loanRequest.getCustomerPreferredLanguage(),
+        Map.of("loanRequestNumber", number),
+        List.of()));
+
+    log.info("The customer of loan request '{}' was not reached three times and got the letter '{}'", number, letterId);
 
   }
 

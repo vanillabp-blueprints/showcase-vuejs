@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
+import com.acme.bank.loanapproval.api.server.model.CallAgain;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
 import com.acme.bank.loanapproval.api.server.model.CheckContractForm;
@@ -135,7 +136,8 @@ public class ApiController implements LoanApprovalApi {
         form.purpose(),
         form.promisedAnswerDate(),
         form.attempts(),
-        form.creditCheckConsent());
+        form.creditCheckConsent(),
+        form.followUpDate());
 
   }
 
@@ -160,6 +162,17 @@ public class ApiController implements LoanApprovalApi {
 
     final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
     loanApproval.completeCallCustomer(loanRequestNumber, taskId, input.creditCheckConsent(), advisor.id());
+
+  }
+
+  @Override
+  public CallAgain customerNotReached(
+      final String loanRequestNumber,
+      final String taskId) {
+
+    final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
+    final var again = loanApproval.customerNotReached(loanRequestNumber, taskId, advisor.id());
+    return new CallAgain(again.attempts(), again.followUpDate());
 
   }
 

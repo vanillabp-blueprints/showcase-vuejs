@@ -2,6 +2,7 @@ package com.acme.bank.loanapproval;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 
 /**
  * What the form of "Call customer" shows: the case data the advisor needs for the call, read only,
@@ -17,6 +18,8 @@ import java.time.LocalDate;
  * @param promisedAnswerDate        By when the bank promised an answer.
  * @param attempts                  How often the advisor called without reaching the customer.
  * @param creditCheckConsent        The draft of the checkbox.
+ * @param followUpDate              When the task comes back into the list of open tasks, empty until a call
+ *                                  did not reach the customer.
  */
 public record CallCustomerView(
     String loanRequestNumber,
@@ -28,5 +31,6 @@ public record CallCustomerView(
     String purpose,
     LocalDate promisedAnswerDate,
     int attempts,
-    boolean creditCheckConsent) {
+    boolean creditCheckConsent,
+    OffsetDateTime followUpDate) {
 }

@@ -406,3 +406,28 @@ Date: 2026-11-28
 Default taken: the entry has the fields of 9.1 (loan account number, loan request number, customer number and name, amount, term, payout date, score at payout, date of the last review, last known score, on the watch list). The date of the last review is empty and the last known score is the score at payout until a review finds another. A loan is not on the watch list when it enters. The register has no page and no API for people yet; the case pages of the portfolio review come with its stories.
 Why this default: 9.1 lists the fields and says nothing about their first values.
 Answer: open
+
+## ASK-052 The follow-up date counts in the time of the bank, and a Saturday call comes back on Monday
+
+Story: S11
+Date: 2026-11-28
+Default taken: "the next working day at 09:00" is computed in the time zone `loan-approval.payout-run-zone` (default Europe/Vienna), Monday to Friday, public holidays are no exception (the requirement names none). A call on Friday, Saturday or Sunday comes back on Monday at 09:00. The hour 09:00 is part of the code, not a property.
+Why this default: the requirement does not name a zone, and the payout run already has one. The property keeps its name; its description now says it is the time of the bank's business day.
+Answer: open
+
+## ASK-053 The letter PLEASE_CALL_US goes out with the third attempt, in the language of the customer
+
+Story: S11
+Date: 2026-11-28
+Default taken: the letter is sent in the same transaction as the third "Not reached", to the customer, in the preferred language, with the reference `<loan request number>-PLEASE_CALL_US` and the data `loanRequestNumber`. A fourth or fifth attempt sends nothing. If the correspondence service refuses the letter, the attempt is not counted and the advisor sees an error.
+Why this default: 11.3 says "after the third attempt that did not reach the customer". A reference per loan request makes "once" a property of the correspondence service, so a repeated call of the step cannot send twice.
+Answer: open
+
+## ASK-054 "Not reached" has no limit and does not wait for the follow-up date
+
+Story: S11
+Date: 2026-11-28
+Default taken: the advisor may press "Not reached" again at once, also before the follow-up date, because the cockpit only hides the task. Every press counts as an attempt. No attempt number ends the case.
+Why this default: the requirement says "The task stays open" and sets no maximum or minimum time between attempts.
+Answer: open
+

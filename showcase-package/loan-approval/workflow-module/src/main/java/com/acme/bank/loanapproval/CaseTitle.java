@@ -54,6 +54,25 @@ final class CaseTitle {
   }
 
   /**
+   * The title of the user task "Call customer" after the customer was not reached, for example
+   * "Call Jane Roe again, attempt 2".
+   *
+   * @param loanRequest The loan request.
+   * @param attempts    How often the advisor called without reaching the customer so far.
+   * @return The title per language code.
+   */
+  static Map<String, String> callCustomerAgain(
+      final Aggregate loanRequest,
+      final int attempts) {
+
+    final var attempt = attempts + 1;
+    return Map.of(
+        "en", "Call " + loanRequest.customerName() + " again, attempt " + attempt,
+        "de", loanRequest.customerName() + " erneut anrufen, Versuch " + attempt);
+
+  }
+
+  /**
    * The title of the user task "Check document", for example "Check the proof of income of Jane
    * Roe".
    *

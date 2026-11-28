@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 
 import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 import com.acme.bank.loanapproval.model.Aggregate;
+import com.acme.bank.loanapproval.model.usertask.CallCustomerTaskData;
+import com.acme.bank.loanapproval.model.usertask.Task;
 
 import io.vanillabp.spi.cockpit.usertask.NotificationDelivery;
 import io.vanillabp.spi.cockpit.usertask.PrefilledUserTaskDetails;
@@ -344,6 +346,16 @@ public class WorkflowTaskHandler {
     details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
     details.setTitle(CaseTitle.callCustomer(loanRequest));
     details.setDetails(taskColumns(loanRequest));
+    // A call which did not reach the customer: the task comes back at the follow-up date, and the
+    // title counts the attempt.
+    loanRequest
+        .getTask(details.getId())
+        .map(Task::<CallCustomerTaskData>getData)
+        .filter(call -> call.callAgainAt() != null)
+        .ifPresent(call -> {
+          details.setFollowUpDate(call.callAgainAt());
+          details.setTitle(CaseTitle.callCustomerAgain(loanRequest, call.attempts()));
+        });
 
     return details;
 

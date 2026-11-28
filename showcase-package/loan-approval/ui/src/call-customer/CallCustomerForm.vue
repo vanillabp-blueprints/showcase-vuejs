@@ -4,7 +4,9 @@
   and the button "Customer confirmed".
 
   "Save" keeps the checkbox as a draft with the task: whoever opens the task next sees it, and
-  nothing else does. "Customer confirmed" completes the task and needs the checkbox. The module
+  nothing else does. "Customer confirmed" completes the task and needs the checkbox. "Not reached"
+  keeps the task open: the module counts the attempt and sets the follow-up date, and the form
+  shows both. The module
   decides who may work on the task: it asks the cockpit who is logged in and answers 403 to
   everybody but an advisor. The form shows that as text and does not hide anything on its own.
 -->
@@ -29,6 +31,7 @@ const consent = ref(false);
 const state = ref<'loading' | 'open' | 'running' | 'completed'>('loading');
 const problem = ref<'consentMissing' | 'notAllowed' | 'notOpen' | 'failed'>();
 const saved = ref(false);
+const notReachedDone = ref(false);
 
 /** The business id of the task is the number of the loan request. */
 const loanRequestNumber = computed(() => props.userTask?.businessId);
@@ -65,12 +68,14 @@ watch([loanRequestNumber, taskId], async ([number, id], _, onCleanup) => {
 
 const amount = computed(() => `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(form.value?.amount ?? 0)} EUR`);
 const promisedAnswerDate = computed(() => (form.value ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(`${form.value.promisedAnswerDate}T12:00:00`)) : ''));
+const followUpDate = computed(() => (form.value?.followUpDate ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.value.followUpDate)) : ''));
 const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
 
 async function run(action: () => Promise<unknown>) {
   state.value = 'running';
   problem.value = undefined;
   saved.value = false;
+  notReachedDone.value = false;
   try {
     await action();
     return true;
@@ -85,6 +90,17 @@ async function save() {
   const input = { creditCheckConsent: consent.value };
   if (await run(() => loanApproval.saveCallCustomerDraft({ loanRequestNumber: loanRequestNumber.value!, taskId: taskId.value!, callCustomerInput: input }))) {
     saved.value = true;
+    state.value = 'open';
+  }
+}
+
+async function notReached() {
+  const task = { loanRequestNumber: loanRequestNumber.value!, taskId: taskId.value! };
+  if (await run(async () => {
+    const again = await loanApproval.customerNotReached(task);
+    form.value = { ...form.value!, attempts: again.attempts, followUpDate: again.followUpDate };
+  })) {
+    notReachedDone.value = true;
     state.value = 'open';
   }
 }
@@ -123,6 +139,10 @@ async function confirm() {
         <dd data-testid="promised-answer-date">{{ promisedAnswerDate }}</dd>
         <dt>{{ texts.attempts }}</dt>
         <dd data-testid="attempts">{{ form.attempts }}</dd>
+        <template v-if="followUpDate">
+          <dt>{{ texts.followUpDate }}</dt>
+          <dd data-testid="follow-up-date">{{ followUpDate }}</dd>
+        </template>
       </dl>
 
       <label class="check">
@@ -131,9 +151,11 @@ async function confirm() {
       </label>
 
       <p v-if="state === 'completed'" class="hint" role="status" data-testid="completed">{{ texts.completed }}</p>
+      <p v-if="notReachedDone" class="hint" role="status" data-testid="not-reached-done">{{ texts.notReachedDone }}</p>
       <p v-if="saved" class="hint" role="status" data-testid="saved">{{ texts.saved }}</p>
       <div class="buttons">
         <button type="button" data-testid="save" :disabled="readOnly" @click="save">{{ texts.save }}</button>
+        <button type="button" data-testid="not-reached" :disabled="readOnly" @click="notReached">{{ texts.notReached }}</button>
         <button type="button" class="primary" data-testid="customer-confirmed" :disabled="readOnly || !consent" @click="confirm">{{ texts.confirmed }}</button>
       </div>
     </template>
