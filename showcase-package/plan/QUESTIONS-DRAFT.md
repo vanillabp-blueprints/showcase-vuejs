@@ -936,3 +936,35 @@ Date: 2026-11-28
 Default taken: the case pages of the overdraft request, credit check and portfolio review, which show the changes of their aggregates, belong to their story; the history of those aggregates is kept now and read by `ReviewChanges` (portfolio review) for its page. The history is cleaned up never (the tables only grow, H2 in memory).
 Why this default: the plan puts the pages there; 4 does not name a retention time.
 Answer: open
+
+## ASK-118 Who may read the case page of an overdraft request and of a portfolio review
+
+Story: S28
+Date: 2026-11-28
+Default taken: the page of an overdraft request is read by the groups who see overdraft requests in the cockpit (ADVISORS, TEAM_LEADS, RISK_TEAM), the page of a portfolio review by those who see reviews (RISK_MANAGERS, RISK_TEAM); every other user gets 403, an unknown number 404. Neither page has an action, so neither has a part for the area `actions`.
+Why this default: 11.5 gives these pages no actions and no readers of their own; the page shows what the case list of the cockpit already lets the same people see.
+Answer: open
+
+## ASK-119 The link from a credit check to the asking case
+
+Story: S28
+Date: 2026-11-28
+Default taken: the module API names the id the cockpit gave the asking case (`askingCaseWorkflowId`) only when the user is in a group which sees that kind of case (loan request, overdraft request, portfolio review) and the cockpit lists the case for the user. The page then shows the number as a link which asks the cockpit to open that case (`workflow.navigateToWorkflow`); without the id the page shows the number as text. So a risk manager sees a link to a portfolio review and no link to a loan request, and a risk analyst sees all three.
+Why this default: 7 says "with a link to that case if the user may see it"; the module cannot know the id in the cockpit, so it asks the cockpit with the cookie of the user, and checks the groups itself, because the module must not trust the answer of a cockpit it cannot reach.
+Answer: open
+
+## ASK-120 The end of a case on the new pages
+
+Story: S28
+Date: 2026-11-28
+Default taken: as on the page of a loan request, the end time is the one the cockpit reports for the case (`endedAt`), and the label of the status turns to "Final status" once it is there. The final statuses are `Limit set` or `Rejected` (overdraft request), `Finished` (credit check) and `Finished` or `Nothing to review` (portfolio review). A granted limit of a rejected request shows "none".
+Why this default: AC-39 asks for end time and final status on every kind of case; the cockpit is the one place which knows when the process ended.
+Answer: open
+
+## ASK-121 The columns "asked for" and "loans at risk"
+
+Story: S28
+Default taken: the column "Asked for" of a credit check shows the number of the case which asked (as the module reported it before). The column "Loans at risk" of a portfolio review counts the loans whose new score made them loans at risk so far; the module reports the case again each time a loan becomes a loan at risk, so the number grows while the review runs. The columns of the loan request and of the overdraft request were there before.
+Date: 2026-11-28
+Why this default: 11.5 names the columns, not their values; the number of a case identifies it, the kind is on the credit check page.
+Answer: open

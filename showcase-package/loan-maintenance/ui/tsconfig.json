@@ -19,6 +19,7 @@
       "@data/*": ["./src/data/*"],
       "@assess-loan-at-risk/*": ["./src/assess-loan-at-risk/*"],
       "@portfolio-review-start/*": ["./src/portfolio-review-start/*"],
+      "@portfolio-review-page/*": ["./src/portfolio-review-page/*"],
       "@gui-client": ["./src/shared/api.ts"],
       "@loan-maintenance-client": ["./src/generated/loan-maintenance/index.ts"],
       "@generated": ["./src/generated/process-driver/index.ts"]

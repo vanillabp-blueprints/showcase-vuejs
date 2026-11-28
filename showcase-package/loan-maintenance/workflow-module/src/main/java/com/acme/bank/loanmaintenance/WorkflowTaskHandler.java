@@ -61,6 +61,9 @@ public class WorkflowTaskHandler {
   /** The key of the number of selected loans in the details of a case. */
   public static final String LOANS = "loans";
 
+  /** The key of the number of loans at risk in the details of a case. */
+  public static final String LOANS_AT_RISK = "loansAtRisk";
+
   /** The key of the status in the details of a case. */
   public static final String STATUS = "status";
 
@@ -250,6 +253,7 @@ public class WorkflowTaskHandler {
         "en", review.getKind().english(),
         "de", review.getKind().german()));
     columns.put(LOANS, review.getLoansSelected());
+    columns.put(LOANS_AT_RISK, review.getLoansAtRisk().size());
     columns.put(STATUS, Map.of(
         "en", review.getStatus().english(),
         "de", review.getStatus().german()));

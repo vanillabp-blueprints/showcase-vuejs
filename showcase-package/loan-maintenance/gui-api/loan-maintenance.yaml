@@ -64,6 +64,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Refusal'
+  /loan-maintenance/api/portfolio-reviews/{reviewNumber}:
+    get:
+      tags:
+        - loan-maintenance
+      operationId: getPortfolioReviewCase
+      summary: What the case page shows about a portfolio review
+      description: >
+        The data of the review and one row per loan it took. The page has no action. Only risk
+        managers and the risk team see portfolio reviews in the cockpit.
+      parameters:
+        - name: reviewNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioReviewCase'
+        '403':
+          description: The user does not see portfolio reviews in the cockpit
+        '404':
+          description: There is no such portfolio review
   /loan-maintenance/api/portfolio-reviews/{reviewNumber}/assess-loan-at-risk:
     get:
       tags:
@@ -214,6 +240,74 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Problem'
+    LocalizedText:
+      type: object
+      required:
+        - en
+        - de
+      properties:
+        en:
+          type: string
+        de:
+          type: string
+    PortfolioReviewCase:
+      type: object
+      required:
+        - reviewNumber
+        - kind
+        - status
+        - startedAt
+        - loans
+      properties:
+        reviewNumber:
+          type: string
+        kind:
+          $ref: '#/components/schemas/LocalizedText'
+        status:
+          $ref: '#/components/schemas/LocalizedText'
+        requestedBy:
+          type: string
+          description: The user who started a requested review. The scheduled review names the system.
+        reason:
+          type: string
+          description: Why the risk manager asked for the review. Empty for a scheduled review.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          description: Empty while the review runs
+        loans:
+          type: array
+          description: One row per loan the review took
+          items:
+            $ref: '#/components/schemas/PortfolioReviewLoan'
+    PortfolioReviewLoan:
+      type: object
+      required:
+        - loanAccountNumber
+        - customerName
+        - oldScore
+        - atRisk
+      properties:
+        loanAccountNumber:
+          type: string
+        customerName:
+          type: string
+        oldScore:
+          type: integer
+          description: The last known score when the review took the loan
+        newScore:
+          type: integer
+          description: The score of the new credit check. Empty until it answered.
+        atRisk:
+          type: boolean
+        decision:
+          $ref: '#/components/schemas/LoanDecision'
+        decidedBy:
+          type: string
+          description: The risk analyst who decided. Empty for a loan which is not at risk or not yet decided.
     OpenTask:
       type: object
       required:

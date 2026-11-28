@@ -51,7 +51,7 @@ class UserInterfaceIT extends CockpitApplicationIT {
 
     assertThat(manifest.statusCode()).isEqualTo(200);
     final var entries = entriesOf(manifest);
-    assertThat(entries).containsKeys("Header", "StartForm", "CallCustomerForm", "UserTaskForm", "UserTaskList", "WorkflowList");
+    assertThat(entries).containsKeys("Header", "StartForm", "CallCustomerForm", "UserTaskForm", "UserTaskList", "WorkflowList", "CreditCheckPage", "OverdraftPage");
 
     // The file an entry names is served below the module as well, as JavaScript.
     final var entry = get(APPLICATION + "/loan-approval/" + entries.get("UserTaskForm"), null);
@@ -61,14 +61,14 @@ class UserInterfaceIT extends CockpitApplicationIT {
   }
 
   @Test
-  @DisplayName("the manifest of loan-maintenance answers 200 and names the entries of the button, the task form, the task list and the form of a loan at risk")
+  @DisplayName("the manifest of loan-maintenance answers 200 and names the entries of the button, the task form, the task list, the form of a loan at risk, the case page and the case list")
   void manifestOfLoanMaintenanceAnswersThroughTheApplication() throws Exception {
 
     final var manifest = get(APPLICATION + "/loan-maintenance/bc-manifest.json", null);
 
     assertThat(manifest.statusCode()).isEqualTo(200);
     assertThat(entriesOf(manifest).keySet()).containsExactlyInAnyOrder("Header", "StartReview", "UserTaskForm", "UserTaskList",
-        "AssessLoanAtRiskForm");
+        "AssessLoanAtRiskForm", "PortfolioReviewPage", "WorkflowPage", "WorkflowList");
 
   }
 

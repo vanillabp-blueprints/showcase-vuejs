@@ -4,7 +4,11 @@ import AssessLoanAtRiskForm from '@assess-loan-at-risk/AssessLoanAtRiskForm.vue'
 import { header } from '@data/header';
 import { userTaskForm } from '@data/user-task-form';
 import { userTaskListColumns } from '@data/user-task-list';
-import { ASSESS_LOAN_AT_RISK_ELEMENT, START_REVIEW_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-maintenance';
+import { workflowPage } from '@data/workflow-page';
+import { workflowListColumns } from '@data/workflow-list';
+import { ASSESS_LOAN_AT_RISK_ELEMENT, PORTFOLIO_REVIEW_PAGE_ELEMENTS, START_REVIEW_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-maintenance';
+import PortfolioReviewAllArea from '@portfolio-review-page/PortfolioReviewAllArea.vue';
+import PortfolioReviewInformationArea from '@portfolio-review-page/PortfolioReviewInformationArea.vue';
 import StartReviewButton from '@portfolio-review-start/StartReviewButton.vue';
 import StartReviewForm from '@portfolio-review-start/StartReviewForm.vue';
 import { STYLE } from '@shared';
@@ -17,8 +21,10 @@ const components = {
   [START_REVIEW_ELEMENTS.button]: StartReviewButton,
   [START_REVIEW_ELEMENTS.form]: StartReviewForm,
   [ASSESS_LOAN_AT_RISK_ELEMENT]: AssessLoanAtRiskForm,
+  [PORTFOLIO_REVIEW_PAGE_ELEMENTS.all]: PortfolioReviewAllArea,
+  [PORTFOLIO_REVIEW_PAGE_ELEMENTS.information]: PortfolioReviewInformationArea,
 };
 
 createApp({
-  render: () => h(DevShellApp, { workflowModuleId: WORKFLOW_MODULE_ID, components, header, userTaskForm, userTaskListColumns, style: STYLE, devShellPages }),
+  render: () => h(DevShellApp, { workflowModuleId: WORKFLOW_MODULE_ID, components, header, userTaskForm, workflowPage, userTaskListColumns, workflowListColumns, style: STYLE, devShellPages }),
 }).use(devShellVuetify).mount('#app');

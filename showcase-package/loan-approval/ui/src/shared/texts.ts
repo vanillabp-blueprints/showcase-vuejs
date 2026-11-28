@@ -579,7 +579,10 @@ const creditCheckTexts = {
       PORTFOLIO_REVIEW: 'Portfolio review',
     } as Record<string, string>,
     askingCase: 'Case which asked',
+    openAskingCase: 'Open the case which asked',
     status: 'Status',
+    finalStatus: 'Final status',
+    endedAt: 'Ended at',
     agencyReference: 'Agency reference',
     score: 'Score',
     scoreSource: 'Source of the score',
@@ -604,7 +607,10 @@ const creditCheckTexts = {
       PORTFOLIO_REVIEW: 'Portfolioprüfung',
     } as Record<string, string>,
     askingCase: 'Anfragender Fall',
+    openAskingCase: 'Den anfragenden Fall öffnen',
     status: 'Status',
+    finalStatus: 'Endstatus',
+    endedAt: 'Beendet am',
     agencyReference: 'Referenz der Auskunftei',
     score: 'Score',
     scoreSource: 'Quelle des Scores',
@@ -627,6 +633,59 @@ export type CreditCheckTexts = (typeof creditCheckTexts)['en'];
  */
 export const creditCheckTextsOf = (language: string | undefined): CreditCheckTexts =>
   (creditCheckTexts[language as Language] ?? creditCheckTexts.en) as CreditCheckTexts;
+
+const overdraftTexts = {
+  en: {
+    loading: 'Loading…',
+    details: 'Overdraft request',
+    overdraftRequest: 'Number',
+    customer: 'Customer',
+    customerNumber: 'Customer number',
+    currentAccount: 'Current account',
+    requestedLimit: 'Requested limit',
+    creditScore: 'Score',
+    grantedLimit: 'Granted limit',
+    status: 'Status',
+    finalStatus: 'Final status',
+    endedAt: 'Ended at',
+    none: 'not known yet',
+    noLimit: 'none',
+    noActions: 'There is nothing you can do on this case.',
+    notAllowed: 'Only advisors, team leads and the risk team see overdraft requests.',
+    notFound: 'There is no such overdraft request.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    details: 'Überziehungsrahmen',
+    overdraftRequest: 'Nummer',
+    customer: 'Kunde',
+    customerNumber: 'Kundennummer',
+    currentAccount: 'Girokonto',
+    requestedLimit: 'Gewünschter Rahmen',
+    creditScore: 'Score',
+    grantedLimit: 'Gewährter Rahmen',
+    status: 'Status',
+    finalStatus: 'Endstatus',
+    endedAt: 'Beendet am',
+    none: 'noch nicht bekannt',
+    noLimit: 'keiner',
+    noActions: 'Hier gibt es nichts zu tun.',
+    notAllowed: 'Nur Berater, Teamleiter und das Risikoteam sehen Überziehungsrahmen.',
+    notFound: 'Diesen Überziehungsrahmen gibt es nicht.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type OverdraftTexts = (typeof overdraftTexts)['en'];
+
+/**
+ * The texts of the case page of an overdraft request for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const overdraftTextsOf = (language: string | undefined): OverdraftTexts =>
+  (overdraftTexts[language as Language] ?? overdraftTexts.en) as OverdraftTexts;
 
 const caseTexts = {
   en: {

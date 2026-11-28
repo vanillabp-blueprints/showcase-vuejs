@@ -264,6 +264,8 @@ public class Service implements CreditCheckAnswers {
     loan.setAtRisk(LoanRiskRules.isAtRisk(loan.getOldScore(), answer.score()));
     if (loan.isAtRisk()) {
       review.getLoansAtRisk().add(loan.getLoanAccountNumber());
+      // The column "loans at risk" of the case list changed.
+      workflow.caseChanged(review);
     }
     workflow.creditCheckFinished(review, loan.getLoanAccountNumber());
 

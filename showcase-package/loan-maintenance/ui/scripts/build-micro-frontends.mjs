@@ -29,7 +29,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { compileScript, parse } from 'vue/compiler-sfc';
-import { createManifest } from '@acme/bc-module-kit';
+import { createManifest, WORKFLOW_LIST } from '@acme/bc-module-kit';
 
 const projectDir = resolve(import.meta.dirname, '..');
 const outdir = resolve(process.argv[2] ?? join(projectDir, 'dist', 'micro-frontends'));
@@ -51,6 +51,9 @@ const entries = {
   UserTaskList: 'src/data/user-task-list.ts',
   StartReview: 'src/portfolio-review-start/start-review.ts',
   AssessLoanAtRiskForm: 'src/assess-loan-at-risk/assess-loan-at-risk-form.ts',
+  PortfolioReviewPage: 'src/portfolio-review-page/portfolio-review-page.ts',
+  WorkflowPage: 'src/data/workflow-page.ts',
+  [WORKFLOW_LIST]: 'src/data/workflow-list.ts',
 };
 
 /**

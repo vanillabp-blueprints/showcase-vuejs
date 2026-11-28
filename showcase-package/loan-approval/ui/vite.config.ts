@@ -38,6 +38,7 @@ export default defineConfig({
       '@assess-risk': fileURLToPath(new URL('./src/assess-risk', import.meta.url)),
       '@rate-manually': fileURLToPath(new URL('./src/rate-manually', import.meta.url)),
       '@credit-check-page': fileURLToPath(new URL('./src/credit-check-page', import.meta.url)),
+      '@overdraft-page': fileURLToPath(new URL('./src/overdraft-page', import.meta.url)),
       '@gui-client': fileURLToPath(new URL('./src/shared/api.ts', import.meta.url)),
       ...(existsSync(publishedTokens) ? {} : { '@acme/bc-theme/src/tokens.css': tokens }),
     },

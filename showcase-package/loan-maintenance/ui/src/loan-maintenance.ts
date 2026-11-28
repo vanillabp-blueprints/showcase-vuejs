@@ -20,6 +20,12 @@ export const BPMN_PROCESS_ID = 'portfolio_review';
  */
 export const START_REVIEW = 'StartReview';
 
+/**
+ * The visual entry of the case page of a portfolio review. It is a file of its own, so the
+ * cockpit loads it only when it shows a portfolio review.
+ */
+export const PORTFOLIO_REVIEW_PAGE = 'PortfolioReviewPage';
+
 /** The task definition of the user task "Assess loan at risk", as the BPMN file names it. */
 export const ASSESS_LOAN_AT_RISK = 'assessLoanAtRisk';
 
@@ -35,6 +41,14 @@ export const DETAILS = {
   loanAccountNumber: 'loanAccountNumber',
   oldScore: 'oldScore',
   newScore: 'newScore',
+} as const;
+
+/** The keys of the details a case reports. The backend writes them, and the columns of the case list read them. */
+export const CASE_DETAILS = {
+  kind: 'kind',
+  loans: 'loans',
+  loansAtRisk: 'loansAtRisk',
+  status: 'status',
 } as const;
 
 /**
@@ -60,3 +74,12 @@ export const START_REVIEW_ELEMENTS = {
 
 /** The web component of the form of "Assess loan at risk", named as the kit names the form of a user task. */
 export const ASSESS_LOAN_AT_RISK_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, ASSESS_LOAN_AT_RISK, 'form');
+
+/**
+ * The web components of the case page of a portfolio review: one for the area 'all' and one for
+ * 'information'. The page has no actions, so a cockpit with areas draws no 'actions' part.
+ */
+export const PORTFOLIO_REVIEW_PAGE_ELEMENTS = {
+  all: elementName.workflow(BPMN_PROCESS_ID, 'page'),
+  information: elementName.workflow(BPMN_PROCESS_ID, 'information'),
+};

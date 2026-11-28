@@ -250,6 +250,32 @@ public class OverdraftService {
 
   }
 
+  /**
+   * The overdraft request as the case page shows it.
+   *
+   * @param overdraftRequestNumber The number of the overdraft request.
+   * @return What the page shows.
+   * @throws UnknownOverdraftRequestException If there is no such overdraft request.
+   */
+  @Transactional(readOnly = true)
+  public OverdraftView caseOf(
+      final String overdraftRequestNumber) {
+
+    final var overdraftRequest = overdraftRequests
+        .findById(overdraftRequestNumber)
+        .orElseThrow(() -> new UnknownOverdraftRequestException(overdraftRequestNumber));
+    return new OverdraftView(
+        overdraftRequest.getOverdraftRequestNumber(),
+        overdraftRequest.customerName(),
+        overdraftRequest.getCustomerNumber(),
+        overdraftRequest.getCurrentAccount(),
+        overdraftRequest.getRequestedLimit(),
+        overdraftRequest.getCreditScore(),
+        overdraftRequest.getGrantedLimit(),
+        overdraftRequest.getStatus());
+
+  }
+
   private void end(
       final OverdraftRequest overdraftRequest,
       final OverdraftStatus status) {

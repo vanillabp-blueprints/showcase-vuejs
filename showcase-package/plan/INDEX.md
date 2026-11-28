@@ -151,7 +151,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S25 | Every selected loan is reviewed with a fresh credit check and loans at risk are assessed | done | `sh plan/checks/S25.sh` |
 | S26 | The case page of a loan request shows everything and its process | done | `sh plan/checks/S26.sh` |
 | S27 | Every change of a case is recorded and shown on the page | done | `sh plan/checks/S27.sh` |
-| S28 | Overdraft, credit check and portfolio review have their case pages and columns | open | `sh plan/checks/S28.sh` |
+| S28 | Overdraft, credit check and portfolio review have their case pages and columns | done | `sh plan/checks/S28.sh` |
 | S29 | Everything is available in German | open | `sh plan/checks/S29.sh` |
 | S30 | Search finds by phone number, drafts stay private and earlier workers may still read tasks | open | `sh plan/checks/S30.sh` |
 | S31 | A tester brings a new loan request to any demo point with one action | open | `sh plan/checks/S31.sh` |

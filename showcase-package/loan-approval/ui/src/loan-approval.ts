@@ -50,6 +50,12 @@ export const RATE_MANUALLY_FORM = 'RateManuallyForm';
  */
 export const CREDIT_CHECK_PAGE = 'CreditCheckPage';
 
+/**
+ * The visual entry of the case page of an overdraft request. It is a file of its own, so the
+ * cockpit loads it only when it shows an overdraft request.
+ */
+export const OVERDRAFT_PAGE = 'OverdraftPage';
+
 /** The task definition of the user task "Call customer", as the BPMN file names it. */
 export const CALL_CUSTOMER = 'callCustomer';
 
@@ -135,6 +141,7 @@ export const DETAILS = {
   askedFor: 'askedFor',
   requestedLimit: 'requestedLimit',
   grantedLimit: 'grantedLimit',
+  score: 'score',
 } as const;
 
 /**
@@ -189,4 +196,13 @@ export const CASE_PAGE_ELEMENTS = {
   information: elementName.workflow(BPMN_PROCESS_ID, 'information'),
   body: elementName.workflow(BPMN_PROCESS_ID, 'body'),
   actions: elementName.workflow(BPMN_PROCESS_ID, 'actions'),
+};
+
+/**
+ * The web components of the case page of an overdraft request: one for the area 'all' and one for
+ * 'information'. The page has no actions, so a cockpit with areas draws no 'actions' part.
+ */
+export const OVERDRAFT_PAGE_ELEMENTS = {
+  all: elementName.workflow(BPMN_PROCESS_ID_OVERDRAFT, 'page'),
+  information: elementName.workflow(BPMN_PROCESS_ID_OVERDRAFT, 'information'),
 };

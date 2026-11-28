@@ -3,4 +3,12 @@
 
 export { defineVueElement } from './vue-element.ts';
 export { STYLE } from './style.ts';
-export { assessLoanAtRiskTextsOf, startReviewTextsOf, textsOf, type AssessLoanAtRiskTexts, type StartReviewTexts } from './texts.ts';
+export {
+  assessLoanAtRiskTextsOf,
+  portfolioReviewTextsOf,
+  startReviewTextsOf,
+  textsOf,
+  type AssessLoanAtRiskTexts,
+  type PortfolioReviewTexts,
+  type StartReviewTexts,
+} from './texts.ts';

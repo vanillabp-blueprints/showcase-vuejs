@@ -27,6 +27,7 @@
       "@assess-risk/*": ["./src/assess-risk/*"],
       "@rate-manually/*": ["./src/rate-manually/*"],
       "@credit-check-page/*": ["./src/credit-check-page/*"],
+      "@overdraft-page/*": ["./src/overdraft-page/*"],
       "@gui-client": ["./src/shared/api.ts"],
       "@loan-approval-client": ["./src/generated/loan-approval/index.ts"],
       "@generated": ["./src/generated/process-driver/index.ts"]

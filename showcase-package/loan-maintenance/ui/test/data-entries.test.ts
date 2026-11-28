@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { header } from '../src/data/header';
 import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
-import { ASSESS_LOAN_AT_RISK_ELEMENT, START_REVIEW_ELEMENTS } from '../src/loan-maintenance';
+import { workflowListColumns } from '../src/data/workflow-list';
+import { workflowPage } from '../src/data/workflow-page';
+import { ASSESS_LOAN_AT_RISK_ELEMENT, PORTFOLIO_REVIEW_PAGE_ELEMENTS, START_REVIEW_ELEMENTS } from '../src/loan-maintenance';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -60,5 +62,32 @@ describe('the data entry UserTaskList', () => {
 
   it('names nothing for a task of another process', () => {
     expect(userTaskListColumns(taskOf('loan_approval', 'assessRisk'))).toBeUndefined();
+  });
+});
+
+describe('the data entry WorkflowList', () => {
+  it('11.5 names kind, loans, loans at risk and status of a portfolio review', () => {
+    const columns = workflowListColumns({ bpmnProcessId: 'portfolio_review' });
+
+    expect(columns?.map((column) => column.path)).toEqual(['details.kind', 'details.loans', 'details.loansAtRisk', 'details.status']);
+    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.kind', 'details.status']);
+    expect(columns?.map((column) => column.title.en)).toEqual(['Kind', 'Loans', 'Loans at risk', 'Status']);
+    expect(columns?.map((column) => column.title.de)).toEqual(['Art', 'Kredite', 'Gefährdete Kredite', 'Status']);
+  });
+
+  it('names nothing for a case of another process', () => {
+    expect(workflowListColumns({ bpmnProcessId: 'loan_approval' })).toBeUndefined();
+  });
+});
+
+describe('the data entry WorkflowPage', () => {
+  it('names the page of a portfolio review, which has no actions', () => {
+    expect(workflowPage({ bpmnProcessId: 'portfolio_review' })).toEqual({ entry: 'PortfolioReviewPage', element: PORTFOLIO_REVIEW_PAGE_ELEMENTS });
+    expect(PORTFOLIO_REVIEW_PAGE_ELEMENTS.all).toMatch(/^loan-maintenance-[a-z0-9]+-portfolio-review--page$/);
+    expect(Object.keys(PORTFOLIO_REVIEW_PAGE_ELEMENTS)).toEqual(['all', 'information']);
+  });
+
+  it('names nothing for a case of another process', () => {
+    expect(workflowPage({ bpmnProcessId: 'loan_approval' })).toBeUndefined();
   });
 });

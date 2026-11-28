@@ -4,7 +4,7 @@ import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
 import { workflowPage } from '../src/data/workflow-page';
-import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, OVERDRAFT_FORM_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { APPROVE_LOAN_ELEMENT, ASSESS_RISK_ELEMENT, CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, OVERDRAFT_FORM_ELEMENTS, OVERDRAFT_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -41,6 +41,15 @@ describe('the data entry WorkflowList', () => {
     expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.requestedLimit', 'details.grantedLimit', 'details.status']);
     expect(columns?.map((column) => column.title.en)).toEqual(['Customer', 'Requested limit', 'Granted limit', 'Status']);
     expect(columns?.map((column) => column.title.de)).toEqual(['Kunde', 'Gewünschter Rahmen', 'Gewährter Rahmen', 'Status']);
+  });
+
+  it('adds customer, asked for, status and score to the case list of a credit check', () => {
+    const columns = workflowListColumns({ bpmnProcessId: 'credit_check' });
+
+    expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.askedFor', 'details.status', 'details.score']);
+    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.status']);
+    expect(columns?.map((column) => column.title.en)).toEqual(['Customer', 'Asked for', 'Status', 'Score']);
+    expect(columns?.map((column) => column.title.de)).toEqual(['Kunde', 'Angefragt für', 'Status', 'Score']);
   });
 
   it('adds nothing to the cases of other processes', () => {
@@ -153,7 +162,13 @@ describe('the data entry WorkflowPage', () => {
     expect(Object.keys(CREDIT_CHECK_PAGE_ELEMENTS)).toEqual(['all', 'information']);
   });
 
+  it('names the page of an overdraft request, which has no actions', () => {
+    expect(workflowPage({ bpmnProcessId: 'overdraft_request' })).toEqual({ entry: 'OverdraftPage', element: OVERDRAFT_PAGE_ELEMENTS });
+    expect(OVERDRAFT_PAGE_ELEMENTS.all).toMatch(/^loan-approval-[a-z0-9]+-overdraft-request--page$/);
+    expect(Object.keys(OVERDRAFT_PAGE_ELEMENTS)).toEqual(['all', 'information']);
+  });
+
   it('names nothing for the cases of other processes', () => {
-    expect(workflowPage({ bpmnProcessId: 'overdraft_request' })).toBeUndefined();
+    expect(workflowPage({ bpmnProcessId: 'portfolio_review' })).toBeUndefined();
   });
 });

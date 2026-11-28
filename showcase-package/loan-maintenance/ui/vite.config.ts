@@ -30,6 +30,7 @@ export default defineConfig({
       '@data': fileURLToPath(new URL('./src/data', import.meta.url)),
       '@assess-loan-at-risk': fileURLToPath(new URL('./src/assess-loan-at-risk', import.meta.url)),
       '@portfolio-review-start': fileURLToPath(new URL('./src/portfolio-review-start', import.meta.url)),
+      '@portfolio-review-page': fileURLToPath(new URL('./src/portfolio-review-page', import.meta.url)),
       '@gui-client': fileURLToPath(new URL('./src/shared/api.ts', import.meta.url)),
       ...(existsSync(publishedTokens) ? {} : { '@acme/bc-theme/src/tokens.css': tokens }),
     },

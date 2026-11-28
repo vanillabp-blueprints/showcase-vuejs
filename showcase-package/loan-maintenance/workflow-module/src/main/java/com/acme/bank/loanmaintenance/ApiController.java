@@ -12,8 +12,11 @@ import com.acme.bank.loanmaintenance.api.server.model.AssessLoanAtRiskForm;
 import com.acme.bank.loanmaintenance.api.server.model.AssessLoanAtRiskInput;
 import com.acme.bank.loanmaintenance.api.server.model.EarlierReview;
 import com.acme.bank.loanmaintenance.api.server.model.LoanDecision;
+import com.acme.bank.loanmaintenance.api.server.model.LocalizedText;
 import com.acme.bank.loanmaintenance.api.server.model.ModuleStatus;
 import com.acme.bank.loanmaintenance.api.server.model.OpenTask;
+import com.acme.bank.loanmaintenance.api.server.model.PortfolioReviewCase;
+import com.acme.bank.loanmaintenance.api.server.model.PortfolioReviewLoan;
 import com.acme.bank.loanmaintenance.api.server.model.Problem;
 import com.acme.bank.loanmaintenance.api.server.model.Refusal;
 import com.acme.bank.loanmaintenance.api.server.model.StartPortfolioReviewInput;
@@ -49,6 +52,9 @@ public class ApiController implements LoanMaintenanceApi {
   private AssessmentService assessments;
 
   @Autowired
+  private PortfolioReviewCaseService reviewCases;
+
+  @Autowired
   private Cockpit cockpit;
 
   @Override
@@ -68,6 +74,47 @@ public class ApiController implements LoanMaintenanceApi {
 
     return new StartedPortfolioReview(loanMaintenance.request(startPortfolioReviewInput.reason(), riskManager.id()));
 
+  }
+
+  @Override
+  public PortfolioReviewCase getPortfolioReviewCase(
+      final String reviewNumber) {
+
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_REVIEW);
+    final var view = reviewCases.caseOf(reviewNumber);
+    return new PortfolioReviewCase(
+        view.reviewNumber(),
+        new LocalizedText(view.kind().english(), view.kind().german()),
+        new LocalizedText(view.status().english(), view.status().german()),
+        view.requestedBy(),
+        view.reason(),
+        view.startedAt(),
+        view.finishedAt(),
+        view
+            .loans()
+            .stream()
+            .map(loan -> new PortfolioReviewLoan(
+                loan.loanAccountNumber(),
+                loan.customerName(),
+                loan.oldScore(),
+                loan.newScore(),
+                loan.atRisk(),
+                decisionOf(loan.decision()),
+                loan.decidedBy()))
+            .toList());
+
+  }
+
+  /**
+   * The number names no portfolio review.
+   *
+   * @param unknown The number nobody knows.
+   */
+  @ExceptionHandler(UnknownPortfolioReviewException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public void unknownReview(
+      final UnknownPortfolioReviewException unknown) {
+    // The status says it all.
   }
 
   @Override

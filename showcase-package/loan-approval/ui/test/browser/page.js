@@ -48,12 +48,13 @@ function place(moduleId, element, container, more = {}) {
 }
 
 /** The open tasks of a case, which the test sets, and the ids of the tasks the page asked the cockpit to open. */
-const caseTasks = { list: [], opened: [] };
+const caseTasks = { list: [], opened: [], navigated: [] };
 
 const actions = {
   // The cockpit answers with the user tasks of the case. The test says which.
   'workflow.getUserTasks': () => caseTasks.list,
   'userTask.open': ({ userTaskId }) => { caseTasks.opened.push(userTaskId); },
+  'workflow.navigateToWorkflow': ({ workflowId }) => { caseTasks.navigated.push(workflowId); },
   'cockpit.showNotification': (notification, element) => {
     notifications.push({ moduleId: moduleOf.get(element), ...notification });
   },

@@ -109,6 +109,43 @@ describe('the case page of a credit check in the host of the module kit', () => 
     await page.close();
   });
 
+  it('7 the case which asked is a link to its page when the module names it, and a plain number when it does not', async () => {
+    const { page } = await openPage({ found: { ...WAITING, askingCaseWorkflowId: 'wf-1' } });
+    await show(page);
+    const link = page.getByTestId('credit-check-asking-case-link').first();
+    await link.waitFor();
+    assert.equal(await link.textContent(), 'LR-2026-000001');
+    await link.click();
+    await page.waitForFunction(() => window.bcTest.caseTasks.navigated.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.caseTasks.navigated), ['wf-1']);
+    await page.close();
+
+    const without = await openPage();
+    await show(without.page);
+    await without.page.getByTestId('credit-check-asking-case').first().waitFor();
+    assert.equal(await without.page.getByTestId('credit-check-asking-case-link').count(), 0);
+    assert.equal(await without.page.getByTestId('credit-check-asking-case').first().textContent(), 'LR-2026-000001');
+    await without.page.close();
+  });
+
+  it('AC-39 a credit check which ended shows its end time and the final status', async () => {
+    const { page } = await openPage({ found: RATED });
+    await show(page, { ...WORKFLOW, endedAt: '2026-11-27T10:30:00Z' });
+    await page.getByTestId('credit-check-ended-at').first().waitFor();
+    assert.match(await page.getByTestId('credit-check-ended-at').first().textContent(), /2026/);
+    assert.equal(await page.getByTestId('credit-check-status').first().textContent(), 'Finished');
+    assert.equal(await page.locator('dt', { hasText: 'Final status' }).count() > 0, true);
+    await page.close();
+  });
+
+  it('7 a credit check which runs shows no end time', async () => {
+    const { page } = await openPage();
+    await show(page);
+    await page.getByTestId('credit-check-number').first().waitFor();
+    assert.equal(await page.getByTestId('credit-check-ended-at').count(), 0);
+    await page.close();
+  });
+
   it('7 the page has no action and says so', async () => {
     const { page } = await openPage();
     await show(page);

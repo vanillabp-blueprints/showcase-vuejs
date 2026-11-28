@@ -34,6 +34,7 @@ export type {
   LoanRequest,
   LoanRequestCase,
   LocalizedText,
+  OverdraftRequestCase,
   OverdraftRequestInput,
   PartnerAnswerRow,
   Problem,

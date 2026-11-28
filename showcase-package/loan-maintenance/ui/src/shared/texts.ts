@@ -191,3 +191,84 @@ export type AssessLoanAtRiskTexts = (typeof assessLoanAtRiskTexts)['en'];
  */
 export const assessLoanAtRiskTextsOf = (language: string | undefined): AssessLoanAtRiskTexts =>
   (assessLoanAtRiskTexts[language as Language] ?? assessLoanAtRiskTexts.en) as AssessLoanAtRiskTexts;
+
+const portfolioReviewTexts = {
+  en: {
+    loading: 'Loading…',
+    details: 'Portfolio review',
+    reviewNumber: 'Number',
+    kind: 'Kind',
+    requestedBy: 'Requested by',
+    reason: 'Reason',
+    startedAt: 'Started at',
+    status: 'Status',
+    finalStatus: 'Final status',
+    endedAt: 'Ended at',
+    system: 'the system',
+    loans: 'Loans of the review',
+    noLoans: 'The review took no loan.',
+    loanAccountNumber: 'Loan account',
+    customer: 'Customer',
+    oldScore: 'Old score',
+    newScore: 'New score',
+    atRisk: 'At risk',
+    decision: 'Decision',
+    decidedBy: 'Decided by',
+    yes: 'yes',
+    no: 'no',
+    none: '–',
+    decisions: {
+      NO_ACTION: 'No action',
+      PUT_ON_WATCH_LIST: 'Put on watch list',
+      TAKE_OFF_WATCH_LIST: 'Take off watch list',
+    } as Record<string, string>,
+    noActions: 'There is nothing you can do on this case.',
+    notAllowed: 'Only the risk managers and the risk team see portfolio reviews.',
+    notFound: 'There is no such portfolio review.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    details: 'Portfolioprüfung',
+    reviewNumber: 'Nummer',
+    kind: 'Art',
+    requestedBy: 'Angefordert von',
+    reason: 'Grund',
+    startedAt: 'Gestartet am',
+    status: 'Status',
+    finalStatus: 'Endstatus',
+    endedAt: 'Beendet am',
+    system: 'das System',
+    loans: 'Kredite der Prüfung',
+    noLoans: 'Die Prüfung hat keinen Kredit genommen.',
+    loanAccountNumber: 'Kreditkonto',
+    customer: 'Kunde',
+    oldScore: 'Alter Score',
+    newScore: 'Neuer Score',
+    atRisk: 'Gefährdet',
+    decision: 'Entscheidung',
+    decidedBy: 'Entschieden von',
+    yes: 'ja',
+    no: 'nein',
+    none: '–',
+    decisions: {
+      NO_ACTION: 'Keine Maßnahme',
+      PUT_ON_WATCH_LIST: 'Auf die Beobachtungsliste setzen',
+      TAKE_OFF_WATCH_LIST: 'Von der Beobachtungsliste nehmen',
+    } as Record<string, string>,
+    noActions: 'Hier gibt es nichts zu tun.',
+    notAllowed: 'Nur die Risikomanager und das Risikoteam sehen Portfolioprüfungen.',
+    notFound: 'Diese Portfolioprüfung gibt es nicht.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type PortfolioReviewTexts = (typeof portfolioReviewTexts)['en'];
+
+/**
+ * The texts of the case page of a portfolio review for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const portfolioReviewTextsOf = (language: string | undefined): PortfolioReviewTexts =>
+  (portfolioReviewTexts[language as Language] ?? portfolioReviewTexts.en) as PortfolioReviewTexts;

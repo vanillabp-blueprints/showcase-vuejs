@@ -191,6 +191,19 @@ describe('the dialog "Start portfolio review" in the dev shell', () => {
     assert.equal(shown.details.status.en, 'Nothing to review');
     assert.equal(shown.details.status.de, 'Nichts zu prüfen');
     assert.equal(shown.initiator.id, 'grace');
+    assert.equal(shown.details.loansAtRisk, 0);
+
+    // AC-39: the review ended, so its page shows when, and the final status.
+    await page.goto(`${devShell}/workflows/${shown.id}`);
+    await page.getByTestId('review-number').waitFor();
+    assert.equal(await page.getByTestId('review-number').textContent(), number);
+    assert.equal(await page.getByTestId('review-kind').textContent(), 'Requested');
+    assert.equal(await page.getByTestId('review-requested-by').textContent(), 'grace');
+    assert.equal(await page.getByTestId('review-reason').textContent(), 'Quarterly check of the portfolio');
+    assert.equal(await page.getByTestId('review-status').textContent(), 'Nothing to review');
+    await page.getByTestId('review-ended-at').waitFor();
+    await page.getByTestId('review-no-loans').waitFor();
+    await page.getByTestId('review-no-actions').waitFor();
     await page.close();
   });
 

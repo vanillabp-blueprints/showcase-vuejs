@@ -37,6 +37,7 @@ import com.acme.bank.loanapproval.api.server.model.LocalizedText;
 import com.acme.bank.loanapproval.api.server.model.CaseAction;
 import com.acme.bank.loanapproval.api.server.model.ModuleStatus;
 import com.acme.bank.loanapproval.api.server.model.OpenTask;
+import com.acme.bank.loanapproval.api.server.model.OverdraftRequestCase;
 import com.acme.bank.loanapproval.api.server.model.PartnerAnswerRow;
 import com.acme.bank.loanapproval.api.server.model.PartnerAnswerStatus;
 import com.acme.bank.loanapproval.api.server.model.ProcessDefinition;
@@ -53,7 +54,9 @@ import com.acme.bank.loanapproval.creditcheck.CreditCheckService;
 import com.acme.bank.loanapproval.creditcheck.RateManuallyEntry;
 import com.acme.bank.loanapproval.creditcheck.UnknownCreditCheckException;
 import com.acme.bank.loanapproval.overdraft.OverdraftForm;
+import com.acme.bank.loanapproval.overdraft.OverdraftTaskHandler;
 import com.acme.bank.loanapproval.overdraft.OverdraftService;
+import com.acme.bank.loanapproval.overdraft.UnknownOverdraftRequestException;
 import com.acme.bank.loanapproval.model.CheckDecision;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.DocumentType;
@@ -115,6 +118,9 @@ public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private CreditCheckService creditChecks;
+
+  @Autowired
+  private AskingCaseLinks askingCaseLinks;
 
   @Autowired
   private Cockpit cockpit;
@@ -696,10 +702,35 @@ public class ApiController implements LoanApprovalApi {
   }
 
   @Override
+  public OverdraftRequestCase getOverdraftRequestCase(
+      final String overdraftRequestNumber) {
+
+    cockpit.requireMemberOfOneOf(OverdraftTaskHandler.GROUPS_WHO_SEE_AN_OVERDRAFT_REQUEST);
+    final var view = overdrafts.caseOf(overdraftRequestNumber);
+    return new OverdraftRequestCase(
+        view.overdraftRequestNumber(),
+        view.customerName(),
+        view.customerNumber(),
+        view.currentAccount(),
+        view.requestedLimit(),
+        view.creditScore(),
+        view.grantedLimit(),
+        new LocalizedText(view.status().english(), view.status().german()));
+
+  }
+
+  @ExceptionHandler(UnknownOverdraftRequestException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public void unknownOverdraftRequest(
+      final UnknownOverdraftRequestException unknown) {
+    // The status says it all.
+  }
+
+  @Override
   public CreditCheckCase getCreditCheckCase(
       final String creditCheckNumber) {
 
-    cockpit.requireMemberOfOneOf(List.of(Groups.RISK_TEAM, Groups.RISK_MANAGERS));
+    final var user = cockpit.requireMemberOfOneOf(List.of(Groups.RISK_TEAM, Groups.RISK_MANAGERS));
     final var view = creditChecks.caseOf(creditCheckNumber);
     return new CreditCheckCase(
         view.creditCheckNumber(),
@@ -709,6 +740,9 @@ public class ApiController implements LoanApprovalApi {
             .askedBy()
             .name()),
         view.askingCaseNumber(),
+        askingCaseLinks
+            .workflowIdOf(view.askedBy(), view.askingCaseNumber(), user.groups())
+            .orElse(null),
         new LocalizedText(view.status().english(), view.status().german()),
         view.agencyReference(),
         view.score(),

@@ -37,7 +37,7 @@ import io.vanillabp.spi.service.WorkflowTask;
 public class OverdraftTaskHandler {
 
   /** The groups whose members see an overdraft request in the case list. */
-  static final List<String> GROUPS_WHO_SEE_AN_OVERDRAFT_REQUEST =
+  public static final List<String> GROUPS_WHO_SEE_AN_OVERDRAFT_REQUEST =
       List.of(Groups.ADVISORS, Groups.TEAM_LEADS, Groups.RISK_TEAM);
 
   /** The key of the customer's name in the details of a case. A column of the case list reads it. */

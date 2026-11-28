@@ -92,6 +92,32 @@ paths:
                 $ref: '#/components/schemas/Refusal'
         '403':
           description: The user is not an advisor
+  /loan-approval/api/overdraft-requests/{overdraftRequestNumber}:
+    get:
+      tags:
+        - loan-approval
+      operationId: getOverdraftRequestCase
+      summary: What the case page shows about an overdraft request
+      description: >
+        The data of the overdraft request. The page has no action. Advisors, team leads and the risk
+        team see overdraft requests in the cockpit.
+      parameters:
+        - name: overdraftRequestNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverdraftRequestCase'
+        '403':
+          description: The user does not see overdraft requests in the cockpit
+        '404':
+          description: There is no such overdraft request
   /loan-approval/api/loan-requests:
     post:
       tags:
@@ -1257,6 +1283,11 @@ components:
           $ref: '#/components/schemas/Asker'
         askingCaseNumber:
           type: string
+        askingCaseWorkflowId:
+          type: string
+          description: >
+            The id the cockpit gave the case which asked. Empty if the user may not see that case or
+            the cockpit does not know it, so the page shows the number without a link.
         status:
           $ref: '#/components/schemas/LocalizedText'
         agencyReference:
@@ -1498,6 +1529,36 @@ components:
         overdraftRequestNumber:
           type: string
           description: 'OD-<year>-<6 digits>'
+    OverdraftRequestCase:
+      type: object
+      required:
+        - overdraftRequestNumber
+        - customerName
+        - customerNumber
+        - currentAccount
+        - requestedLimit
+        - status
+      properties:
+        overdraftRequestNumber:
+          type: string
+        customerName:
+          type: string
+        customerNumber:
+          type: string
+        currentAccount:
+          type: string
+          description: The IBAN of the current account the limit is for
+        requestedLimit:
+          type: number
+          description: EUR
+        creditScore:
+          type: integer
+          description: The score from 0 to 1000. Empty until the credit check reported it.
+        grantedLimit:
+          type: number
+          description: EUR. Empty until a limit is granted, and for a rejected request.
+        status:
+          $ref: '#/components/schemas/LocalizedText'
     DocumentType:
       type: string
       enum:

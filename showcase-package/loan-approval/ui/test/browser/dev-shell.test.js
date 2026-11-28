@@ -1189,11 +1189,20 @@ describe('the form of the task "Rate customer manually" in the dev shell', () =>
     await bob.goto(`${devShell}/workflows/${workflow.id}`);
     await bob.getByTestId('credit-check-number').waitFor();
     assert.equal(await bob.getByTestId('credit-check-number').textContent(), creditCheck);
-    assert.equal(await bob.getByTestId('credit-check-asking-case').textContent(), number);
+    assert.equal((await bob.getByTestId('credit-check-asking-case').textContent()).trim(), number);
     assert.equal(await bob.getByTestId('credit-check-score').textContent(), '640');
     assert.equal(await bob.getByTestId('credit-check-score-source').textContent(), 'Manual');
     assert.equal(await bob.getByTestId('credit-check-rated-by').textContent(), 'bob');
     await bob.getByTestId('credit-check-no-actions').waitFor();
+    // AC-39: the credit check ended, so the page shows when, and the final status.
+    await bob.getByTestId('credit-check-ended-at').waitFor();
+    assert.equal(await bob.getByTestId('credit-check-status').textContent(), 'Finished');
+    // 7: the risk team sees loan requests, so the case which asked is a link to its page.
+    const asking = await caseOf(number);
+    await bob.getByTestId('credit-check-asking-case-link').click();
+    await bob.waitForURL(`**/workflows/${asking.id}`);
+    await bob.getByTestId('case-number').waitFor();
+    assert.equal(await bob.getByTestId('case-number').textContent(), number);
     await bob.close();
 
     const alice = await openAs('alice');
@@ -1229,6 +1238,39 @@ async function loanWithRiskToAssess() {
   }
   throw new Error(`the loan request ${number} has no open task "Assess risk"`);
 }
+
+describe('the case page of an overdraft request in the dev shell', () => {
+  it('AC-39 11.5 the page shows the granted limit, the end time and the final status Limit set, and the case list reports its columns', async () => {
+    const alice = await openAs('alice');
+    const requested = await alice.request.post(`${devShell}/wm/loan-approval/api/overdraft-requests`, {
+      data: { requestedBy: 'alice', customerNumber: 'C-100002', currentAccount: 'AT611904300234573202', requestedLimit: 1500 },
+    });
+    assert.equal(requested.status(), 201);
+    const { overdraftRequestNumber: number } = await requested.json();
+    let ended;
+    for (let attempt = 0; attempt < 120 && !ended?.endedAt; attempt += 1) {
+      ended = await caseOf(number);
+      if (!ended?.endedAt) await alice.waitForTimeout(500);
+    }
+    assert.ok(ended?.endedAt, 'the cockpit knows the case ended');
+
+    await alice.goto(`${devShell}/workflows/${ended.id}`);
+    await alice.getByTestId('overdraft-number').waitFor();
+    assert.equal(await alice.getByTestId('overdraft-number').textContent(), number);
+    assert.equal(await alice.getByTestId('overdraft-customer').textContent(), 'John Signing');
+    assert.equal(await alice.getByTestId('overdraft-credit-score').textContent(), '680');
+    assert.match(await alice.getByTestId('overdraft-granted-limit').textContent(), /700/);
+    await alice.getByTestId('overdraft-ended-at').waitFor();
+    assert.equal(await alice.getByTestId('overdraft-status').textContent(), 'Limit set');
+    await alice.getByTestId('overdraft-no-actions').waitFor();
+    await alice.close();
+
+    const grace = await openAs('grace');
+    const refused = await grace.request.get(`${devShell}/wm/loan-approval/api/overdraft-requests/${number}`);
+    assert.equal(refused.status(), 403);
+    await grace.close();
+  });
+});
 
 describe('the form of the task "Assess risk" in the dev shell', () => {
   it('AC-19 shows the loan request, refuses a High loan without collateral, and completes with it', async () => {

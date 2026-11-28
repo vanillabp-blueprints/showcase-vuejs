@@ -13,7 +13,10 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import io.vanillabp.cockpit.gui.api.v1.client.OfficialCurrentUserApi;
+import io.vanillabp.cockpit.gui.api.v1.client.OfficialWorkflowlistApi;
 import io.vanillabp.cockpit.gui.api.v1.client.model.Group;
+import io.vanillabp.cockpit.gui.api.v1.client.model.WorkflowRetrieveMode;
+import io.vanillabp.cockpit.gui.api.v1.client.model.WorkflowsRequest;
 
 /**
  * Asks the Business Cockpit who sent the request which is being answered.
@@ -50,16 +53,21 @@ public class Cockpit {
 
   private final ObjectProvider<OfficialCurrentUserApi> currentUser;
 
+  private final ObjectProvider<OfficialWorkflowlistApi> workflowList;
+
   /**
    * Takes the client of the official GUI API. It is there only if the application sets the
    * address of the cockpit.
    *
-   * @param currentUser Who sent the request.
+   * @param currentUser  Who sent the request.
+   * @param workflowList The cases the cockpit lists.
    */
   public Cockpit(
-      final ObjectProvider<OfficialCurrentUserApi> currentUser) {
+      final ObjectProvider<OfficialCurrentUserApi> currentUser,
+      final ObjectProvider<OfficialWorkflowlistApi> workflowList) {
 
     this.currentUser = currentUser;
+    this.workflowList = workflowList;
 
   }
 
@@ -91,6 +99,43 @@ public class Cockpit {
                   .collect(Collectors.toUnmodifiableSet())));
     } catch (RestClientException e) {
       // 401 if nobody is logged in, or no answer at all.
+      return Optional.empty();
+    }
+
+  }
+
+  /**
+   * The id the cockpit gave a case, for a link to its page. The cockpit lists the cases of the user
+   * who sent the request, with the cookie of that request, so a case the user may not see is not
+   * found.
+   *
+   * @param businessId The number of the case, which is its business id in the cockpit.
+   * @return The id of the case in the cockpit, or empty if the cockpit lists no such case for the user.
+   */
+  public Optional<String> workflowIdOf(
+      final String businessId) {
+
+    final var cockpit = workflowList.getIfAvailable();
+    if (cockpit == null) {
+      return Optional.empty();
+    }
+
+    try {
+      return Optional
+          .ofNullable(cockpit
+              .getWorkflows(new WorkflowsRequest()
+                  .mode(WorkflowRetrieveMode.ALL)
+                  .businessIds(List.of(businessId))
+                  .pageNumber(0)
+                  .pageSize(1), null, null)
+              .getBody())
+          .map(page -> page.getWorkflows())
+          .flatMap(found -> found
+              .stream()
+              .findFirst())
+          .map(workflow -> workflow.getId());
+    } catch (RestClientException e) {
+      // No answer means no link, the page still shows the number.
       return Optional.empty();
     }
 

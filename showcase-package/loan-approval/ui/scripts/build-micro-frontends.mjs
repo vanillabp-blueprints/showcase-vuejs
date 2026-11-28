@@ -60,6 +60,7 @@ const entries = {
   AssessRiskForm: 'src/assess-risk/assess-risk-form.ts',
   RateManuallyForm: 'src/rate-manually/rate-manually-form.ts',
   CreditCheckPage: 'src/credit-check-page/credit-check-page.ts',
+  OverdraftPage: 'src/overdraft-page/overdraft-page.ts',
   LoanApprovalPage: 'src/case-page/case-page.ts',
   WorkflowPage: 'src/data/workflow-page.ts',
   [USER_TASK_FORM]: 'src/data/user-task-form.ts',
