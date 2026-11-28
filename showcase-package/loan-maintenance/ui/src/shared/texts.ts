@@ -272,3 +272,6 @@ export type PortfolioReviewTexts = (typeof portfolioReviewTexts)['en'];
  */
 export const portfolioReviewTextsOf = (language: string | undefined): PortfolioReviewTexts =>
   (portfolioReviewTexts[language as Language] ?? portfolioReviewTexts.en) as PortfolioReviewTexts;
+
+/** Every group of texts, so that a test can compare the languages. */
+export const allTexts = { texts, startReviewTexts, assessLoanAtRiskTexts, portfolioReviewTexts };

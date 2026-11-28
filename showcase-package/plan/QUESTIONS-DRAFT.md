@@ -968,3 +968,11 @@ Default taken: the column "Asked for" of a credit check shows the number of the 
 Date: 2026-11-28
 Why this default: 11.5 names the columns, not their values; the number of a case identifies it, the kind is on the credit check page.
 Answer: open
+
+## ASK-122 The language of mails to mailboxes and partner banks
+
+Story: S29
+Date: 2026-11-28
+Default taken: letters to a customer use the preferred language of the customer (en or de); mails to an internal mailbox (RISK_TEAM, HEAD_OF_LENDING, RISK_MANAGERS) and to a partner bank are written in English, because neither has a language of its own in the data. The texts the service brings into the cockpit (titles, statuses, columns, forms, pages) are in both languages and the user picks.
+Why this default: section 4 names task titles, case titles, forms, case pages, buttons and messages, not the mails to mailboxes; a mailbox is shared by people who may differ in language.
+Answer: open

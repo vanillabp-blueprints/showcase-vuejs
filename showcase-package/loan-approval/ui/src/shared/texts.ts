@@ -1273,3 +1273,6 @@ export type ApproveLoanTexts = (typeof approveLoanTexts)['en'];
  */
 export const approveLoanTextsOf = (language: string | undefined): ApproveLoanTexts =>
   (approveLoanTexts[language as Language] ?? approveLoanTexts.en) as ApproveLoanTexts;
+
+/** Every group of texts, so that a test can compare the languages. */
+export const allTexts = { texts, startFormTexts, overdraftFormTexts, withdrawTexts, callCustomerTexts, checkDocumentTexts, checkContractTexts, rateManuallyTexts, creditCheckTexts, overdraftTexts, caseTexts, assessRiskTexts, approveLoanTexts };
