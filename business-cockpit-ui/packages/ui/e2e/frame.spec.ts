@@ -191,3 +191,22 @@ test('CUST-004 the filter popover of a column has the same own ground as the rol
   await expect(popover).toBeVisible();
   expect(await popover.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
 });
+
+test('CUST-004 the filter button of a column draws its icon', async ({ page }) => {
+  await answerTheLists(page, [task('one')]);
+  await page.goto('/tasks');
+  await expect(page.locator('th[data-column="title"]').getByRole('button', { name: 'Filter' }).locator('svg path')).toHaveAttribute('d', /^M/);
+});
+
+test('CUST-004 the tooltip of the user badge has the ground, edge and text colour of the popovers', async ({ page }) => {
+  await answerTheCockpit(page);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  await page.getByTestId('menu-button').click();
+  await page.getByTestId('user-badge').hover();
+  const tip = page.locator('.v-tooltip > .v-overlay__content');
+  await expect(tip).toBeVisible();
+  const [ground, text] = await tip.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color]);
+  expect(ground).not.toBe(text);
+  expect(await tip.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
+});

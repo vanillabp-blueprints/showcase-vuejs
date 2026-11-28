@@ -20,7 +20,9 @@ const apply = () => {
 </script>
 
 <template>
-  <v-btn :icon="term ? mdiFilter : mdiFilterOutline" variant="text" size="x-small" :aria-label="texts().filterColumn">
+  <v-btn icon variant="text" size="x-small" :aria-label="texts().filterColumn">
+    <!-- A button with content draws no icon of its own, so the icon is part of the content. -->
+    <v-icon :icon="term ? mdiFilter : mdiFilterOutline" />
     <v-menu v-model="open" activator="parent" :close-on-content-click="false">
       <v-card class="filter-details" min-width="240">
         <v-text-field

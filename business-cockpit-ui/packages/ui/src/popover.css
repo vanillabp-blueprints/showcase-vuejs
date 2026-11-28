@@ -1,8 +1,14 @@
 /* Every popover lies on a menu or a list, so it has a ground of its own, an edge and the text colour of the theme. */
 .v-menu > .v-overlay__content > .v-card,
 .v-menu > .v-overlay__content > .v-list,
-.v-menu > .v-overlay__content > .v-sheet {
+.v-menu > .v-overlay__content > .v-sheet,
+.v-tooltip > .v-overlay__content {
   background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, rgb(var(--v-theme-surface)));
   color: rgb(var(--v-theme-on-surface));
   border: 1px solid color-mix(in srgb, rgb(var(--v-theme-on-surface)) 35%, transparent);
+}
+
+.v-tooltip > .v-overlay__content {
+  opacity: 1;
+  padding: var(--space-2) var(--space-3);
 }
