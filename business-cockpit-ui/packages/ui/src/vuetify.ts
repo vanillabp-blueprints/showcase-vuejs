@@ -1,5 +1,6 @@
 import 'vuetify/styles';
 import '@acme/bc-theme/src/tokens.css';
+import './popover.css';
 import { vuetifyThemes } from '@acme/bc-theme';
 import { createVuetify } from 'vuetify';
 import * as components from 'vuetify/components';

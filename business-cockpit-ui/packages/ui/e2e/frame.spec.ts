@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { answerTheCockpit as answerTheLists, task } from './cockpitAnswers';
 
 const clara = { id: 'clara.clerk', display: 'Clara Clerk', displayShort: 'C. Clerk', email: 'clara@acme.test', groups: [] };
 const counts = { myTasks: 2, allTasks: 5, cases: 3 };
@@ -179,4 +180,14 @@ test('CUST-004 the overview popover has its own ground, distinct from the menu b
   await expect(card).toBeVisible();
   const ground = (locator: typeof card) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(await ground(card)).not.toBe(await ground(page.getByTestId('menu')));
+});
+
+test('CUST-004 the filter popover of a column has the same own ground as the roles popover', async ({ page }) => {
+  await answerTheLists(page, [task('one')]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/tasks');
+  await page.locator('th[data-column="title"]').getByRole('button', { name: 'Filter' }).click();
+  const popover = page.locator('.v-menu > .v-overlay__content > .v-card').first();
+  await expect(popover).toBeVisible();
+  expect(await popover.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('1px');
 });
