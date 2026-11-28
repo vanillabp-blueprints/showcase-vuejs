@@ -225,17 +225,19 @@ public class ContractService implements SignatureEvents {
    *
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
+   * @param member            Whether the user may work on the task. Somebody else who worked on it reads it only.
    * @return The case data to read and the draft.
    * @throws BcUnknownTaskException If the loan request has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public CheckContractView checkContractForm(
       final String loanRequestNumber,
-      final String taskId) {
+      final String taskId,
+      final boolean member) {
 
     final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
-    final CheckContractTaskData draft = openCheckTask(loanRequest, taskId).getData();
+    final var task = checkTaskOf(loanRequest, taskId);
+    final CheckContractTaskData draft = task.getData();
     return new CheckContractView(
         loanRequest.getLoanRequestNumber(),
         loanRequest.customerName(),
@@ -246,7 +248,8 @@ public class ContractService implements SignatureEvents {
         loanRequest.getPartnerBankId(),
         loanRequest.signingDate(),
         draft.signatureMatches(),
-        draft.allPagesSigned());
+        draft.allPagesSigned(),
+        !member || !task.isOpen());
 
   }
 
@@ -257,14 +260,20 @@ public class ContractService implements SignatureEvents {
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
    * @param entry             What the clerk entered so far.
+   * @param user              The user who saves.
    */
   public void saveCheckContractDraft(
       final String loanRequestNumber,
       final String taskId,
-      final CheckContractEntry entry) {
+      final CheckContractEntry entry,
+      final String user) {
 
-    openCheckTask(loanRequestOf(loanRequestNumber, taskId), taskId)
-        .saveDraft(new CheckContractTaskData(entry.signatureMatches(), entry.allPagesSigned()));
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final var task = openCheckTask(loanRequest, taskId);
+    task.saveDraft(new CheckContractTaskData(entry.signatureMatches(), entry.allPagesSigned()));
+    if (task.recordWork(user)) {
+      workflow.taskChanged(loanRequest, taskId);
+    }
 
   }
 
@@ -358,7 +367,7 @@ public class ContractService implements SignatureEvents {
 
   }
 
-  private static Task openCheckTask(
+  private static Task checkTaskOf(
       final Aggregate loanRequest,
       final String taskId) {
 
@@ -368,6 +377,15 @@ public class ContractService implements SignatureEvents {
     if (!task.holds(CheckContractTaskData.class)) {
       throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
     }
+    return task;
+
+  }
+
+  private static Task openCheckTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = checkTaskOf(loanRequest, taskId);
     if (!task.isOpen()) {
       throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
     }

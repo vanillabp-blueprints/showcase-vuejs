@@ -444,6 +444,7 @@ public class WorkflowTaskHandler {
     details.setNotificationDelivery(NotificationDelivery.SUPPRESS);
     details.setTitle(CaseTitle.assessRisk(loanRequest));
     details.setDetails(taskColumns(loanRequest));
+    findersOfTask(loanRequest, details);
 
     return details;
 
@@ -502,6 +503,7 @@ public class WorkflowTaskHandler {
     details.setNotificationDelivery(NotificationDelivery.FORCE);
     details.setTitle(CaseTitle.approveLoan(loanRequest));
     details.setDetails(taskColumns(loanRequest));
+    findersOfTask(loanRequest, details);
 
     return details;
 
@@ -618,6 +620,7 @@ public class WorkflowTaskHandler {
     details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
     details.setTitle(CaseTitle.checkContract(loanRequest));
     details.setDetails(taskColumns(loanRequest));
+    findersOfTask(loanRequest, details);
 
     return details;
 
@@ -652,6 +655,7 @@ public class WorkflowTaskHandler {
     details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
     details.setTitle(CaseTitle.callCustomer(loanRequest));
     details.setDetails(taskColumns(loanRequest));
+    findersOfTask(loanRequest, details);
     // A call which did not reach the customer: the task comes back at the follow-up date, and the
     // title counts the attempt.
     loanRequest
@@ -728,6 +732,7 @@ public class WorkflowTaskHandler {
     details.setNotificationDelivery(NotificationDelivery.USER_CONFIG);
     details.setTitle(CaseTitle.checkDocument(loanRequest, document.documentType()));
     details.setDetails(taskColumns(loanRequest));
+    findersOfTask(loanRequest, details);
 
     return details;
 
@@ -751,6 +756,7 @@ public class WorkflowTaskHandler {
     details.setInitiator(loanRequest.getLastActionBy());
     details.setTitle(CaseTitle.of(loanRequest));
     details.setAccessibleToGroups(GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    details.setDetailsFulltextSearch(searchTextOf(loanRequest));
 
     final var columns = new HashMap<String, Object>();
     columns.put(CUSTOMER, loanRequest.customerName());
@@ -766,6 +772,34 @@ public class WorkflowTaskHandler {
     details.setDetails(columns);
 
     return details;
+
+  }
+
+  /**
+   * What lets a user find the task and read it later: the text the search looks in, and the users
+   * who worked on the task, who stay admitted to it after they left the group.
+   */
+  private static void findersOfTask(
+      final Aggregate loanRequest,
+      final PrefilledUserTaskDetails details) {
+
+    details.setDetailsFulltextSearch(searchTextOf(loanRequest));
+    details.setAdmittedUsers(loanRequest
+        .getTask(details.getId())
+        .map(Task::workedOnUsers)
+        .orElse(List.of()));
+
+  }
+
+  /** The text the search finds a loan request or one of its tasks by: customer, phone and number. */
+  private static String searchTextOf(
+      final Aggregate loanRequest) {
+
+    return CaseSearchText.withPhone(
+        loanRequest.customerName(),
+        loanRequest.getCustomerNumber(),
+        loanRequest.getCustomerPhone(),
+        loanRequest.getLoanRequestNumber());
 
   }
 

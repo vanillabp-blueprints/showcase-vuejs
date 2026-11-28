@@ -71,6 +71,12 @@ public class ReviewedLoan {
 
   private String draftComment;
 
+  /**
+   * The users who worked on the task of this loan: whoever saved a draft or completed it, separated
+   * by commas. They may read the task for good, also after they left the group.
+   */
+  private String workedOnBy;
+
   /** What the risk analyst decided. Empty for a loan which is not at risk. */
   @Enumerated(EnumType.STRING)
   private LoanDecision decision;
@@ -97,6 +103,36 @@ public class ReviewedLoan {
       final String loanAccountNumber) {
 
     return reviewNumber + "/" + loanAccountNumber;
+
+  }
+
+  /**
+   * Notes that a user worked on the task of this loan, so the user may read it later.
+   *
+   * @param user The user who saved a draft or completed the task.
+   * @return True if the user was not noted before.
+   */
+  public boolean recordWork(
+      final String user) {
+
+    if ((user == null) || workedOnUsers().contains(user)) {
+      return false;
+    }
+    workedOnBy = (workedOnBy == null) ? user : (workedOnBy + "," + user);
+    return true;
+
+  }
+
+  /**
+   * The users who worked on the task of this loan, in the order they began.
+   *
+   * @return The user names, none if nobody worked on it.
+   */
+  public java.util.List<String> workedOnUsers() {
+
+    return (workedOnBy == null) || workedOnBy.isBlank()
+        ? java.util.List.of()
+        : java.util.List.of(workedOnBy.split(","));
 
   }
 

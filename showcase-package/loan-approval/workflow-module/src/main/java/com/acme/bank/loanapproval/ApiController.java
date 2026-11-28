@@ -126,6 +126,9 @@ public class ApiController implements LoanApprovalApi {
   private Cockpit cockpit;
 
   @Autowired
+  private TaskReaders readers;
+
+  @Autowired
   private CaseChangesService caseChanges;
 
   @Override
@@ -394,8 +397,9 @@ public class ApiController implements LoanApprovalApi {
       final String loanRequestNumber,
       final String taskId) {
 
-    cockpit.requireMemberOf(Groups.ADVISORS);
-    final var form = loanApproval.callCustomerForm(loanRequestNumber, taskId);
+    final var reader = cockpit.requireMemberOrWorker(Groups.ADVISORS,
+        user -> readers.workedOnLoanRequestTask(loanRequestNumber, taskId, user));
+    final var form = loanApproval.callCustomerForm(loanRequestNumber, taskId, reader.groups().contains(Groups.ADVISORS));
     return new CallCustomerForm(
         form.loanRequestNumber(),
         form.customerName(),
@@ -407,7 +411,8 @@ public class ApiController implements LoanApprovalApi {
         form.promisedAnswerDate(),
         form.attempts(),
         form.creditCheckConsent(),
-        form.followUpDate());
+        form.followUpDate(),
+        form.readOnly());
 
   }
 
@@ -418,8 +423,8 @@ public class ApiController implements LoanApprovalApi {
       final String taskId,
       final CallCustomerInput input) {
 
-    cockpit.requireMemberOf(Groups.ADVISORS);
-    loanApproval.saveCallCustomerDraft(loanRequestNumber, taskId, input.creditCheckConsent());
+    final var advisor = cockpit.requireMemberOf(Groups.ADVISORS);
+    loanApproval.saveCallCustomerDraft(loanRequestNumber, taskId, input.creditCheckConsent(), advisor.id());
 
   }
 
@@ -471,8 +476,9 @@ public class ApiController implements LoanApprovalApi {
       final String loanRequestNumber,
       final String taskId) {
 
-    cockpit.requireMemberOf(Groups.BACK_OFFICE);
-    final var form = loanApproval.checkDocumentForm(loanRequestNumber, taskId);
+    final var reader = cockpit.requireMemberOrWorker(Groups.BACK_OFFICE,
+        user -> readers.workedOnLoanRequestTask(loanRequestNumber, taskId, user));
+    final var form = loanApproval.checkDocumentForm(loanRequestNumber, taskId, reader.groups().contains(Groups.BACK_OFFICE));
     return new CheckDocumentForm(
         form.loanRequestNumber(),
         form.customerName(),
@@ -487,7 +493,8 @@ public class ApiController implements LoanApprovalApi {
         form.reason() == null ? null : RejectionReason.valueOf(form
             .reason()
             .name()),
-        form.note());
+        form.note(),
+        form.readOnly());
 
   }
 
@@ -498,8 +505,8 @@ public class ApiController implements LoanApprovalApi {
       final String taskId,
       final CheckDocumentInput input) {
 
-    cockpit.requireMemberOf(Groups.BACK_OFFICE);
-    loanApproval.saveCheckDocumentDraft(loanRequestNumber, taskId, entryOf(input));
+    final var clerk = cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    loanApproval.saveCheckDocumentDraft(loanRequestNumber, taskId, entryOf(input), clerk.id());
 
   }
 
@@ -529,8 +536,9 @@ public class ApiController implements LoanApprovalApi {
       final String loanRequestNumber,
       final String taskId) {
 
-    cockpit.requireMemberOf(Groups.BACK_OFFICE);
-    final var form = contracts.checkContractForm(loanRequestNumber, taskId);
+    final var reader = cockpit.requireMemberOrWorker(Groups.BACK_OFFICE,
+        user -> readers.workedOnLoanRequestTask(loanRequestNumber, taskId, user));
+    final var form = contracts.checkContractForm(loanRequestNumber, taskId, reader.groups().contains(Groups.BACK_OFFICE));
     return new CheckContractForm(
         form.loanRequestNumber(),
         form.customerName(),
@@ -541,7 +549,8 @@ public class ApiController implements LoanApprovalApi {
         form.partnerBankId(),
         form.signingDate(),
         form.signatureMatches(),
-        form.allPagesSigned());
+        form.allPagesSigned(),
+        form.readOnly());
 
   }
 
@@ -552,8 +561,8 @@ public class ApiController implements LoanApprovalApi {
       final String taskId,
       final CheckContractInput input) {
 
-    cockpit.requireMemberOf(Groups.BACK_OFFICE);
-    contracts.saveCheckContractDraft(loanRequestNumber, taskId, entryOf(input));
+    final var clerk = cockpit.requireMemberOf(Groups.BACK_OFFICE);
+    contracts.saveCheckContractDraft(loanRequestNumber, taskId, entryOf(input), clerk.id());
 
   }
 
@@ -583,8 +592,9 @@ public class ApiController implements LoanApprovalApi {
       final String loanRequestNumber,
       final String taskId) {
 
-    cockpit.requireMemberOf(Groups.RISK_TEAM);
-    final var form = riskAssessments.assessRiskForm(loanRequestNumber, taskId);
+    final var reader = cockpit.requireMemberOrWorker(Groups.RISK_TEAM,
+        user -> readers.workedOnLoanRequestTask(loanRequestNumber, taskId, user));
+    final var form = riskAssessments.assessRiskForm(loanRequestNumber, taskId, reader.groups().contains(Groups.RISK_TEAM));
     return new AssessRiskForm(
         form.loanRequestNumber(),
         form.customerName(),
@@ -604,7 +614,8 @@ public class ApiController implements LoanApprovalApi {
             .recommendation()
             .name()),
         form.collateral(),
-        form.comment());
+        form.comment(),
+        form.readOnly());
 
   }
 
@@ -615,8 +626,8 @@ public class ApiController implements LoanApprovalApi {
       final String taskId,
       final AssessRiskInput input) {
 
-    cockpit.requireMemberOf(Groups.RISK_TEAM);
-    riskAssessments.saveAssessRiskDraft(loanRequestNumber, taskId, entryOf(input));
+    final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
+    riskAssessments.saveAssessRiskDraft(loanRequestNumber, taskId, entryOf(input), analyst.id());
 
   }
 
@@ -646,8 +657,10 @@ public class ApiController implements LoanApprovalApi {
       final String loanRequestNumber,
       final String taskId) {
 
-    final var user = cockpit.requireMemberOf(Groups.APPROVERS);
-    final var form = approvals.approveLoanForm(loanRequestNumber, taskId, user.id());
+    final var reader = cockpit.requireMemberOrWorker(Groups.APPROVERS,
+        user -> readers.workedOnLoanRequestTask(loanRequestNumber, taskId, user));
+    final var form = approvals.approveLoanForm(loanRequestNumber, taskId, reader.id(),
+        reader.groups().contains(Groups.APPROVERS));
     return new ApproveLoanForm(
         form.loanRequestNumber(),
         form.customerName(),
@@ -769,8 +782,9 @@ public class ApiController implements LoanApprovalApi {
       final String creditCheckNumber,
       final String taskId) {
 
-    cockpit.requireMemberOf(Groups.RISK_TEAM);
-    final var form = creditChecks.rateManuallyForm(creditCheckNumber, taskId);
+    final var reader = cockpit.requireMemberOrWorker(Groups.RISK_TEAM,
+        user -> readers.workedOnCreditCheckTask(creditCheckNumber, taskId, user));
+    final var form = creditChecks.rateManuallyForm(creditCheckNumber, taskId, reader.groups().contains(Groups.RISK_TEAM));
     return new RateManuallyForm(
         form.creditCheckNumber(),
         form.customerName(),
@@ -780,7 +794,8 @@ public class ApiController implements LoanApprovalApi {
         form.askingCaseNumber(),
         form.agencyAskedAt(),
         form.score(),
-        form.source());
+        form.source(),
+        form.readOnly());
 
   }
 
@@ -791,8 +806,9 @@ public class ApiController implements LoanApprovalApi {
       final String taskId,
       final RateManuallyInput input) {
 
-    cockpit.requireMemberOf(Groups.RISK_TEAM);
-    creditChecks.saveRateManuallyDraft(creditCheckNumber, taskId, new RateManuallyEntry(input.score(), input.source()));
+    final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
+    creditChecks.saveRateManuallyDraft(creditCheckNumber, taskId, new RateManuallyEntry(input.score(), input.source()),
+        analyst.id());
 
   }
 

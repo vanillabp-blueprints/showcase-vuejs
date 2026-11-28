@@ -1,6 +1,7 @@
 package com.acme.bank.loanapproval.model.usertask;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
@@ -38,6 +39,8 @@ import lombok.ToString;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Task {
 
+  private static final String SEPARATOR = ",";
+
   /** The id the BPMS gave the user task. */
   @Id
   private String taskId;
@@ -69,6 +72,15 @@ public class Task {
   /** Who completed the task. Empty while it is open, and empty if the process canceled it. */
   @Column
   private String completedBy;
+
+  /**
+   * The users who worked on the task: whoever saved a draft or completed it, separated by commas.
+   * They may read the task for good, also after they left the group which may work on it. The
+   * cockpit hears about them as the admitted users of the task.
+   */
+  @Column(length = 1000)
+  @Getter(AccessLevel.NONE)
+  private String workedOnBy;
 
   /**
    * A user task the BPMS just opened.
@@ -166,6 +178,7 @@ public class Task {
     updatedAt = now;
     completedAt = now;
     completedBy = user;
+    recordWork(user);
 
   }
 
@@ -174,6 +187,49 @@ public class Task {
 
     completedAt = OffsetDateTime.now();
     completedBy = null;
+
+  }
+
+  /**
+   * Notes that a user worked on the task, so the user may read it later.
+   *
+   * @param user The user who saved a draft or completed the task.
+   * @return True if the user was not noted before.
+   */
+  public boolean recordWork(
+      final String user) {
+
+    if ((user == null) || workedOnUsers().contains(user)) {
+      return false;
+    }
+    workedOnBy = (workedOnBy == null) ? user : (workedOnBy + SEPARATOR + user);
+    return true;
+
+  }
+
+  /**
+   * The users who worked on the task, in the order they began.
+   *
+   * @return The user names, none if nobody worked on it.
+   */
+  public List<String> workedOnUsers() {
+
+    return (workedOnBy == null) || workedOnBy.isBlank()
+        ? List.of()
+        : List.of(workedOnBy.split(SEPARATOR));
+
+  }
+
+  /**
+   * Whether the user worked on the task and so may read it for good.
+   *
+   * @param user The user name.
+   * @return True if the user saved a draft or completed the task.
+   */
+  public boolean wasWorkedOnBy(
+      final String user) {
+
+    return workedOnUsers().contains(user);
 
   }
 

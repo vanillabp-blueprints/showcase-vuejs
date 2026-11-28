@@ -12,6 +12,7 @@ import java.time.OffsetDateTime;
  * @param agencyAskedAt     When the bank asked the credit agency.
  * @param score             The draft of the score.
  * @param source            The draft of the source.
+ * @param readOnly True if the task is done or the user only reads it: the form shows everything and no buttons.
  */
 public record RateManuallyView(
     String creditCheckNumber,
@@ -20,5 +21,6 @@ public record RateManuallyView(
     String askingCaseNumber,
     OffsetDateTime agencyAskedAt,
     Integer score,
-    String source) {
+    String source,
+    boolean readOnly) {
 }

@@ -132,8 +132,9 @@ public class ApiController implements LoanMaintenanceApi {
       final String reviewNumber,
       final String taskId) {
 
-    cockpit.requireMemberOf(Groups.RISK_TEAM);
-    final var form = assessments.form(reviewNumber, taskId);
+    final var reader = cockpit.requireMemberOrWorker(Groups.RISK_TEAM,
+        user -> assessments.workedOn(reviewNumber, taskId, user));
+    final var form = assessments.form(reviewNumber, taskId, reader.groups().contains(Groups.RISK_TEAM));
     return new AssessLoanAtRiskForm(
         form.reviewNumber(),
         form.loanAccountNumber(),
@@ -156,7 +157,8 @@ public class ApiController implements LoanMaintenanceApi {
                 earlier.decidedBy()))
             .toList(),
         decisionOf(form.decision()),
-        form.comment());
+        form.comment(),
+        form.readOnly());
 
   }
 
@@ -167,8 +169,8 @@ public class ApiController implements LoanMaintenanceApi {
       final String taskId,
       final AssessLoanAtRiskInput input) {
 
-    cockpit.requireMemberOf(Groups.RISK_TEAM);
-    assessments.saveDraft(reviewNumber, taskId, entryOf(input));
+    final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
+    assessments.saveDraft(reviewNumber, taskId, entryOf(input), analyst.id());
 
   }
 

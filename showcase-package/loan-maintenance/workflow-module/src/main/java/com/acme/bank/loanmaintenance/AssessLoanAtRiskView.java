@@ -24,6 +24,7 @@ import com.acme.bank.loanmaintenance.model.ReviewedLoan;
  * @param history           The earlier reviews of the loan, the oldest first.
  * @param decision          The decision of the draft, or nothing.
  * @param comment           The comment of the draft, or nothing.
+ * @param readOnly True if the task is done or the user only reads it: the form shows everything and no buttons.
  */
 public record AssessLoanAtRiskView(
     String reviewNumber,
@@ -37,7 +38,8 @@ public record AssessLoanAtRiskView(
     boolean onWatchList,
     List<EarlierReview> history,
     LoanDecision decision,
-    String comment) {
+    String comment,
+    boolean readOnly) {
 
   /**
    * One earlier review of the loan.

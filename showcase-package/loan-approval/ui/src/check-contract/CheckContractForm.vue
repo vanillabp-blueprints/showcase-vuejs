@@ -80,7 +80,8 @@ const amount = computed(() => money(form.value?.amount));
 const monthlyInstalment = computed(() => money(form.value?.monthlyInstalment));
 const interestRate = computed(() => `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(form.value?.interestRatePercent ?? 0)} %`);
 const signingDate = computed(() => (form.value ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(form.value.signingDate)) : ''));
-const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
+// A task which is done, or which the user only reads, shows everything and no working buttons.
+const readOnly = computed(() => state.value !== 'open' || form.value === undefined || form.value.readOnly === true);
 
 const input = () => ({ signatureMatches: signatureMatches.value, allPagesSigned: allPagesSigned.value });
 

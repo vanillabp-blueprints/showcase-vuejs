@@ -105,6 +105,7 @@ public class OverdraftService {
         .customerPostalCode(known.address().postalCode())
         .customerCity(known.address().city())
         .customerCountry(known.address().country())
+        .customerPhone(known.phone())
         .customerPreferredLanguage(known.preferredLanguage())
         .advisor(known.advisor())
         .currentAccount(form.currentAccount())

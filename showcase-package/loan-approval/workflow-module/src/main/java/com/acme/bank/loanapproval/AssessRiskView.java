@@ -21,6 +21,7 @@ import com.acme.bank.loanapproval.model.RiskClass;
  * @param recommendation    The draft of the recommendation.
  * @param collateral        The draft of the collateral.
  * @param comment           The draft of the comment.
+ * @param readOnly True if the task is done or the user only reads it: the form shows everything and no buttons.
  */
 public record AssessRiskView(
     String loanRequestNumber,
@@ -33,5 +34,6 @@ public record AssessRiskView(
     List<DocumentHandedIn> documents,
     Recommendation recommendation,
     String collateral,
-    String comment) {
+    String comment,
+    boolean readOnly) {
 }

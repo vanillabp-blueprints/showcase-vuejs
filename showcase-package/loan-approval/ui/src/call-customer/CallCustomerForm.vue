@@ -73,7 +73,8 @@ watch([loanRequestNumber, taskId], async ([number, id], _, onCleanup) => {
 const amount = computed(() => `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(form.value?.amount ?? 0)} EUR`);
 const promisedAnswerDate = computed(() => (form.value ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(`${form.value.promisedAnswerDate}T12:00:00`)) : ''));
 const followUpDate = computed(() => (form.value?.followUpDate ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.value.followUpDate)) : ''));
-const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
+// A task which is done, or which the user only reads, shows everything and no working buttons.
+const readOnly = computed(() => state.value !== 'open' || form.value === undefined || form.value.readOnly === true);
 
 async function run(action: () => Promise<unknown>) {
   state.value = 'running';

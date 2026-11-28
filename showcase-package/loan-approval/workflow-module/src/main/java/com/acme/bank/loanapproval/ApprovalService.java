@@ -106,18 +106,20 @@ public class ApprovalService {
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
    * @param user              The user who opens the form.
-   * @return The case data, the risk assessment and the draft.
+   * @param member            Whether the user may work on the task. Somebody else who worked on it reads it only.
+   * @return The case data, the risk assessment and the draft, or what was sent if the task is done.
    * @throws BcUnknownTaskException If the loan request has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public ApproveLoanView approveLoanForm(
       final String loanRequestNumber,
       final String taskId,
-      final String user) {
+      final String user,
+      final boolean member) {
 
     final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
-    final ApproveLoanTaskData draft = openApproveTask(loanRequest, taskId).getData();
+    final var task = approveTaskOf(loanRequest, taskId);
+    final ApproveLoanTaskData draft = task.getData();
     final var assessment = loanRequest.completedAssessment();
     final AssessRiskTaskData assessed = assessment
         .<AssessRiskTaskData>map(Task::getData)
@@ -137,7 +139,7 @@ public class ApprovalService {
         assessment
             .map(Task::getCompletedBy)
             .orElse(null),
-        !mayDecide(loanRequest, user),
+        !member || !task.isOpen() || !mayDecide(loanRequest, user),
         draft.decision(),
         draft.reason());
 
@@ -163,6 +165,9 @@ public class ApprovalService {
     final var task = openApproveTask(loanRequest, taskId);
     requireMayDecide(loanRequest, user);
     task.saveDraft(new ApproveLoanTaskData(entry.decision(), entry.reason()));
+    if (task.recordWork(user)) {
+      workflow.taskChanged(loanRequest, taskId);
+    }
 
   }
 
@@ -272,7 +277,7 @@ public class ApprovalService {
 
   }
 
-  private static Task openApproveTask(
+  private static Task approveTaskOf(
       final Aggregate loanRequest,
       final String taskId) {
 
@@ -282,6 +287,15 @@ public class ApprovalService {
     if (!task.holds(ApproveLoanTaskData.class)) {
       throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
     }
+    return task;
+
+  }
+
+  private static Task openApproveTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = approveTaskOf(loanRequest, taskId);
     if (!task.isOpen()) {
       throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
     }

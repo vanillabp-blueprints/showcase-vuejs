@@ -320,7 +320,7 @@ class ContractCopiesIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("11.3 a task which is done, unknown, or of another loan request is not found")
+  @DisplayName("11.3 a task which is unknown or of another loan request is not found, and a done task is read only")
   void aTaskWhichIsNotOpenIsNotFound() {
 
     final var signed = signedLoanOf(JANE_ROE);
@@ -334,8 +334,9 @@ class ContractCopiesIT extends ScenarioTest {
 
     frank.completeCheckContract(number, signed.taskId(), BOTH_CHECKED);
 
-    assertThatThrownBy(() -> frank.getCheckContractForm(number, signed.taskId()))
-        .isInstanceOf(HttpClientErrorException.NotFound.class);
+    assertThat(frank
+        .getCheckContractForm(number, signed.taskId())
+        .readOnly()).as("a done task can be read, not changed").isTrue();
     assertThatThrownBy(() -> frank.completeCheckContract(number, signed.taskId(), BOTH_CHECKED))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
     assertThatThrownBy(() -> frank.openCheckContract(number))

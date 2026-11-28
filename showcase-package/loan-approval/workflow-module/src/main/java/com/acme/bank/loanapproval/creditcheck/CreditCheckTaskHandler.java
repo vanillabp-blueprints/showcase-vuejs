@@ -9,8 +9,10 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.acme.bank.loanapproval.CaseSearchText;
 import com.acme.bank.loanapproval.Groups;
 import com.acme.bank.loanapproval.config.LoanApprovalProperties;
+import com.acme.bank.loanapproval.model.usertask.Task;
 
 import io.vanillabp.spi.cockpit.usertask.NotificationDelivery;
 import io.vanillabp.spi.cockpit.usertask.PrefilledUserTaskDetails;
@@ -145,6 +147,11 @@ public class CreditCheckTaskHandler {
         .plus(properties.rateManuallyWithin()));
     details.setNotificationDelivery(NotificationDelivery.FORCE);
     details.setTitle(CreditCheckTitle.rateManually(creditCheck));
+    details.setDetailsFulltextSearch(searchTextOf(creditCheck));
+    details.setAdmittedUsers(creditCheck
+        .getTask(details.getId())
+        .map(Task::workedOnUsers)
+        .orElse(List.of()));
     details.setDetails(Map.of(
         CUSTOMER, creditCheck.customerName(),
         ASKED_FOR_KIND, Map.of(
@@ -152,6 +159,18 @@ public class CreditCheckTaskHandler {
             "de", creditCheck.getAskedBy().german())));
 
     return details;
+
+  }
+
+  /** A credit check holds no phone number, so the text has none. */
+  private static String searchTextOf(
+      final CreditCheck creditCheck) {
+
+    return CaseSearchText.withoutPhone(
+        creditCheck.customerName(),
+        creditCheck.getCustomerNumber(),
+        creditCheck.getCreditCheckNumber(),
+        creditCheck.getAskingCaseNumber());
 
   }
 
@@ -192,6 +211,7 @@ public class CreditCheckTaskHandler {
     details.setInitiator(creditCheck.getLastActionBy());
     details.setTitle(CreditCheckTitle.of(creditCheck));
     details.setAccessibleToGroups(GROUPS_WHO_SEE_A_CREDIT_CHECK);
+    details.setDetailsFulltextSearch(searchTextOf(creditCheck));
 
     final var columns = new HashMap<String, Object>();
     columns.put(CUSTOMER, creditCheck.customerName());

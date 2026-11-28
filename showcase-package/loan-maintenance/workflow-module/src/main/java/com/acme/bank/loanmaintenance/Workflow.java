@@ -60,6 +60,22 @@ public class Workflow {
   }
 
   /**
+   * A user task changed without the process doing anything the cockpit notices, for example a user
+   * who is admitted to read it. The cockpit asks the details provider of the task again. The report
+   * is sent after the transaction has been committed.
+   *
+   * @param review The review.
+   * @param taskId The id of the user task.
+   */
+  void taskChanged(
+      final Aggregate review,
+      final String taskId) {
+
+    businessCockpit.aggregateChanged(review, taskId);
+
+  }
+
+  /**
    * The credit check of a loan reported its score, and the row of the loan holds it. The loans of a
    * review are reviewed at the same time, so every run of the section waits for the same message and
    * the loan account number is the correlation id which tells them apart.

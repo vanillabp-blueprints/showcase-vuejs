@@ -111,16 +111,18 @@ public class AssessmentService {
    *
    * @param reviewNumber The number of the review, the business id of the task.
    * @param taskId       The id of the user task.
-   * @return The case data to read, the earlier reviews of the loan and the draft.
+   * @param member       Whether the user may work on the task. Somebody else who worked on it reads it only.
+   * @return The case data to read, the earlier reviews of the loan and the draft, or the decision if the task is done.
    * @throws BcUnknownTaskException If the review has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public AssessLoanAtRiskView form(
       final String reviewNumber,
-      final String taskId) {
+      final String taskId,
+      final boolean member) {
 
-    final var loan = openLoanOf(reviewNumber, taskId);
+    final var loan = loanOf(reviewNumber, taskId);
+    final var done = !loan.isTaskOpen();
     final var entry = register
         .findById(loan.getLoanAccountNumber())
         .orElseThrow();
@@ -141,8 +143,9 @@ public class AssessmentService {
         loan.getNewScore(),
         entry.isOnWatchList(),
         earlier,
-        loan.getDraftDecision(),
-        loan.getDraftComment());
+        done ? loan.getDecision() : loan.getDraftDecision(),
+        done ? loan.getComment() : loan.getDraftComment(),
+        !member || done);
 
   }
 
@@ -153,15 +156,22 @@ public class AssessmentService {
    * @param reviewNumber The number of the review.
    * @param taskId       The id of the user task.
    * @param entry        What the analyst entered so far.
+   * @param user         The user who saves.
    */
   public void saveDraft(
       final String reviewNumber,
       final String taskId,
-      final AssessLoanAtRiskEntry entry) {
+      final AssessLoanAtRiskEntry entry,
+      final String user) {
 
     final var loan = openLoanOf(reviewNumber, taskId);
     loan.setDraftDecision(entry.decision());
     loan.setDraftComment(entry.comment());
+    if (loan.recordWork(user)) {
+      workflow.taskChanged(reviews
+          .findById(reviewNumber)
+          .orElseThrow(() -> new BcUnknownTaskException(reviewNumber, taskId)), taskId);
+    }
 
   }
 
@@ -198,6 +208,7 @@ public class AssessmentService {
     loan.setDecision(entry.decision());
     loan.setComment(comment);
     loan.setDecidedBy(user);
+    loan.recordWork(user);
     loan.setDecidedAt(OffsetDateTime.now(clock));
     loan.setTaskOpen(false);
     workflow.completeUserTask(review, taskId);
@@ -207,16 +218,50 @@ public class AssessmentService {
 
   }
 
-  private ReviewedLoan openLoanOf(
+  /**
+   * Whether a user worked on the task of a loan of a review.
+   *
+   * @param reviewNumber The number of the review.
+   * @param taskId       The id of the user task.
+   * @param user         The user name.
+   * @return True if the user saved a draft or completed the task. False also if there is no such task.
+   */
+  @Transactional(readOnly = true)
+  public boolean workedOn(
+      final String reviewNumber,
+      final String taskId,
+      final String user) {
+
+    return reviewedLoans
+        .findByTaskId(taskId)
+        .filter(found -> found
+            .getReviewNumber()
+            .equals(reviewNumber))
+        .map(loan -> loan
+            .workedOnUsers()
+            .contains(user))
+        .orElse(false);
+
+  }
+
+  private ReviewedLoan loanOf(
       final String reviewNumber,
       final String taskId) {
 
-    final var loan = reviewedLoans
+    return reviewedLoans
         .findByTaskId(taskId)
         .filter(found -> found
             .getReviewNumber()
             .equals(reviewNumber))
         .orElseThrow(() -> new BcUnknownTaskException(reviewNumber, taskId));
+
+  }
+
+  private ReviewedLoan openLoanOf(
+      final String reviewNumber,
+      final String taskId) {
+
+    final var loan = loanOf(reviewNumber, taskId);
     if (!loan.isTaskOpen()) {
       throw new BcTaskNotOpenException(reviewNumber, taskId);
     }

@@ -339,7 +339,7 @@ class CheckDocumentsIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("AC-08 a task which is done, unknown, or of another loan request is not found")
+  @DisplayName("AC-08 a task which is unknown or of another loan request is not found, and a done task is read only")
   void taskWhichIsNotOpenIsNotFound() {
 
     final var number = confirmedCallWith(new BigDecimal("25000.00"), IDENTITY, INCOME, STATEMENTS);
@@ -354,8 +354,9 @@ class CheckDocumentsIT extends ScenarioTest {
 
     accept(number, checks.getFirst());
 
-    assertThatThrownBy(() -> frank.getCheckDocumentForm(number, checks.getFirst().taskId()))
-        .isInstanceOf(HttpClientErrorException.NotFound.class);
+    assertThat(frank
+        .getCheckDocumentForm(number, checks.getFirst().taskId())
+        .readOnly()).as("a done task can be read, not changed").isTrue();
     assertThatThrownBy(() -> accept(number, checks.getFirst()))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
 

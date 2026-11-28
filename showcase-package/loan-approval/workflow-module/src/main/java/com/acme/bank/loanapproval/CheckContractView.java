@@ -17,6 +17,7 @@ import java.time.LocalDate;
  * @param signingDate        The day the customer signed.
  * @param signatureMatches   The draft of the checkbox "Signature matches the identity document".
  * @param allPagesSigned     The draft of the checkbox "All pages are signed".
+ * @param readOnly True if the task is done or the user only reads it: the form shows everything and no buttons.
  */
 public record CheckContractView(
     String loanRequestNumber,
@@ -28,5 +29,6 @@ public record CheckContractView(
     String partnerBankId,
     LocalDate signingDate,
     boolean signatureMatches,
-    boolean allPagesSigned) {
+    boolean allPagesSigned,
+    boolean readOnly) {
 }

@@ -76,6 +76,9 @@ public class OverdraftRequest {
 
   private String customerCountry;
 
+  /** The phone number of the customer, only to find the case by it. */
+  private String customerPhone;
+
   private String customerPreferredLanguage;
 
   /** The advisor of the customer, as core banking says. */

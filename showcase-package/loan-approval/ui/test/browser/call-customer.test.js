@@ -296,3 +296,17 @@ describe('the button "Customer withdraws"', () => {
     await page.close();
   });
 });
+
+describe('a task which is done, or which the user only reads', () => {
+  it('AC-47 shows everything and no working buttons when the module says read only', async () => {
+    const { page, sent, pageErrors } = await openPage({ form: { ...FORM, readOnly: true } });
+    await showForm(page);
+    await page.getByTestId('save').waitFor();
+    for (const id of ['save', 'customer-confirmed', 'credit-check-consent']) {
+      assert.equal(await page.getByTestId(id).isDisabled(), true, `${id} cannot be used on a task which is only read`);
+    }
+    assert.deepEqual(sent, []);
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+});

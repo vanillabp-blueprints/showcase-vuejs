@@ -201,3 +201,17 @@ describe('the form of "Check document" in the host of the module kit', () => {
     await page.close();
   });
 });
+
+describe('a task which is done, or which the user only reads', () => {
+  it('AC-47 shows everything and no working buttons when the module says read only', async () => {
+    const { page, sent, pageErrors } = await openPage({ form: { ...FORM, readOnly: true } });
+    await showForm(page);
+    await page.getByTestId('complete').waitFor();
+    for (const id of ['save', 'complete', 'decision-accept']) {
+      assert.equal(await page.getByTestId(id).isDisabled(), true, `${id} cannot be used on a task which is only read`);
+    }
+    assert.deepEqual(sent, []);
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+});

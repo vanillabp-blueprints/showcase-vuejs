@@ -79,7 +79,8 @@ watch([loanRequestNumber, taskId], async ([number, id], _, onCleanup) => {
 }, { immediate: true });
 
 const amount = computed(() => `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(form.value?.amount ?? 0)} EUR`);
-const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
+// A task which is done, or which the user only reads, shows everything and no working buttons.
+const readOnly = computed(() => state.value !== 'open' || form.value === undefined || form.value.readOnly === true);
 const noteIsTooLong = computed(() => note.value.length > longestNote);
 
 /** What the form sends. A reason belongs to a rejection only. */

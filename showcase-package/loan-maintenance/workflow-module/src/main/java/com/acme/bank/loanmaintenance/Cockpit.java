@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -112,6 +113,28 @@ public class Cockpit {
             .contains(group))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
             "Only members of the group " + group + " may do this."));
+
+  }
+
+  /**
+   * The user who sent the request, if the user is a member of the group or worked on the task
+   * before. Somebody who worked on a task may read it for good, also after leaving the group.
+   *
+   * @param group    The id of the group which may work on the task.
+   * @param workedOn Whether a user, by name, worked on the task.
+   * @return The user.
+   * @throws ResponseStatusException With 403 if nobody is logged in, or the user is neither a member nor a worker.
+   */
+  public LoggedInUser requireMemberOrWorker(
+      final String group,
+      final Predicate<String> workedOn) {
+
+    return loggedIn()
+        .filter(user -> user
+            .groups()
+            .contains(group) || workedOn.test(user.id()))
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+            "Only members of the group " + group + " and those who worked on the task may read it."));
 
   }
 

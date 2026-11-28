@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import com.acme.bank.loanapproval.CaseTitle;
 import com.acme.bank.loanapproval.Groups;
 
+import com.acme.bank.loanapproval.CaseSearchText;
+
 import io.vanillabp.spi.cockpit.workflow.PrefilledWorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetailsProvider;
@@ -141,6 +143,11 @@ public class OverdraftTaskHandler {
     details.setInitiator(overdraftRequest.getLastActionBy());
     details.setTitle(OverdraftTitle.of(overdraftRequest));
     details.setAccessibleToGroups(GROUPS_WHO_SEE_AN_OVERDRAFT_REQUEST);
+    details.setDetailsFulltextSearch(CaseSearchText.withPhone(
+        overdraftRequest.customerName(),
+        overdraftRequest.getCustomerNumber(),
+        overdraftRequest.getCustomerPhone(),
+        overdraftRequest.getOverdraftRequestNumber()));
 
     final var columns = new HashMap<String, Object>();
     columns.put(CUSTOMER, overdraftRequest.customerName());

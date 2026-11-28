@@ -18,6 +18,7 @@ import com.acme.bank.loanapproval.model.RejectionReason;
  * @param decision          The draft of the decision, empty if none.
  * @param reason            The draft of the reason.
  * @param note              The draft of the note.
+ * @param readOnly True if the task is done or the user only reads it: the form shows everything and no buttons.
  */
 public record CheckDocumentView(
     String loanRequestNumber,
@@ -27,5 +28,6 @@ public record CheckDocumentView(
     BigDecimal amount,
     CheckDecision decision,
     RejectionReason reason,
-    String note) {
+    String note,
+    boolean readOnly) {
 }

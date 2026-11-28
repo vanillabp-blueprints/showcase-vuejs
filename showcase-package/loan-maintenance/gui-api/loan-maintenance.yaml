@@ -369,6 +369,7 @@ components:
         - newScore
         - onWatchList
         - history
+        - readOnly
       properties:
         reviewNumber:
           type: string
@@ -402,6 +403,11 @@ components:
           $ref: '#/components/schemas/LoanDecision'
         comment:
           type: string
+        readOnly:
+          type: boolean
+          description: >
+            True if the task is done or the user only reads it, for example somebody who worked on the
+            task and then left the group. The form shows everything and no buttons.
     ModuleStatus:
       type: object
       required:

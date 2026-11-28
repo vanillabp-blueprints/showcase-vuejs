@@ -81,7 +81,8 @@ const money = (value: number | undefined) =>
   `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value ?? 0)} EUR`;
 const day = (value: string | Date | undefined) => (value ? new Date(value).toLocaleDateString(locale.value) : '');
 const amount = computed(() => money(form.value?.amount));
-const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
+// A task which is done, or which the user only reads, shows everything and no working buttons.
+const readOnly = computed(() => state.value !== 'open' || form.value === undefined || form.value.readOnly === true);
 const commentIsTooLong = computed(() => comment.value.length > longestComment);
 const canComplete = computed(() => decision.value !== '' && (decision.value === 'NO_ACTION' || comment.value.trim() !== ''));
 

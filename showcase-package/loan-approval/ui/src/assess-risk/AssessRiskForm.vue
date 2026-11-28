@@ -83,7 +83,8 @@ const money = (value: number | undefined) =>
   `${new Intl.NumberFormat(locale.value, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value ?? 0)} EUR`;
 const amount = computed(() => money(form.value?.amount));
 const isHigh = computed(() => form.value?.riskClass === 'HIGH');
-const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
+// A task which is done, or which the user only reads, shows everything and no working buttons.
+const readOnly = computed(() => state.value !== 'open' || form.value === undefined || form.value.readOnly === true);
 const collateralIsTooLong = computed(() => collateral.value.length > longestCollateral);
 const commentIsTooLong = computed(() => comment.value.length > longestComment);
 const canComplete = computed(() => recommendation.value !== '' && comment.value.trim() !== '' && (!isHigh.value || collateral.value.trim() !== ''));

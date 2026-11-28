@@ -457,7 +457,7 @@ class AssessRiskIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("11.3 a task which is done, unknown, or of another loan request is not found")
+  @DisplayName("11.3 a task which is unknown or of another loan request is not found, and a done task is read only")
   void aTaskWhichIsNotOpenIsNotFound() {
 
     final var assessment = assessmentOf(MEDIUM_AMOUNT);
@@ -469,8 +469,9 @@ class AssessRiskIT extends ScenarioTest {
     assertThatThrownBy(() -> bob.getAssessRiskForm("LR-2000-000000", assessment.taskId()))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
     bob.completeAssessRisk(number, assessment.taskId(), APPROVE);
-    assertThatThrownBy(() -> bob.getAssessRiskForm(number, assessment.taskId()))
-        .isInstanceOf(HttpClientErrorException.NotFound.class);
+    assertThat(bob
+        .getAssessRiskForm(number, assessment.taskId())
+        .readOnly()).as("a done task can be read, not changed").isTrue();
     assertThatThrownBy(() -> bob.completeAssessRisk(number, assessment.taskId(), APPROVE))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
     assertThat(openAssessRiskOf(number)).isNull();

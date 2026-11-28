@@ -72,7 +72,8 @@ watch([creditCheckNumber, taskId], async ([number, id], _, onCleanup) => {
 }, { immediate: true });
 
 const agencyAskedAt = computed(() => (form.value?.agencyAskedAt ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(form.value.agencyAskedAt)) : ''));
-const readOnly = computed(() => state.value !== 'open' || form.value === undefined);
+// A task which is done, or which the user only reads, shows everything and no working buttons.
+const readOnly = computed(() => state.value !== 'open' || form.value === undefined || form.value.readOnly === true);
 const problemOf = (field: 'score' | 'source') => problems.value.find((problem) => problem.field === field)?.code;
 
 /** An empty field is left out, so the module says it is missing. Text which is no whole number is sent as it is and refused. */

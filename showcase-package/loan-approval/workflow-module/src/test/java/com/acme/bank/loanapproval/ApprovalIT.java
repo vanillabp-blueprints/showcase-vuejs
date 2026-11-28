@@ -456,7 +456,7 @@ class ApprovalIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("11.3 a task which is done, unknown, or of another loan request is not found")
+  @DisplayName("11.3 a task which is unknown or of another loan request is not found, and a done task is read only")
   void aTaskWhichIsNotOpenIsNotFound() {
 
     final var approval = approvalOf();
@@ -468,8 +468,9 @@ class ApprovalIT extends ScenarioTest {
     assertThatThrownBy(() -> dave.getApproveLoanForm("LR-2000-000000", approval.taskId()))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
     dave.completeApproveLoan(number, approval.taskId(), APPROVE);
-    assertThatThrownBy(() -> dave.getApproveLoanForm(number, approval.taskId()))
-        .isInstanceOf(HttpClientErrorException.NotFound.class);
+    assertThat(dave
+        .getApproveLoanForm(number, approval.taskId())
+        .readOnly()).as("a done task can be read, not changed").isTrue();
     assertThatThrownBy(() -> dave.completeApproveLoan(number, approval.taskId(), APPROVE))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
 

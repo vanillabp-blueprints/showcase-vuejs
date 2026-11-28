@@ -390,7 +390,7 @@ class ManualRatingIT extends ScenarioTest {
   }
 
   @Test
-  @DisplayName("11.3 a task which is done, unknown, or of another credit check is not found")
+  @DisplayName("11.3 a task which is unknown or of another credit check is not found, and a done task is read only")
   void aTaskWhichIsNotOpenIsNotFound() {
 
     final var waiting = waitingForRating();
@@ -404,8 +404,9 @@ class ManualRatingIT extends ScenarioTest {
 
     bob.completeRateManually(number, waiting.taskId(), RATED);
 
-    assertThatThrownBy(() -> bob.getRateManuallyForm(number, waiting.taskId()))
-        .isInstanceOf(HttpClientErrorException.NotFound.class);
+    assertThat(bob
+        .getRateManuallyForm(number, waiting.taskId())
+        .readOnly()).as("a done task can be read, not changed").isTrue();
     assertThatThrownBy(() -> bob.completeRateManually(number, waiting.taskId(), RATED))
         .isInstanceOf(HttpClientErrorException.NotFound.class);
     assertThatThrownBy(() -> bob.openRateManually(number))

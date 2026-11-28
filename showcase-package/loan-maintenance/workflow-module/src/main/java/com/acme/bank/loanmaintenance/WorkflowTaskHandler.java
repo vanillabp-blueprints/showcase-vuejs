@@ -198,6 +198,13 @@ public class WorkflowTaskHandler {
     columns.put(OLD_SCORE, loan.getOldScore());
     columns.put(NEW_SCORE, loan.getNewScore());
     details.setDetails(columns);
+    // The register of loans holds no phone number, so the text has none.
+    details.setDetailsFulltextSearch(String.join(" ",
+        loan.getCustomerName(),
+        loan.getCustomerNumber(),
+        loan.getLoanAccountNumber(),
+        review.getReviewNumber()));
+    details.setAdmittedUsers(loan.workedOnUsers());
 
     return details;
 

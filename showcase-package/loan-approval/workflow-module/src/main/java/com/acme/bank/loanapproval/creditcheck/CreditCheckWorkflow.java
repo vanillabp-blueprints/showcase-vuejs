@@ -85,4 +85,20 @@ public class CreditCheckWorkflow {
 
   }
 
+  /**
+   * A user task changed without the process doing anything the cockpit notices, for example a user
+   * who is admitted to read it. The cockpit asks the details provider of the task again. The report
+   * is sent after the transaction has been committed.
+   *
+   * @param creditCheck The credit check.
+   * @param taskId      The id of the user task.
+   */
+  void taskChanged(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    businessCockpit.aggregateChanged(creditCheck, taskId);
+
+  }
+
 }

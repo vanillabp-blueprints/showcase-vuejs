@@ -976,3 +976,27 @@ Date: 2026-11-28
 Default taken: letters to a customer use the preferred language of the customer (en or de); mails to an internal mailbox (RISK_TEAM, HEAD_OF_LENDING, RISK_MANAGERS) and to a partner bank are written in English, because neither has a language of its own in the data. The texts the service brings into the cockpit (titles, statuses, columns, forms, pages) are in both languages and the user picks.
 Why this default: section 4 names task titles, case titles, forms, case pages, buttons and messages, not the mails to mailboxes; a mailbox is shared by people who may differ in language.
 Answer: open
+
+## ASK-123 Who counts as somebody who worked on a task
+
+Story: S30
+Date: 2026-11-28
+Default taken: a user worked on a task when the user saved a draft of it or completed it. Opening the form to look does not count. Such a user stays admitted to the task in the cockpit (`admittedUsers`) and may read the form for good, also after leaving the group. The same holds for every task of both modules: Call customer, Check document, Check contract, Assess risk, Approve loan, Rate customer manually and Assess loan at risk.
+Why this default: 11.2 says "somebody who opened a task to work on it", and the module can only tell work from a look by what the person did to the task; a draft or a completion is the proof of work, and a mere look would let everybody who browsed a task keep reading it.
+Answer: open
+
+## ASK-124 What a reader outside the group may do and see
+
+Story: S30
+Date: 2026-11-28
+Default taken: a reader who worked on the task and is no member of the group any more gets the form with `readOnly: true`, every field filled and no working button. Save and Complete answer 403 to such a user. A member of the group who opens a task which is done gets the same read only form (before, the module answered an error). The reader sees what the task holds, case data and what was sent, but no other page of the case: the case page keeps its own groups.
+Why this default: 11.2 says they "can no longer change it"; 11.3 says a form which a person may only read shows everything read only and no buttons. Opening the case page is a different right and stays with the groups of 11.5.
+Answer: open
+
+## ASK-125 What the search finds, and in which language
+
+Story: S30
+Date: 2026-11-28
+Default taken: the text the search looks in holds, for a loan request, an overdraft request and every task of a loan request: customer name, customer number, the phone number as core banking has it, the digits of the phone number alone, and the case number. A credit check, its task, and the task "Assess loan at risk" hold name, customer number and case numbers (the loan account number for the loan task), never the phone number. A portfolio review holds no customer, so its text has none. The text is not per language, because numbers and names are the same in both. An overdraft request now keeps the phone number it read from core banking, which it did not keep before.
+Why this default: 11.2 names the four search terms and says credit checks and portfolio reviews must not hold the phone number (section 4: personal data only where needed); the digits alone let a caller's number be found without the blanks and the plus.
+Answer: open

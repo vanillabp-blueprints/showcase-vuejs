@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
  * @param creditCheckConsent        The draft of the checkbox.
  * @param followUpDate              When the task comes back into the list of open tasks, empty until a call
  *                                  did not reach the customer.
+ * @param readOnly True if the task is done or the user only reads it: the form shows everything and no buttons.
  */
 public record CallCustomerView(
     String loanRequestNumber,
@@ -32,5 +33,6 @@ public record CallCustomerView(
     LocalDate promisedAnswerDate,
     int attempts,
     boolean creditCheckConsent,
-    OffsetDateTime followUpDate) {
+    OffsetDateTime followUpDate,
+    boolean readOnly) {
 }

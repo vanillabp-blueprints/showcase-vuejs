@@ -149,17 +149,19 @@ public class RiskAssessmentService {
    *
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
-   * @return The case data to read and the draft.
+   * @param member            Whether the user may work on the task. Somebody else who worked on it reads it only.
+   * @return The case data to read and the draft, or what was sent if the task is done.
    * @throws BcUnknownTaskException If the loan request has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public AssessRiskView assessRiskForm(
       final String loanRequestNumber,
-      final String taskId) {
+      final String taskId,
+      final boolean member) {
 
     final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
-    final AssessRiskTaskData draft = openAssessTask(loanRequest, taskId).getData();
+    final var task = assessTaskOf(loanRequest, taskId);
+    final AssessRiskTaskData draft = task.getData();
     return new AssessRiskView(
         loanRequest.getLoanRequestNumber(),
         loanRequest.customerName(),
@@ -171,7 +173,8 @@ public class RiskAssessmentService {
         loanRequest.getDocuments(),
         draft.recommendation(),
         draft.collateral(),
-        draft.comment());
+        draft.comment(),
+        !member || !task.isOpen());
 
   }
 
@@ -182,14 +185,20 @@ public class RiskAssessmentService {
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
    * @param entry             What the analyst entered so far.
+   * @param user              The user who saves.
    */
   public void saveAssessRiskDraft(
       final String loanRequestNumber,
       final String taskId,
-      final AssessRiskEntry entry) {
+      final AssessRiskEntry entry,
+      final String user) {
 
-    openAssessTask(loanRequestOf(loanRequestNumber, taskId), taskId)
-        .saveDraft(new AssessRiskTaskData(entry.recommendation(), entry.collateral(), entry.comment()));
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final var task = openAssessTask(loanRequest, taskId);
+    task.saveDraft(new AssessRiskTaskData(entry.recommendation(), entry.collateral(), entry.comment()));
+    if (task.recordWork(user)) {
+      workflow.taskChanged(loanRequest, taskId);
+    }
 
   }
 
@@ -275,7 +284,7 @@ public class RiskAssessmentService {
 
   }
 
-  private static Task openAssessTask(
+  private static Task assessTaskOf(
       final Aggregate loanRequest,
       final String taskId) {
 
@@ -285,6 +294,15 @@ public class RiskAssessmentService {
     if (!task.holds(AssessRiskTaskData.class)) {
       throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
     }
+    return task;
+
+  }
+
+  private static Task openAssessTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = assessTaskOf(loanRequest, taskId);
     if (!task.isOpen()) {
       throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
     }

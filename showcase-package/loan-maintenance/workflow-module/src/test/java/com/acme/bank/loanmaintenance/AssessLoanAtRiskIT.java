@@ -208,8 +208,12 @@ class AssessLoanAtRiskIT extends ScenarioTest {
         .containsEntry("loansAtRisk", 1)
         .containsEntry("putOnWatchList", 1)
         .containsEntry("takenOffWatchList", 0);
-    assertThatThrownBy(() -> as("bob").getAssessLoanAtRiskForm(number, taskId))
-        .isInstanceOf(HttpClientErrorException.class);
+    assertThat(as("bob")
+        .getAssessLoanAtRiskForm(number, taskId)
+        .readOnly()).as("a done task is read only").isTrue();
+    assertThatThrownBy(() -> as("bob").saveAssessLoanAtRiskDraft(number, taskId,
+        new AssessLoanAtRiskInput(LoanDecision.NO_ACTION, "late")))
+            .isInstanceOf(HttpClientErrorException.class);
 
   }
 

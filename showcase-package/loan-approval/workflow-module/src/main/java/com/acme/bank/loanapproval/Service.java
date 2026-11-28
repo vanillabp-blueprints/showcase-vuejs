@@ -221,17 +221,19 @@ public class Service {
    *
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
+   * @param member            Whether the user may work on the task. Somebody else who worked on it reads it only.
    * @return The case data to read and the draft.
    * @throws BcUnknownTaskException If the loan request has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public CallCustomerView callCustomerForm(
       final String loanRequestNumber,
-      final String taskId) {
+      final String taskId,
+      final boolean member) {
 
     final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
-    final CallCustomerTaskData draft = openCallTask(loanRequest, taskId).getData();
+    final var task = callTaskOf(loanRequest, taskId);
+    final CallCustomerTaskData draft = task.getData();
     return new CallCustomerView(
         loanRequest.getLoanRequestNumber(),
         loanRequest.customerName(),
@@ -243,7 +245,8 @@ public class Service {
         loanRequest.getPromisedAnswerDate(),
         draft.attempts(),
         draft.creditCheckConsent(),
-        draft.callAgainAt());
+        draft.callAgainAt(),
+        !member || !task.isOpen());
 
   }
 
@@ -254,15 +257,19 @@ public class Service {
    * @param loanRequestNumber  The number of the loan request.
    * @param taskId             The id of the user task.
    * @param creditCheckConsent The state of the checkbox.
+   * @param user               The user who saves.
    */
   public void saveCallCustomerDraft(
       final String loanRequestNumber,
       final String taskId,
-      final boolean creditCheckConsent) {
+      final boolean creditCheckConsent,
+      final String user) {
 
-    final var task = openCallTask(loanRequestOf(loanRequestNumber, taskId), taskId);
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final var task = openCallTask(loanRequest, taskId);
     final CallCustomerTaskData draft = task.getData();
     task.saveDraft(draft.consentGiven(creditCheckConsent));
+    noteWorker(loanRequest, task, user);
 
   }
 
@@ -470,17 +477,19 @@ public class Service {
    *
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
+   * @param member            Whether the user may work on the task. Somebody else who worked on it reads it only.
    * @return The case data to read and the draft.
    * @throws BcUnknownTaskException If the loan request has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public CheckDocumentView checkDocumentForm(
       final String loanRequestNumber,
-      final String taskId) {
+      final String taskId,
+      final boolean member) {
 
     final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
-    final CheckDocumentTaskData draft = openCheckTask(loanRequest, taskId).getData();
+    final var task = checkTaskOf(loanRequest, taskId);
+    final CheckDocumentTaskData draft = task.getData();
     return new CheckDocumentView(
         loanRequest.getLoanRequestNumber(),
         loanRequest.customerName(),
@@ -489,7 +498,8 @@ public class Service {
         loanRequest.getAmount(),
         draft.decision(),
         draft.reason(),
-        draft.note());
+        draft.note(),
+        !member || !task.isOpen());
 
   }
 
@@ -500,15 +510,19 @@ public class Service {
    * @param loanRequestNumber The number of the loan request.
    * @param taskId            The id of the user task.
    * @param entry             What the clerk entered so far.
+   * @param user              The user who saves.
    */
   public void saveCheckDocumentDraft(
       final String loanRequestNumber,
       final String taskId,
-      final CheckDocumentEntry entry) {
+      final CheckDocumentEntry entry,
+      final String user) {
 
-    final var task = openCheckTask(loanRequestOf(loanRequestNumber, taskId), taskId);
+    final var loanRequest = loanRequestOf(loanRequestNumber, taskId);
+    final var task = openCheckTask(loanRequest, taskId);
     final CheckDocumentTaskData draft = task.getData();
     task.saveDraft(draft.decided(entry.decision(), entry.reason(), entry.note()));
+    noteWorker(loanRequest, task, user);
 
   }
 
@@ -610,7 +624,19 @@ public class Service {
 
   }
 
-  private static Task openCheckTask(
+  /** A user who saved a draft may read the task for good, and the cockpit admits the user to the task. */
+  private void noteWorker(
+      final Aggregate loanRequest,
+      final Task task,
+      final String user) {
+
+    if (task.recordWork(user)) {
+      workflow.taskChanged(loanRequest, task.getTaskId());
+    }
+
+  }
+
+  private static Task checkTaskOf(
       final Aggregate loanRequest,
       final String taskId) {
 
@@ -620,6 +646,15 @@ public class Service {
     if (!task.holds(CheckDocumentTaskData.class)) {
       throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
     }
+    return task;
+
+  }
+
+  private static Task openCheckTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = checkTaskOf(loanRequest, taskId);
     if (!task.isOpen()) {
       throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
     }
@@ -640,7 +675,7 @@ public class Service {
 
   }
 
-  private static Task openCallTask(
+  private static Task callTaskOf(
       final Aggregate loanRequest,
       final String taskId) {
 
@@ -650,6 +685,15 @@ public class Service {
     if (!task.holds(CallCustomerTaskData.class)) {
       throw new BcUnknownTaskException(loanRequest.getLoanRequestNumber(), taskId);
     }
+    return task;
+
+  }
+
+  private static Task openCallTask(
+      final Aggregate loanRequest,
+      final String taskId) {
+
+    final var task = callTaskOf(loanRequest, taskId);
     if (!task.isOpen()) {
       throw new BcTaskNotOpenException(loanRequest.getLoanRequestNumber(), taskId);
     }

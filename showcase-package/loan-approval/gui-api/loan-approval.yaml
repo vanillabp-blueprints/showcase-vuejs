@@ -1103,6 +1103,7 @@ components:
         - promisedAnswerDate
         - attempts
         - creditCheckConsent
+        - readOnly
       properties:
         loanRequestNumber:
           type: string
@@ -1132,6 +1133,11 @@ components:
           type: string
           format: date-time
           description: When the task comes back into the list of open tasks. Empty until a call did not reach the customer
+        readOnly:
+          type: boolean
+          description: >
+            True if the task is done or the user only reads it, for example somebody who worked on the
+            task and then left the group. The form shows everything and no buttons.
     CallAgain:
       type: object
       required:
@@ -1196,6 +1202,7 @@ components:
         - documentType
         - archiveReference
         - amount
+        - readOnly
       properties:
         loanRequestNumber:
           type: string
@@ -1214,6 +1221,11 @@ components:
         note:
           type: string
           description: The draft of the note, at most 500 characters
+        readOnly:
+          type: boolean
+          description: >
+            True if the task is done or the user only reads it, for example somebody who worked on the
+            task and then left the group. The form shows everything and no buttons.
     CheckContractForm:
       type: object
       required:
@@ -1224,6 +1236,7 @@ components:
         - signingDate
         - signatureMatches
         - allPagesSigned
+        - readOnly
       properties:
         loanRequestNumber:
           type: string
@@ -1250,6 +1263,11 @@ components:
         allPagesSigned:
           type: boolean
           description: The draft of the checkbox 'All pages are signed'
+        readOnly:
+          type: boolean
+          description: >
+            True if the task is done or the user only reads it, for example somebody who worked on the
+            task and then left the group. The form shows everything and no buttons.
     Asker:
       type: string
       description: The kind of case which asked for a credit check
@@ -1308,6 +1326,7 @@ components:
         - customerName
         - askedBy
         - askingCaseNumber
+        - readOnly
       properties:
         creditCheckNumber:
           type: string
@@ -1327,6 +1346,11 @@ components:
         source:
           type: string
           description: The draft of the source
+        readOnly:
+          type: boolean
+          description: >
+            True if the task is done or the user only reads it, for example somebody who worked on the
+            task and then left the group. The form shows everything and no buttons.
     RateManuallyInput:
       type: object
       properties:
@@ -1367,6 +1391,7 @@ components:
         - score
         - riskClass
         - documents
+        - readOnly
       properties:
         loanRequestNumber:
           type: string
@@ -1396,6 +1421,11 @@ components:
         comment:
           type: string
           description: The draft of the comment, at most 1000 characters
+        readOnly:
+          type: boolean
+          description: >
+            True if the task is done or the user only reads it, for example somebody who worked on the
+            task and then left the group. The form shows everything and no buttons.
     AssessRiskInput:
       type: object
       properties:

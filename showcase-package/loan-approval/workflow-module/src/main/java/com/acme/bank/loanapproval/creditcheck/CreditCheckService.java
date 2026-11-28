@@ -256,17 +256,19 @@ public class CreditCheckService implements CreditAnswers {
    *
    * @param creditCheckNumber The number of the credit check.
    * @param taskId            The id of the user task.
-   * @return The case data to read and the draft.
+   * @param member            Whether the user may work on the task. Somebody else who worked on it reads it only.
+   * @return The case data to read and the draft, or what was sent if the task is done.
    * @throws BcUnknownTaskException If the credit check has no such task.
-   * @throws BcTaskNotOpenException If the task is done.
    */
   @Transactional(readOnly = true)
   public RateManuallyView rateManuallyForm(
       final String creditCheckNumber,
-      final String taskId) {
+      final String taskId,
+      final boolean member) {
 
     final var creditCheck = creditCheckOf(creditCheckNumber, taskId);
-    final RateManuallyTaskData draft = openRateTask(creditCheck, taskId).getData();
+    final var task = rateTaskOf(creditCheck, taskId);
+    final RateManuallyTaskData draft = task.getData();
     return new RateManuallyView(
         creditCheck.getCreditCheckNumber(),
         creditCheck.customerName(),
@@ -274,7 +276,8 @@ public class CreditCheckService implements CreditAnswers {
         creditCheck.getAskingCaseNumber(),
         creditCheck.getAgencyAskedAt(),
         draft.score(),
-        draft.source());
+        draft.source(),
+        !member || !task.isOpen());
 
   }
 
@@ -285,14 +288,20 @@ public class CreditCheckService implements CreditAnswers {
    * @param creditCheckNumber The number of the credit check.
    * @param taskId            The id of the user task.
    * @param entry             What the analyst entered so far.
+   * @param user              The user who saves.
    */
   public void saveRateManuallyDraft(
       final String creditCheckNumber,
       final String taskId,
-      final RateManuallyEntry entry) {
+      final RateManuallyEntry entry,
+      final String user) {
 
-    openRateTask(creditCheckOf(creditCheckNumber, taskId), taskId)
-        .saveDraft(new RateManuallyTaskData(entry.score(), entry.source()));
+    final var creditCheck = creditCheckOf(creditCheckNumber, taskId);
+    final var task = openRateTask(creditCheck, taskId);
+    task.saveDraft(new RateManuallyTaskData(entry.score(), entry.source()));
+    if (task.recordWork(user)) {
+      workflow.taskChanged(creditCheck, taskId);
+    }
 
   }
 
@@ -447,7 +456,7 @@ public class CreditCheckService implements CreditAnswers {
 
   }
 
-  private static Task openRateTask(
+  private static Task rateTaskOf(
       final CreditCheck creditCheck,
       final String taskId) {
 
@@ -457,6 +466,15 @@ public class CreditCheckService implements CreditAnswers {
     if (!task.holds(RateManuallyTaskData.class)) {
       throw new BcUnknownTaskException(creditCheck.getCreditCheckNumber(), taskId);
     }
+    return task;
+
+  }
+
+  private static Task openRateTask(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    final var task = rateTaskOf(creditCheck, taskId);
     if (!task.isOpen()) {
       throw new BcTaskNotOpenException(creditCheck.getCreditCheckNumber(), taskId);
     }
