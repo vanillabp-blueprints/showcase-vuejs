@@ -99,6 +99,8 @@ before(async () => {
     '--loan-approval.payout-run-cron=*/2 * * * * *',
     // The deadline for missing documents in seconds, so a case closes within a test.
     '--loan-approval.missing-documents-within=PT40S',
+    // The agency has 2 days to answer in the bank. A customer it never answers is rated by hand after seconds.
+    '--loan-approval.agency-answer-within=PT10S',
     `--vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-approval`,
     `--vanillabp.workflow-modules.loan-maintenance.cockpit.workflow-module-uri=http://127.0.0.1:${applicationPort}/loan-maintenance`,
   ]);
@@ -810,5 +812,140 @@ describe('the missing documents in the dev shell', () => {
     for (let attempt = 0; attempt < 60 && !(await caseOf(number)).endedAt; attempt += 1) await frank.waitForTimeout(500);
     assert.ok((await caseOf(number)).endedAt, 'the case has ended');
     await frank.close();
+  });
+});
+
+/** The open task "Rate customer manually" of a credit check, as soon as the 10 seconds of the test are over. */
+async function ratingOf(page, creditCheckNumber) {
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const answer = await page.request.get(`${devShell}/wm/loan-approval/api/credit-checks/${creditCheckNumber}/rate-manually`);
+    if (answer.ok()) return (await answer.json()).taskId;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the credit check ${creditCheckNumber} has no open task "Rate customer manually"`);
+}
+
+/** The number of the credit check which a loan request asked for: the credit check reports the loan request as the case which asked. */
+async function creditCheckOf(page, loanRequestNumber) {
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const answer = await fetch(`${simulator}/official-api/gui/api/v1/workflow`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'All', pageNumber: 0, pageSize: 200 }),
+    });
+    const found = (await answer.json()).workflows?.find((workflow) => workflow.bpmnProcessId === 'credit_check' && workflow.details?.askedFor === loanRequestNumber);
+    if (found) return found.businessId;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the loan request ${loanRequestNumber} did not ask for a credit check`);
+}
+
+/** Paula Slow, whom the agency never answers: the documents are accepted and the credit check waits for the risk team. */
+async function loanOfPaulaSlow() {
+  const alice = await openAs('alice');
+  const number = await requestLoanAs(alice, 'C-100005');
+  const answer = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer/${await callOf(alice, number)}`, {
+    data: { creditCheckConsent: true },
+  });
+  assert.equal(answer.status(), 204);
+  const tasks = await documentTasksOf(alice, number);
+  await alice.close();
+  const frank = await openAs('frank');
+  for (const task of tasks) {
+    const accepted = await frank.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/check-documents/${task.taskId}`, { data: { decision: 'ACCEPT' } });
+    assert.equal(accepted.status(), 204);
+  }
+  await frank.close();
+  return { number, bob: await openAs('bob') };
+}
+
+describe('the form of the task "Rate customer manually" in the dev shell', () => {
+  it('AC-14 the agency does not answer, bob rates the customer and the score reaches the loan request', async () => {
+    const { number, bob } = await loanOfPaulaSlow();
+    const creditCheck = await creditCheckOf(bob, number);
+    const taskId = await ratingOf(bob, creditCheck);
+    await awaitStatus(bob, creditCheck, 'Manual rating');
+    const report = await lastReportOf(taskId);
+    assert.deepEqual(report.candidateGroups, ['RISK_TEAM']);
+    assert.equal(report.notificationDelivery, 'FORCE');
+
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('rate-manually').waitFor();
+    assert.equal(await bob.getByTestId('customer-name').textContent(), 'Paula Slow');
+    assert.equal(await bob.getByTestId('asked-by').textContent(), 'Loan request');
+    assert.equal(await bob.getByTestId('asking-case').textContent(), number);
+    await bob.getByTestId('score').fill('710');
+    await bob.getByTestId('save').click();
+    await bob.getByTestId('saved').waitFor();
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('score').waitFor();
+    assert.equal(await bob.getByTestId('score').inputValue(), '710', 'the draft is back');
+
+    await bob.getByTestId('source').fill('second agency, report of 19 Nov');
+    await bob.getByTestId('complete').click();
+    await bob.getByTestId('completed').waitFor();
+    await bob.locator('.v-snackbar', { hasText: 'The score is recorded' }).waitFor();
+
+    let loanRequest;
+    for (let attempt = 0; attempt < 120 && loanRequest?.creditScore !== 710; attempt += 1) {
+      loanRequest = await (await bob.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}`)).json();
+      if (loanRequest.creditScore !== 710) await bob.waitForTimeout(500);
+    }
+    assert.equal(loanRequest.creditScore, 710, 'the score of bob is the score of the loan request');
+    await bob.close();
+  });
+
+  it('11.3 refuses a score out of range with a text, and shows the form in German', async () => {
+    const { number, bob } = await loanOfPaulaSlow();
+    const taskId = await ratingOf(bob, await creditCheckOf(bob, number));
+    await bob.goto(`${devShell}/tasks/${taskId}`);
+    await bob.getByTestId('rate-manually').waitFor();
+    await bob.getByTestId('score').fill('1001');
+    await bob.getByTestId('source').fill('x');
+    await bob.getByTestId('complete').click();
+    await bob.getByTestId('problem-score').waitFor();
+    assert.equal(await bob.getByTestId('problem-score').textContent(), 'The score is a whole number from 0 to 1000.');
+    await bob.locator('.dev-shell-language').click();
+    await bob.getByRole('option', { name: 'Deutsch' }).click();
+    await bob.getByTestId('complete').getByText('Abschließen').waitFor();
+    assert.equal(await bob.getByTestId('asked-by').textContent(), 'Kreditantrag');
+    await bob.close();
+  });
+
+  it('11.2 only the risk team: an advisor gets the note and no case data', async () => {
+    const { number, bob } = await loanOfPaulaSlow();
+    const taskId = await ratingOf(bob, await creditCheckOf(bob, number));
+    await bob.close();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/tasks/${taskId}`);
+    await alice.getByTestId('problem-notAllowed').waitFor();
+    assert.equal(await alice.getByTestId('problem-notAllowed').textContent(), 'Only the risk team works on this task.');
+    assert.equal(await alice.getByTestId('customer-name').count(), 0);
+    await alice.close();
+  });
+
+  it('7 the case page of the credit check shows who rated by hand, and an advisor does not see it', async () => {
+    const { number, bob } = await loanOfPaulaSlow();
+    const creditCheck = await creditCheckOf(bob, number);
+    const taskId = await ratingOf(bob, creditCheck);
+    const done = await bob.request.post(`${devShell}/wm/loan-approval/api/credit-checks/${creditCheck}/rate-manually/${taskId}`, { data: { score: 640, source: 'second agency' } });
+    assert.equal(done.status(), 204);
+    await awaitStatus(bob, creditCheck, 'Finished');
+    const workflow = await caseOf(creditCheck);
+
+    await bob.goto(`${devShell}/workflows/${workflow.id}`);
+    await bob.getByTestId('credit-check-number').waitFor();
+    assert.equal(await bob.getByTestId('credit-check-number').textContent(), creditCheck);
+    assert.equal(await bob.getByTestId('credit-check-asking-case').textContent(), number);
+    assert.equal(await bob.getByTestId('credit-check-score').textContent(), '640');
+    assert.equal(await bob.getByTestId('credit-check-score-source').textContent(), 'Manual');
+    assert.equal(await bob.getByTestId('credit-check-rated-by').textContent(), 'bob');
+    await bob.getByTestId('credit-check-no-actions').waitFor();
+    await bob.close();
+
+    const alice = await openAs('alice');
+    const refused = await alice.request.get(`${devShell}/wm/loan-approval/api/credit-checks/${creditCheck}`);
+    assert.equal(refused.status(), 403);
+    await alice.close();
   });
 });

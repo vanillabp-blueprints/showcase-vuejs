@@ -1,5 +1,7 @@
 package com.acme.bank.loanapproval.creditcheck;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,11 +10,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.acme.bank.loanapproval.Groups;
+import com.acme.bank.loanapproval.config.LoanApprovalProperties;
 
+import io.vanillabp.spi.cockpit.usertask.NotificationDelivery;
+import io.vanillabp.spi.cockpit.usertask.PrefilledUserTaskDetails;
+import io.vanillabp.spi.cockpit.usertask.UserTaskDetails;
+import io.vanillabp.spi.cockpit.usertask.UserTaskDetailsProvider;
 import io.vanillabp.spi.cockpit.workflow.PrefilledWorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetails;
 import io.vanillabp.spi.cockpit.workflow.WorkflowDetailsProvider;
 import io.vanillabp.spi.service.BpmnProcess;
+import io.vanillabp.spi.service.TaskEvent;
+import io.vanillabp.spi.service.TaskId;
 import io.vanillabp.spi.service.WorkflowEnded;
 import io.vanillabp.spi.service.WorkflowService;
 import io.vanillabp.spi.service.WorkflowTask;
@@ -50,8 +59,17 @@ public class CreditCheckTaskHandler {
   /** The key of the score in the details of a case. */
   public static final String SCORE = "score";
 
+  /** The key of the kind of case which asked, in the details of a user task. A column of the task list reads it. */
+  public static final String ASKED_FOR_KIND = "askedFor";
+
   @Autowired
   private CreditCheckService creditChecks;
+
+  @Autowired
+  private LoanApprovalProperties properties;
+
+  @Autowired
+  private Clock clock;
 
   /**
    * The process reached "Ask credit agency".
@@ -76,6 +94,71 @@ public class CreditCheckTaskHandler {
       final CreditCheck creditCheck) {
 
     creditChecks.reportResult(creditCheck);
+
+  }
+
+  /**
+   * The BPMS opens the user task "Rate customer manually", and may take it away again. The business
+   * code adds a row for the task on {@code CREATED} and marks it on {@code CANCELED}. Returning
+   * does not complete the task: the form does, through the API of the module.
+   *
+   * @param creditCheck The credit check.
+   * @param taskId      The id the BPMS gave the user task.
+   * @param event       Whether the task was created or canceled.
+   */
+  @WorkflowTask
+  public void rateCustomerManually(
+      final CreditCheck creditCheck,
+      @TaskId final String taskId,
+      @TaskEvent final TaskEvent.Event event) {
+
+    switch (event) {
+      case CREATED -> creditChecks.rateManuallyOpened(creditCheck, taskId);
+      case CANCELED -> creditChecks.taskCanceled(creditCheck, taskId);
+      default -> throw new IllegalStateException("The user task 'Rate customer manually' of credit check '"
+          + creditCheck.getCreditCheckNumber()
+          + "' got the event "
+          + event);
+    }
+
+  }
+
+  /**
+   * What the cockpit shows about the user task "Rate customer manually". The task belongs to the
+   * risk team, so the candidate group is {@code RISK_TEAM} and nobody is assigned: the first
+   * analyst who claims it works on it. It is due one day after it opened, and the cockpit always
+   * notifies, users cannot turn it off.
+   *
+   * @param creditCheck The credit check.
+   * @param details     What the BPMS reported, to be completed here.
+   * @return The details to report.
+   */
+  @UserTaskDetailsProvider(taskDefinition = "rateCustomerManually")
+  public UserTaskDetails rateCustomerManuallyDetails(
+      final CreditCheck creditCheck,
+      final PrefilledUserTaskDetails details) {
+
+    details.setInitiator(creditCheck.getLastActionBy());
+    details.setCandidateGroups(List.of(Groups.RISK_TEAM));
+    details.setDueDate(OffsetDateTime
+        .now(clock)
+        .plus(properties.rateManuallyWithin()));
+    details.setNotificationDelivery(NotificationDelivery.FORCE);
+    details.setTitle(CreditCheckTitle.rateManually(creditCheck));
+    details.setDetails(Map.of(
+        CUSTOMER, creditCheck.customerName(),
+        ASKED_FOR_KIND, Map.of(
+            "en", capitalized(creditCheck.getAskedBy().english()),
+            "de", creditCheck.getAskedBy().german())));
+
+    return details;
+
+  }
+
+  private static String capitalized(
+      final String text) {
+
+    return Character.toUpperCase(text.charAt(0)) + text.substring(1);
 
   }
 

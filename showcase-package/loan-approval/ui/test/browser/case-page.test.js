@@ -105,7 +105,7 @@ describe('the data entry WorkflowPage', () => {
     const { page } = await openPage();
     const answers = await page.evaluate(async (workflow) => [
       await window.bcTest.host.ask('loan-approval', 'WorkflowPage', workflow),
-      await window.bcTest.host.ask('loan-approval', 'WorkflowPage', { ...workflow, bpmnProcessId: 'credit_check' }),
+      await window.bcTest.host.ask('loan-approval', 'WorkflowPage', { ...workflow, bpmnProcessId: 'overdraft_request' }),
     ], WORKFLOW);
     assert.deepEqual(answers, [{ entry: 'LoanApprovalPage', element: ELEMENTS }, undefined]);
     await page.close();

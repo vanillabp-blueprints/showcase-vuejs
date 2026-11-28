@@ -20,6 +20,7 @@ export type {
   CheckContractInput,
   CheckDocumentForm,
   CheckDocumentInput,
+  CreditCheckCase,
   DocumentDecision,
   DocumentHandedIn,
   DocumentType,
@@ -27,6 +28,8 @@ export type {
   LoanRequestCase,
   LocalizedText,
   Problem,
+  RateManuallyForm,
+  RateManuallyInput,
   RejectionReason,
 } from '@loan-approval-client';
 

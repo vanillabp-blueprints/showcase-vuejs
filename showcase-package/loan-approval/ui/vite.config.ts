@@ -33,6 +33,8 @@ export default defineConfig({
       '@call-customer': fileURLToPath(new URL('./src/call-customer', import.meta.url)),
       '@check-document': fileURLToPath(new URL('./src/check-document', import.meta.url)),
       '@check-contract': fileURLToPath(new URL('./src/check-contract', import.meta.url)),
+      '@rate-manually': fileURLToPath(new URL('./src/rate-manually', import.meta.url)),
+      '@credit-check-page': fileURLToPath(new URL('./src/credit-check-page', import.meta.url)),
       '@gui-client': fileURLToPath(new URL('./src/shared/api.ts', import.meta.url)),
       ...(existsSync(publishedTokens) ? {} : { '@acme/bc-theme/src/tokens.css': tokens }),
     },

@@ -23,6 +23,24 @@ export const START_FORM = 'StartForm';
 /** The id of the BPMN process of the document check, called from the loan request. Its tasks belong to the loan request. */
 export const BPMN_PROCESS_ID_DOCUMENT_CHECK = 'document_check';
 
+/** The id of the BPMN process of a credit check, as the case list reports it. */
+export const BPMN_PROCESS_ID_CREDIT_CHECK = 'credit_check';
+
+/** The task definition of the user task "Rate customer manually", as the BPMN file names it. */
+export const RATE_MANUALLY = 'rateCustomerManually';
+
+/**
+ * The visual entry of the form of "Rate customer manually". It is a file of its own, so the
+ * cockpit loads it only when somebody opens that task.
+ */
+export const RATE_MANUALLY_FORM = 'RateManuallyForm';
+
+/**
+ * The visual entry of the case page of a credit check. It is a file of its own, so the cockpit
+ * loads it only when it shows a credit check.
+ */
+export const CREDIT_CHECK_PAGE = 'CreditCheckPage';
+
 /** The task definition of the user task "Call customer", as the BPMN file names it. */
 export const CALL_CUSTOMER = 'callCustomer';
 
@@ -88,6 +106,7 @@ export const DETAILS = {
   advisor: 'advisor',
   promisedAnswerDate: 'promisedAnswerDate',
   riskClass: 'riskClass',
+  askedFor: 'askedFor',
 } as const;
 
 /**
@@ -103,6 +122,18 @@ export const CHECK_DOCUMENT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_DOCUM
 
 /** The web component of the form of "Check contract", built as the one of "Call customer" is. */
 export const CHECK_CONTRACT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CHECK_CONTRACT, 'form');
+
+/** The web component of the form of "Rate customer manually", built as the one of "Call customer" is. */
+export const RATE_MANUALLY_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_CREDIT_CHECK, RATE_MANUALLY, 'form');
+
+/**
+ * The web components of the case page of a credit check: one for the area 'all' and one for
+ * 'information'. The page has no actions, so a cockpit with areas draws no 'actions' part.
+ */
+export const CREDIT_CHECK_PAGE_ELEMENTS = {
+  all: elementName.workflow(BPMN_PROCESS_ID_CREDIT_CHECK, 'page'),
+  information: elementName.workflow(BPMN_PROCESS_ID_CREDIT_CHECK, 'information'),
+};
 
 /**
  * The web components of the case page: one for the area 'all', and one for each area a cockpit

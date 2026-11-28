@@ -369,6 +369,152 @@ export type CheckContractTexts = (typeof checkContractTexts)['en'];
 export const checkContractTextsOf = (language: string | undefined): CheckContractTexts =>
   (checkContractTexts[language as Language] ?? checkContractTexts.en) as CheckContractTexts;
 
+const rateManuallyTexts = {
+  en: {
+    loading: 'Loading…',
+    caseData: 'The credit check',
+    creditCheck: 'Credit check',
+    customer: 'Customer',
+    askedBy: 'Asked by',
+    askedByKinds: {
+      LOAN_REQUEST: 'Loan request',
+      OVERDRAFT_REQUEST: 'Overdraft request',
+      PORTFOLIO_REVIEW: 'Portfolio review',
+    } as Record<string, string>,
+    askingCase: 'Case',
+    agencyAskedAt: 'The agency was asked on',
+    rating: 'Rating',
+    score: 'Score (0 to 1000)',
+    source: 'Source',
+    sourceHint: 'For example "second agency, report of 19 Nov"',
+    save: 'Save',
+    complete: 'Complete',
+    saved: 'The draft is saved.',
+    completedNotification: 'The score is recorded and goes to the case which asked.',
+    completed: 'This task is completed.',
+    problems: {
+      score: {
+        MISSING: 'Enter the score.',
+        OUT_OF_RANGE: 'The score is a whole number from 0 to 1000.',
+      } as Record<string, string>,
+      source: {
+        MISSING: 'Say where the score comes from.',
+      } as Record<string, string>,
+    },
+    notAllowed: 'Only the risk team works on this task.',
+    notOpen: 'This task is not open any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    caseData: 'Die Bonitätsprüfung',
+    creditCheck: 'Bonitätsprüfung',
+    customer: 'Kunde',
+    askedBy: 'Angefragt von',
+    askedByKinds: {
+      LOAN_REQUEST: 'Kreditantrag',
+      OVERDRAFT_REQUEST: 'Überziehungsrahmen',
+      PORTFOLIO_REVIEW: 'Portfolioprüfung',
+    } as Record<string, string>,
+    askingCase: 'Fall',
+    agencyAskedAt: 'Die Auskunftei wurde gefragt am',
+    rating: 'Bewertung',
+    score: 'Score (0 bis 1000)',
+    source: 'Quelle',
+    sourceHint: 'Zum Beispiel „zweite Auskunftei, Bericht vom 19. Nov“',
+    save: 'Speichern',
+    complete: 'Abschließen',
+    saved: 'Der Entwurf ist gespeichert.',
+    completedNotification: 'Der Score ist festgehalten und geht an den anfragenden Fall.',
+    completed: 'Diese Aufgabe ist erledigt.',
+    problems: {
+      score: {
+        MISSING: 'Geben Sie den Score ein.',
+        OUT_OF_RANGE: 'Der Score ist eine ganze Zahl von 0 bis 1000.',
+      } as Record<string, string>,
+      source: {
+        MISSING: 'Geben Sie an, woher der Score stammt.',
+      } as Record<string, string>,
+    },
+    notAllowed: 'Nur das Risikoteam bearbeitet diese Aufgabe.',
+    notOpen: 'Diese Aufgabe ist nicht mehr offen.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type RateManuallyTexts = (typeof rateManuallyTexts)['en'];
+
+/**
+ * The texts of the form "Rate customer manually" for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const rateManuallyTextsOf = (language: string | undefined): RateManuallyTexts =>
+  (rateManuallyTexts[language as Language] ?? rateManuallyTexts.en) as RateManuallyTexts;
+
+const creditCheckTexts = {
+  en: {
+    loading: 'Loading…',
+    details: 'Credit check',
+    creditCheck: 'Number',
+    customer: 'Customer',
+    customerNumber: 'Customer number',
+    askedBy: 'Asked by',
+    askedByKinds: {
+      LOAN_REQUEST: 'Loan request',
+      OVERDRAFT_REQUEST: 'Overdraft request',
+      PORTFOLIO_REVIEW: 'Portfolio review',
+    } as Record<string, string>,
+    askingCase: 'Case which asked',
+    status: 'Status',
+    agencyReference: 'Agency reference',
+    score: 'Score',
+    scoreSource: 'Source of the score',
+    scoreSources: { AGENCY: 'Agency', MANUAL: 'Manual' } as Record<string, string>,
+    ratedBy: 'Rated by',
+    none: 'not known yet',
+    noActions: 'There is nothing you can do on this case.',
+    notAllowed: 'Only the risk team and the risk managers see credit checks.',
+    notFound: 'There is no such credit check.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    details: 'Bonitätsprüfung',
+    creditCheck: 'Nummer',
+    customer: 'Kunde',
+    customerNumber: 'Kundennummer',
+    askedBy: 'Angefragt von',
+    askedByKinds: {
+      LOAN_REQUEST: 'Kreditantrag',
+      OVERDRAFT_REQUEST: 'Überziehungsrahmen',
+      PORTFOLIO_REVIEW: 'Portfolioprüfung',
+    } as Record<string, string>,
+    askingCase: 'Anfragender Fall',
+    status: 'Status',
+    agencyReference: 'Referenz der Auskunftei',
+    score: 'Score',
+    scoreSource: 'Quelle des Scores',
+    scoreSources: { AGENCY: 'Auskunftei', MANUAL: 'Manuell' } as Record<string, string>,
+    ratedBy: 'Bewertet von',
+    none: 'noch nicht bekannt',
+    noActions: 'Hier gibt es nichts zu tun.',
+    notAllowed: 'Nur das Risikoteam und die Risikomanager sehen Bonitätsprüfungen.',
+    notFound: 'Diese Bonitätsprüfung gibt es nicht.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type CreditCheckTexts = (typeof creditCheckTexts)['en'];
+
+/**
+ * The texts of the case page of a credit check for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const creditCheckTextsOf = (language: string | undefined): CreditCheckTexts =>
+  (creditCheckTexts[language as Language] ?? creditCheckTexts.en) as CreditCheckTexts;
+
 const caseTexts = {
   en: {
     loading: 'Loading…',

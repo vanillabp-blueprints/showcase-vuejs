@@ -52,6 +52,8 @@ const entries = {
   CallCustomerForm: 'src/call-customer/call-customer-form.ts',
   CheckDocumentForm: 'src/check-document/check-document-form.ts',
   CheckContractForm: 'src/check-contract/check-contract-form.ts',
+  RateManuallyForm: 'src/rate-manually/rate-manually-form.ts',
+  CreditCheckPage: 'src/credit-check-page/credit-check-page.ts',
   LoanApprovalPage: 'src/case-page/case-page.ts',
   WorkflowPage: 'src/data/workflow-page.ts',
   [USER_TASK_FORM]: 'src/data/user-task-form.ts',

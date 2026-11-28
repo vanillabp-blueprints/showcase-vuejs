@@ -12,10 +12,10 @@ public enum Asker {
   LOAN_REQUEST(Purpose.NEW_CREDIT, "loan request", "Kreditantrag"),
 
   /** An overdraft request. */
-  OVERDRAFT_REQUEST(Purpose.OVERDRAFT, "overdraft request", "Überziehungsantrag"),
+  OVERDRAFT_REQUEST(Purpose.OVERDRAFT, "overdraft request", "Überziehungsrahmen"),
 
   /** A portfolio review, which watches a loan the bank has paid out. */
-  PORTFOLIO_REVIEW(Purpose.PORTFOLIO_MONITORING, "portfolio review", "Portfolio-Überprüfung");
+  PORTFOLIO_REVIEW(Purpose.PORTFOLIO_MONITORING, "portfolio review", "Portfolioprüfung");
 
   private final Purpose purpose;
 

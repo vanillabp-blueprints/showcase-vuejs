@@ -58,6 +58,21 @@ public class CreditCheckWorkflow {
   }
 
   /**
+   * The risk analyst rated the customer, so the user task "Rate customer manually" is completed
+   * and the process goes on. The aggregate already holds the result of the task.
+   *
+   * @param creditCheck The credit check.
+   * @param taskId      The id of the user task.
+   */
+  void completeUserTask(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    bpms.completeUserTask(creditCheck, taskId);
+
+  }
+
+  /**
    * The case changed, for example its status. The cockpit reports a case when it starts and when
    * it ends. Whatever changes in between has to be told, or the case list keeps the old status.
    *

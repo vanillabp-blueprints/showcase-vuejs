@@ -8,6 +8,7 @@
 import type { BcPageParts, GuiApiData, UserTaskFormFunction } from '@acme/bc-module-kit';
 import {
   BPMN_PROCESS_ID,
+  BPMN_PROCESS_ID_CREDIT_CHECK,
   BPMN_PROCESS_ID_DOCUMENT_CHECK,
   CALL_CUSTOMER,
   CALL_CUSTOMER_ELEMENT,
@@ -18,6 +19,9 @@ import {
   CHECK_DOCUMENT,
   CHECK_DOCUMENT_ELEMENT,
   CHECK_DOCUMENT_FORM,
+  RATE_MANUALLY,
+  RATE_MANUALLY_ELEMENT,
+  RATE_MANUALLY_FORM,
 } from '@loan-approval';
 
 /** The forms of the process loan_approval, by task definition. */
@@ -31,9 +35,15 @@ const documentCheckForms: Record<string, BcPageParts> = {
   [CHECK_DOCUMENT]: { entry: CHECK_DOCUMENT_FORM, element: CHECK_DOCUMENT_ELEMENT },
 };
 
+/** The forms of the process credit_check, a case of its own, by task definition. */
+const creditCheckForms: Record<string, BcPageParts> = {
+  [RATE_MANUALLY]: { entry: RATE_MANUALLY_FORM, element: RATE_MANUALLY_ELEMENT },
+};
+
 /** undefined tells the cockpit that this user task is not one of this module. */
 const formsOf = (bpmnProcessId: string | undefined) => {
   if (bpmnProcessId === BPMN_PROCESS_ID) return loanApprovalForms;
+  if (bpmnProcessId === BPMN_PROCESS_ID_CREDIT_CHECK) return creditCheckForms;
   return bpmnProcessId === BPMN_PROCESS_ID_DOCUMENT_CHECK ? documentCheckForms : undefined;
 };
 

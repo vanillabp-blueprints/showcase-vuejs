@@ -4,7 +4,7 @@ import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
 import { workflowPage } from '../src/data/workflow-page';
-import { CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, CREDIT_CHECK_PAGE_ELEMENTS, RATE_MANUALLY_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -32,7 +32,7 @@ describe('the data entry WorkflowList', () => {
   });
 
   it('adds nothing to the cases of other processes', () => {
-    expect(workflowListColumns({ bpmnProcessId: 'credit_check' })).toBeUndefined();
+    expect(workflowListColumns({ bpmnProcessId: 'overdraft_request' })).toBeUndefined();
   });
 });
 
@@ -62,10 +62,20 @@ describe('the data entry UserTaskForm', () => {
     expect(userTaskForm({ bpmnProcessId: 'document_check', taskDefinition: 'checkContract' })).toBeUndefined();
   });
 
+  it('names the form of "Rate customer manually" for the credit check, and for no other process', () => {
+    expect(userTaskForm({ bpmnProcessId: 'credit_check', taskDefinition: 'rateCustomerManually' })).toEqual({
+      entry: 'RateManuallyForm',
+      element: RATE_MANUALLY_ELEMENT,
+    });
+    expect(RATE_MANUALLY_ELEMENT).toMatch(/^loan-approval-[a-z0-9]+-credit-check--rate-customer-manually--form$/);
+    expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'rateCustomerManually' })).toBeUndefined();
+  });
+
   it('names no form for another task or another process', () => {
     expect(userTaskForm({ bpmnProcessId: 'loan_approval', taskDefinition: 'checkDocument' })).toBeUndefined();
     expect(userTaskForm({ bpmnProcessId: 'document_check', taskDefinition: 'callCustomer' })).toBeUndefined();
     expect(userTaskForm({ bpmnProcessId: 'credit_check', taskDefinition: 'callCustomer' })).toBeUndefined();
+    expect(userTaskForm({ bpmnProcessId: 'overdraft_request', taskDefinition: 'rateCustomerManually' })).toBeUndefined();
   });
 });
 
@@ -86,8 +96,15 @@ describe('the data entry UserTaskList', () => {
     ]);
   });
 
+  it('adds customer and the kind of case which asked to the task of a credit check', () => {
+    const columns = userTaskListColumns({ bpmnProcessId: 'credit_check' });
+
+    expect(columns?.map((column) => column.path)).toEqual(['details.customer', 'details.askedFor']);
+    expect(columns?.filter((column) => column.type === 'i18n').map((column) => column.path)).toEqual(['details.askedFor']);
+  });
+
   it('adds nothing to the tasks of other processes', () => {
-    expect(userTaskListColumns({ bpmnProcessId: 'credit_check' })).toBeUndefined();
+    expect(userTaskListColumns({ bpmnProcessId: 'overdraft_request' })).toBeUndefined();
   });
 });
 
@@ -99,7 +116,13 @@ describe('the data entry WorkflowPage', () => {
     expect(CASE_PAGE_ELEMENTS.actions).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--actions$/);
   });
 
+  it('names the page of a credit check, which has no actions', () => {
+    expect(workflowPage({ bpmnProcessId: 'credit_check' })).toEqual({ entry: 'CreditCheckPage', element: CREDIT_CHECK_PAGE_ELEMENTS });
+    expect(CREDIT_CHECK_PAGE_ELEMENTS.all).toMatch(/^loan-approval-[a-z0-9]+-credit-check--page$/);
+    expect(Object.keys(CREDIT_CHECK_PAGE_ELEMENTS)).toEqual(['all', 'information']);
+  });
+
   it('names nothing for the cases of other processes', () => {
-    expect(workflowPage({ bpmnProcessId: 'credit_check' })).toBeUndefined();
+    expect(workflowPage({ bpmnProcessId: 'overdraft_request' })).toBeUndefined();
   });
 });

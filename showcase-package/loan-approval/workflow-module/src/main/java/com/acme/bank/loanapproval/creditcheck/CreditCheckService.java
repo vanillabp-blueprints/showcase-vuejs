@@ -2,6 +2,7 @@ package com.acme.bank.loanapproval.creditcheck;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -16,6 +17,14 @@ import com.acme.bank.externalsystems.creditrating.CreditAnswers;
 import com.acme.bank.externalsystems.creditrating.CreditRating;
 import com.acme.bank.externalsystems.creditrating.Inquiry;
 import com.acme.bank.externalsystems.creditrating.UnknownInquiryException;
+import com.acme.bank.loanapproval.LoanRequestRefusedException;
+import com.acme.bank.loanapproval.LoanRequestRefusedException.Problem;
+import com.acme.bank.loanapproval.config.LoanApprovalProperties;
+import com.acme.bank.loanapproval.model.usertask.RateManuallyTaskData;
+import com.acme.bank.loanapproval.model.usertask.Task;
+
+import io.vanillabp.cockpit.support.usertask.BcTaskNotOpenException;
+import io.vanillabp.cockpit.support.usertask.BcUnknownTaskException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -43,6 +52,13 @@ public class CreditCheckService implements CreditAnswers {
 
   @Autowired
   private Clock clock;
+
+  @Autowired
+  private LoanApprovalProperties properties;
+
+  private static final int MIN_SCORE = 0;
+
+  private static final int MAX_SCORE = 1000;
 
   /** The kinds of case which ask for credit checks, each one with its way to take the result. */
   private final Map<Asker, AskingCase> askingCases;
@@ -110,6 +126,9 @@ public class CreditCheckService implements CreditAnswers {
       return;
     }
 
+    final var askedAt = OffsetDateTime.now(clock);
+    creditCheck.setAgencyAskedAt(askedAt);
+    creditCheck.setAgencyDeadlineAt(askedAt.plus(properties.agencyAnswerWithin()));
     final var agencyReference = creditRating.ask(new Inquiry(
         creditCheck.getCreditCheckNumber(),
         creditCheck
@@ -132,7 +151,8 @@ public class CreditCheckService implements CreditAnswers {
 
   /**
    * The agency answers. The score is taken once: an answer which comes again, also with another
-   * score, changes nothing. The agency finds the credit check by the number of the bank or by
+   * score, changes nothing. An answer which comes after the waiting time is ignored: the risk team
+   * rates the customer then, and the score it enters is the one the case which asked gets. The agency finds the credit check by the number of the bank or by
    * its own reference.
    *
    * @param answer What the agency reported.
@@ -147,6 +167,11 @@ public class CreditCheckService implements CreditAnswers {
         .or(() -> creditChecks.lockedByAgencyReference(answer.agencyReference()))
         .orElseThrow(() -> new UnknownInquiryException(answer));
 
+    if (creditCheck.getStatus() != CreditCheckStatus.WAITING_FOR_AGENCY) {
+      log.info("Credit check '{}' does not wait for the agency any more, so the late answer '{}' is ignored",
+          creditCheck.getCreditCheckNumber(), answer.agencyReference());
+      return;
+    }
     if (creditCheck.getScore() != null) {
       log.info("The score of credit check '{}' came before, so the answer '{}' changes nothing",
           creditCheck.getCreditCheckNumber(), answer.agencyReference());
@@ -154,11 +179,195 @@ public class CreditCheckService implements CreditAnswers {
     }
 
     creditCheck.setScore(answer.score());
+    creditCheck.setScoreSource(ScoreSource.AGENCY);
     creditCheck.setReportedAt(answer.reportedAt());
     workflow.agencyAnswered(creditCheck);
 
     log.info("The agency reported the score {} for credit check '{}'", answer.score(),
         creditCheck.getCreditCheckNumber());
+
+  }
+
+  /**
+   * The agency did not answer in time, and the process opened the user task "Rate customer
+   * manually". It becomes a row of its own next to the credit check, and the status says that the
+   * risk team is rating.
+   *
+   * @param creditCheck The credit check.
+   * @param taskId      The id of the user task just created.
+   */
+  public void rateManuallyOpened(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    creditCheck.addTask(Task.opened(taskId, RateManuallyTaskData.empty()));
+    creditCheck.setStatus(CreditCheckStatus.MANUAL_RATING);
+    workflow.caseChanged(creditCheck);
+
+    log.info("The agency did not answer credit check '{}' in time, so the risk team rates customer '{}'",
+        creditCheck.getCreditCheckNumber(), creditCheck.getCustomerNumber());
+
+  }
+
+  /**
+   * The process took a user task away before somebody completed it.
+   *
+   * @param creditCheck The credit check.
+   * @param taskId      The id of the user task which was canceled.
+   */
+  public void taskCanceled(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    creditCheck
+        .getTask(taskId)
+        .ifPresent(Task::cancel);
+
+  }
+
+  /**
+   * The id of the open user task "Rate customer manually" of a credit check.
+   *
+   * @param creditCheckNumber The number of the credit check.
+   * @return The id of the task.
+   * @throws BcUnknownTaskException If the credit check has no open rating.
+   */
+  @Transactional(readOnly = true)
+  public String openRateManuallyTask(
+      final String creditCheckNumber) {
+
+    return creditChecks
+        .findById(creditCheckNumber)
+        .flatMap(creditCheck -> creditCheck
+            .getTasks()
+            .values()
+            .stream()
+            .filter(Task::isOpen)
+            .filter(task -> task.holds(RateManuallyTaskData.class))
+            .map(Task::getTaskId)
+            .findFirst())
+        .orElseThrow(() -> new BcUnknownTaskException(creditCheckNumber, "rateCustomerManually"));
+
+  }
+
+  /**
+   * What the form of "Rate customer manually" shows.
+   *
+   * @param creditCheckNumber The number of the credit check.
+   * @param taskId            The id of the user task.
+   * @return The case data to read and the draft.
+   * @throws BcUnknownTaskException If the credit check has no such task.
+   * @throws BcTaskNotOpenException If the task is done.
+   */
+  @Transactional(readOnly = true)
+  public RateManuallyView rateManuallyForm(
+      final String creditCheckNumber,
+      final String taskId) {
+
+    final var creditCheck = creditCheckOf(creditCheckNumber, taskId);
+    final RateManuallyTaskData draft = openRateTask(creditCheck, taskId).getData();
+    return new RateManuallyView(
+        creditCheck.getCreditCheckNumber(),
+        creditCheck.customerName(),
+        creditCheck.getAskedBy(),
+        creditCheck.getAskingCaseNumber(),
+        creditCheck.getAgencyAskedAt(),
+        draft.score(),
+        draft.source());
+
+  }
+
+  /**
+   * Keeps the form of "Rate customer manually" with the task. It changes the task only: the credit
+   * check and the process know nothing about a draft.
+   *
+   * @param creditCheckNumber The number of the credit check.
+   * @param taskId            The id of the user task.
+   * @param entry             What the analyst entered so far.
+   */
+  public void saveRateManuallyDraft(
+      final String creditCheckNumber,
+      final String taskId,
+      final RateManuallyEntry entry) {
+
+    openRateTask(creditCheckOf(creditCheckNumber, taskId), taskId)
+        .saveDraft(new RateManuallyTaskData(entry.score(), entry.source()));
+
+  }
+
+  /**
+   * The analyst found the score another way. The task is completed, the score and its source
+   * are written to the credit check, and the process goes on to report the score to the case which
+   * asked. The credit check is locked, so an agency answer at the same moment sees what happened.
+   *
+   * @param creditCheckNumber The number of the credit check.
+   * @param taskId            The id of the user task.
+   * @param entry             What the analyst entered.
+   * @param user              The analyst who completes the task.
+   * @throws LoanRequestRefusedException If the score is missing or not from 0 to 1000, or the source
+   *                                     is missing. The task stays open.
+   */
+  public void completeRateManually(
+      final String creditCheckNumber,
+      final String taskId,
+      final RateManuallyEntry entry,
+      final String user) {
+
+    final var creditCheck = creditChecks
+        .lockedById(creditCheckNumber)
+        .orElseThrow(() -> new BcUnknownTaskException(creditCheckNumber, taskId));
+    final var task = openRateTask(creditCheckOf(creditCheck, taskId), taskId);
+    final var problems = new ArrayList<Problem>();
+    if (entry.score() == null) {
+      problems.add(new Problem("score", "MISSING"));
+    } else if ((entry.score() < MIN_SCORE) || (entry.score() > MAX_SCORE)) {
+      problems.add(new Problem("score", "OUT_OF_RANGE"));
+    }
+    final var source = (entry.source() == null) ? "" : entry.source().strip();
+    if (source.isEmpty()) {
+      problems.add(new Problem("source", "MISSING"));
+    }
+    if (!problems.isEmpty()) {
+      throw new LoanRequestRefusedException(problems);
+    }
+
+    task.complete(new RateManuallyTaskData(entry.score(), source), user);
+    creditCheck.setScore(entry.score());
+    creditCheck.setScoreSource(ScoreSource.MANUAL);
+    creditCheck.setManualSource(source);
+    creditCheck.setRatedBy(user);
+    creditCheck.setLastActionBy(user);
+    workflow.completeUserTask(creditCheck, taskId);
+
+    log.info("'{}' rated the customer of credit check '{}' with the score {}", user, creditCheckNumber, entry.score());
+
+  }
+
+  /**
+   * The credit check as the case page shows it.
+   *
+   * @param creditCheckNumber The number of the credit check.
+   * @return What the page shows.
+   * @throws UnknownCreditCheckException If there is no such credit check.
+   */
+  @Transactional(readOnly = true)
+  public CreditCheckView caseOf(
+      final String creditCheckNumber) {
+
+    final var creditCheck = creditChecks
+        .findById(creditCheckNumber)
+        .orElseThrow(() -> new UnknownCreditCheckException(creditCheckNumber));
+    return new CreditCheckView(
+        creditCheck.getCreditCheckNumber(),
+        creditCheck.customerName(),
+        creditCheck.getCustomerNumber(),
+        creditCheck.getAskedBy(),
+        creditCheck.getAskingCaseNumber(),
+        creditCheck.getStatus(),
+        creditCheck.getAgencyReference(),
+        creditCheck.getScore(),
+        creditCheck.getScoreSource(),
+        creditCheck.getRatedBy());
 
   }
 
@@ -212,6 +421,45 @@ public class CreditCheckService implements CreditAnswers {
     counter.setTaken(counter.getTaken() + 1);
     counters.saveAndFlush(counter);
     return String.format("CC-%d-%06d", year, counter.getTaken());
+
+  }
+
+  private CreditCheck creditCheckOf(
+      final String creditCheckNumber,
+      final String taskId) {
+
+    return creditChecks
+        .findById(creditCheckNumber)
+        .map(found -> creditCheckOf(found, taskId))
+        .orElseThrow(() -> new BcUnknownTaskException(creditCheckNumber, taskId));
+
+  }
+
+  private static CreditCheck creditCheckOf(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    if (!creditCheck.getTasks().containsKey(taskId)) {
+      throw new BcUnknownTaskException(creditCheck.getCreditCheckNumber(), taskId);
+    }
+    return creditCheck;
+
+  }
+
+  private static Task openRateTask(
+      final CreditCheck creditCheck,
+      final String taskId) {
+
+    final var task = creditCheck
+        .getTask(taskId)
+        .orElseThrow(() -> new BcUnknownTaskException(creditCheck.getCreditCheckNumber(), taskId));
+    if (!task.holds(RateManuallyTaskData.class)) {
+      throw new BcUnknownTaskException(creditCheck.getCreditCheckNumber(), taskId);
+    }
+    if (!task.isOpen()) {
+      throw new BcTaskNotOpenException(creditCheck.getCreditCheckNumber(), taskId);
+    }
+    return task;
 
   }
 

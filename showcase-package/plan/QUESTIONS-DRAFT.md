@@ -495,3 +495,51 @@ Date: 2026-11-28
 Default taken: status `Incomplete` ends the case: `Aggregate.isOpen()` is false, "Change advisor" is not offered and answers 409, and the case page shows no action. The process driver has no state "waiting for missing documents" yet: a clerk has to reject a document to reach it, and the driver plays one user only (ASK-014), so that state comes with the story of all demo scenarios.
 Why this default: 5.7 says `Incomplete` is the end of the case, and 4 says an ended case shows its final status and nothing more to do.
 Answer: open
+
+## ASK-063 The 2 days of the credit check count from "Ask credit agency" and are the property `loan-approval.agency-answer-within`
+
+Story: S14
+Date: 2026-11-28
+Default taken: the moment (time the agency was asked plus 2 days) is written to the credit check (`agencyDeadlineAt`) when the agency is asked, and the timer "2 days" reads it as `${agencyDeadline}` (Camunda 8: `=agencyDeadline`), like the other timers of the model. The tests use PT8S. A credit check which was asked again by a second delivery of the task keeps its first moment.
+Why this default: 7 says "2 days after Ask credit agency"; the pattern of the offer expiry and the deadline for missing documents is the same.
+Answer: open
+
+## ASK-064 An agency answer after the 2 days is answered 204 and ignored, also if it comes while the rating is open or after it
+
+Story: S14
+Date: 2026-11-28
+Default taken: once the status is no longer `Waiting for agency` (`Manual rating` or `Finished`), the callback of the agency changes nothing and is answered with 204, so the agency stops retrying. The score stays the one the risk analyst entered. An answer which arrives at the very moment the timer fires is refused by the BPMS in the same way as in ASK-060 and the agency retries.
+Why this default: 7 says "A late agency answer is ignored", and an answer with an error code would only make the agency call again.
+Answer: open
+
+## ASK-065 "Rate customer manually" is for `RISK_TEAM` only, the cockpit always notifies (`FORCE`), and the case page of a credit check is read by `RISK_TEAM` and `RISK_MANAGERS`
+
+Story: S14
+Date: 2026-11-28
+Default taken: the endpoints of the form answer 403 to everybody who is not in `RISK_TEAM` (also `RISK_MANAGERS`), as 11.2 names only that group. "Notification always" is `NotificationDelivery.FORCE`. The task is due one day after it opened (`loan-approval.rate-manually-within`). The case page of a credit check is open to `RISK_TEAM` and `RISK_MANAGERS`, the two groups which see credit checks in the case list.
+Why this default: 11.2 and 11.5; the cockpit library has no value `ALWAYS`, `FORCE` is the one which overrides the user's setting.
+Answer: open
+
+## ASK-066 The score of "Rate customer manually" is checked by the module: whole number from 0 to 1000, source required
+
+Story: S14
+Date: 2026-11-28
+Default taken: a missing score is `score: MISSING`, a score below 0 or above 1000 is `score: OUT_OF_RANGE`, an empty or blank source is `source: MISSING` (all 400 with the list of the wrong fields, the task stays open). The text of the source has no length limit and is stored stripped. The credit check keeps the score, `scoreSource` (`AGENCY` or `MANUAL`), the source text and the user (`ratedBy`).
+Why this default: 11.3 names the two rules and no limit for the text.
+Answer: open
+
+## ASK-067 The task "Rate customer manually" shows the kind of case which asked as a localized text, the case list of a credit check keeps the number
+
+Story: S14
+Date: 2026-11-28
+Default taken: the details of the task carry `customer` and `askedFor` (`Loan request` / `Kreditantrag`, `Overdraft request` / `Überziehungsrahmen`, `Portfolio review` / `Portfolioprüfung`), as the columns of 11.2 name them. The details of the case keep `askedFor` as the number of the asking case, which the case list of a credit check shows until its columns are decided. The German words follow 11.2: the overdraft case is "Überziehungsrahmen" and the portfolio review "Portfolioprüfung" in every German text.
+Why this default: 11.2 says "asked for (loan request, overdraft request or portfolio review)" for the task; the case columns belong to the story of the case pages.
+Answer: open
+
+## ASK-068 The case page of a credit check has the data and no link to the asking case yet
+
+Story: S14
+Date: 2026-11-28
+Default taken: the page shows number, customer (name and number), who asked and the number of the asking case, status, agency reference, score, source of the score and who rated by hand, in the areas `all` and `information`, no `actions`. The link to the asking case "if the user may see it" needs the address of a case in the cockpit and the groups of the user, and comes with the story of all case pages. The case list columns of a credit check are left to that story as well.
+Why this default: the story names the page, and the link is listed in the later story for the four kinds of case.
+Answer: open

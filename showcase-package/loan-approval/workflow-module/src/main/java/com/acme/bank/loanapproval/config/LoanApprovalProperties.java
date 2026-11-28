@@ -28,6 +28,11 @@ import org.springframework.scheduling.support.CronExpression;
  * @param missingDocumentsWithin How long after the letter which asks for missing documents the customer
  *                           can hand them in. The timer "14 days" fires then and the case closes as
  *                           incomplete. The unit is a day.
+ * @param agencyAnswerWithin How long after the credit agency was asked it may take to answer. The timer
+ *                           "2 days" of the credit check fires then, and the risk team rates the customer
+ *                           manually. The unit is a day.
+ * @param rateManuallyWithin How long after the task opened the risk team has to rate the customer
+ *                           manually. The unit is a day.
  * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
  *                           default is every working day at 16:00.
  * @param payoutRunZone      The time zone of the bank's business day. The cron counts in it, and so does
@@ -44,6 +49,8 @@ public record LoanApprovalProperties(
     Duration withdrawalPeriod,
     Duration largeLoanWithdrawalPeriod,
     Duration missingDocumentsWithin,
+    Duration agencyAnswerWithin,
+    Duration rateManuallyWithin,
     String payoutRunCron,
     ZoneId payoutRunZone) {
 
@@ -72,6 +79,12 @@ public record LoanApprovalProperties(
     }
     if (missingDocumentsWithin == null) {
       missingDocumentsWithin = Duration.ofDays(14);
+    }
+    if (agencyAnswerWithin == null) {
+      agencyAnswerWithin = Duration.ofDays(2);
+    }
+    if (rateManuallyWithin == null) {
+      rateManuallyWithin = Duration.ofDays(1);
     }
     if (payoutRunCron == null) {
       payoutRunCron = "0 0 16 * * MON-FRI";

@@ -6,10 +6,11 @@
 // without areas shows the one of 'all'.
 
 import type { GuiApiData, WorkflowPageFunction } from '@acme/bc-module-kit';
-import { BPMN_PROCESS_ID, CASE_PAGE, CASE_PAGE_ELEMENTS } from '@loan-approval';
+import { BPMN_PROCESS_ID, BPMN_PROCESS_ID_CREDIT_CHECK, CASE_PAGE, CASE_PAGE_ELEMENTS, CREDIT_CHECK_PAGE, CREDIT_CHECK_PAGE_ELEMENTS } from '@loan-approval';
 
 /** undefined tells the cockpit that this case is not one of this module. */
 export const workflowPage: WorkflowPageFunction<GuiApiData> = (workflow) => {
+  if (workflow.bpmnProcessId === BPMN_PROCESS_ID_CREDIT_CHECK) return { entry: CREDIT_CHECK_PAGE, element: CREDIT_CHECK_PAGE_ELEMENTS };
   if (workflow.bpmnProcessId !== BPMN_PROCESS_ID) return undefined;
   return { entry: CASE_PAGE, element: CASE_PAGE_ELEMENTS };
 };

@@ -26,4 +26,20 @@ final class CreditCheckTitle {
 
   }
 
+  /**
+   * The title of the user task "Rate customer manually", for example "Rate Jane Roe manually, the
+   * agency did not answer".
+   *
+   * @param creditCheck The credit check.
+   * @return The title per language code.
+   */
+  static Map<String, String> rateManually(
+      final CreditCheck creditCheck) {
+
+    return Map.of(
+        "en", "Rate " + creditCheck.customerName() + " manually, the agency did not answer",
+        "de", creditCheck.customerName() + " manuell bewerten, die Auskunftei hat nicht geantwortet");
+
+  }
+
 }

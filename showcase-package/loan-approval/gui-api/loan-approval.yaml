@@ -519,6 +519,134 @@ paths:
           description: The user is not in the back office
         '404':
           description: The task is not open on this loan request
+  /loan-approval/api/credit-checks/{creditCheckNumber}:
+    get:
+      tags:
+        - loan-approval
+      operationId: getCreditCheckCase
+      summary: What the case page shows about a credit check
+      description: >
+        The data of the credit check. The page has no action. Only the risk team and the risk
+        managers see credit checks in the cockpit.
+      parameters:
+        - name: creditCheckNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditCheckCase'
+        '403':
+          description: The user does not see credit checks in the cockpit
+        '404':
+          description: There is no such credit check
+  /loan-approval/api/credit-checks/{creditCheckNumber}/rate-manually:
+    get:
+      tags:
+        - loan-approval
+      operationId: openRateManually
+      summary: Names the open user task 'Rate customer manually' of a credit check
+      description: >
+        The form of the task needs its id, which the BPMS gave it. The process driver asks for it,
+        and so does a link from a case page which has no task id at hand.
+      parameters:
+        - name: creditCheckNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The open task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpenTask'
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The credit check has no open task 'Rate customer manually'
+  /loan-approval/api/credit-checks/{creditCheckNumber}/rate-manually/{taskId}:
+    parameters:
+      - name: creditCheckNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the credit check, which is the business id of the user task
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The id of the user task, as the cockpit knows it
+    get:
+      tags:
+        - loan-approval
+      operationId: getRateManuallyForm
+      summary: What the form of the user task 'Rate customer manually' shows
+      description: The case data to read, and the draft somebody saved before.
+      responses:
+        '200':
+          description: The form
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RateManuallyForm'
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The task is not open on this credit check
+    put:
+      tags:
+        - loan-approval
+      operationId: saveRateManuallyDraft
+      summary: Keeps what the form holds, without completing the task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RateManuallyInput'
+      responses:
+        '204':
+          description: The draft is kept with the task
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The task is not open on this credit check
+    post:
+      tags:
+        - loan-approval
+      operationId: completeRateManually
+      summary: The analyst found the score another way. Completes the task.
+      description: >
+        The score goes to the case which asked. The score must be a whole number from 0 to 1000
+        and the source must say where it comes from.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RateManuallyInput'
+      responses:
+        '204':
+          description: The task is completed
+        '400':
+          description: The score or the source is missing or wrong, so the task stays open
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is not in the risk team
+        '404':
+          description: The task is not open on this credit check
 components:
   schemas:
     CallCustomerForm:
@@ -680,6 +808,87 @@ components:
         allPagesSigned:
           type: boolean
           description: The draft of the checkbox 'All pages are signed'
+    Asker:
+      type: string
+      description: The kind of case which asked for a credit check
+      enum:
+        - LOAN_REQUEST
+        - OVERDRAFT_REQUEST
+        - PORTFOLIO_REVIEW
+    ScoreSource:
+      type: string
+      description: Where the score of a credit check comes from
+      enum:
+        - AGENCY
+        - MANUAL
+    CreditCheckCase:
+      type: object
+      required:
+        - creditCheckNumber
+        - customerName
+        - customerNumber
+        - askedBy
+        - askingCaseNumber
+        - status
+      properties:
+        creditCheckNumber:
+          type: string
+        customerName:
+          type: string
+        customerNumber:
+          type: string
+        askedBy:
+          $ref: '#/components/schemas/Asker'
+        askingCaseNumber:
+          type: string
+        status:
+          $ref: '#/components/schemas/LocalizedText'
+        agencyReference:
+          type: string
+          description: The reference the agency gave the inquiry. Empty until the agency was asked.
+        score:
+          type: integer
+          description: The score from 0 to 1000. Empty until a score is known.
+        scoreSource:
+          $ref: '#/components/schemas/ScoreSource'
+        ratedBy:
+          type: string
+          description: The user who rated manually. Empty if the agency gave the score.
+    RateManuallyForm:
+      type: object
+      required:
+        - creditCheckNumber
+        - customerName
+        - askedBy
+        - askingCaseNumber
+      properties:
+        creditCheckNumber:
+          type: string
+        customerName:
+          type: string
+        askedBy:
+          $ref: '#/components/schemas/Asker'
+        askingCaseNumber:
+          type: string
+        agencyAskedAt:
+          type: string
+          format: date-time
+          description: When the bank asked the credit agency
+        score:
+          type: integer
+          description: The draft of the score
+        source:
+          type: string
+          description: The draft of the source
+    RateManuallyInput:
+      type: object
+      properties:
+        score:
+          type: integer
+          description: Whole number from 0 to 1000
+        source:
+          type: string
+          description: Where the score comes from, for example "second agency, report of 19 Nov"
     CheckContractInput:
       type: object
       properties:

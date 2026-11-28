@@ -34,3 +34,6 @@ loan-approval:
   payout-run-cron: "*/5 * * * * *"
   # The deadline for missing documents: 14 days in the bank.
   missing-documents-within: PT20S
+  # The agency has 2 days to answer in the bank. A customer it never answers gets the manual rating
+  # after seconds.
+  agency-answer-within: PT8S

@@ -15,6 +15,9 @@ import com.acme.bank.loanapproval.api.server.model.ChangeAdvisorInput;
 import com.acme.bank.loanapproval.api.server.model.RegisterDocumentsInput;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
+import com.acme.bank.loanapproval.api.server.model.CreditCheckCase;
+import com.acme.bank.loanapproval.api.server.model.RateManuallyForm;
+import com.acme.bank.loanapproval.api.server.model.RateManuallyInput;
 import com.acme.bank.loanapproval.api.server.model.CheckContractForm;
 import com.acme.bank.loanapproval.api.server.model.CheckContractInput;
 import com.acme.bank.loanapproval.api.server.model.CheckDocumentForm;
@@ -32,6 +35,9 @@ import com.acme.bank.loanapproval.api.server.model.OpenTask;
 import com.acme.bank.loanapproval.api.server.model.Problem;
 import com.acme.bank.loanapproval.api.server.model.Refusal;
 import com.acme.bank.loanapproval.api.server.model.RequestedLoan;
+import com.acme.bank.loanapproval.creditcheck.CreditCheckService;
+import com.acme.bank.loanapproval.creditcheck.RateManuallyEntry;
+import com.acme.bank.loanapproval.creditcheck.UnknownCreditCheckException;
 import com.acme.bank.loanapproval.model.CheckDecision;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.DocumentType;
@@ -73,6 +79,9 @@ public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private CaseService cases;
+
+  @Autowired
+  private CreditCheckService creditChecks;
 
   @Autowired
   private Cockpit cockpit;
@@ -367,6 +376,86 @@ public class ApiController implements LoanApprovalApi {
 
   }
 
+  @Override
+  public CreditCheckCase getCreditCheckCase(
+      final String creditCheckNumber) {
+
+    cockpit.requireMemberOfOneOf(List.of(Groups.RISK_TEAM, Groups.RISK_MANAGERS));
+    final var view = creditChecks.caseOf(creditCheckNumber);
+    return new CreditCheckCase(
+        view.creditCheckNumber(),
+        view.customerName(),
+        view.customerNumber(),
+        com.acme.bank.loanapproval.api.server.model.Asker.valueOf(view
+            .askedBy()
+            .name()),
+        view.askingCaseNumber(),
+        new LocalizedText(view.status().english(), view.status().german()),
+        view.agencyReference(),
+        view.score(),
+        view.scoreSource() == null
+            ? null
+            : com.acme.bank.loanapproval.api.server.model.ScoreSource.valueOf(view
+                .scoreSource()
+                .name()),
+        view.ratedBy());
+
+  }
+
+  @Override
+  public OpenTask openRateManually(
+      final String creditCheckNumber) {
+
+    cockpit.requireMemberOf(Groups.RISK_TEAM);
+    return new OpenTask(creditChecks.openRateManuallyTask(creditCheckNumber));
+
+  }
+
+  @Override
+  public RateManuallyForm getRateManuallyForm(
+      final String creditCheckNumber,
+      final String taskId) {
+
+    cockpit.requireMemberOf(Groups.RISK_TEAM);
+    final var form = creditChecks.rateManuallyForm(creditCheckNumber, taskId);
+    return new RateManuallyForm(
+        form.creditCheckNumber(),
+        form.customerName(),
+        com.acme.bank.loanapproval.api.server.model.Asker.valueOf(form
+            .askedBy()
+            .name()),
+        form.askingCaseNumber(),
+        form.agencyAskedAt(),
+        form.score(),
+        form.source());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void saveRateManuallyDraft(
+      final String creditCheckNumber,
+      final String taskId,
+      final RateManuallyInput input) {
+
+    cockpit.requireMemberOf(Groups.RISK_TEAM);
+    creditChecks.saveRateManuallyDraft(creditCheckNumber, taskId, new RateManuallyEntry(input.score(), input.source()));
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void completeRateManually(
+      final String creditCheckNumber,
+      final String taskId,
+      final RateManuallyInput input) {
+
+    final var analyst = cockpit.requireMemberOf(Groups.RISK_TEAM);
+    creditChecks.completeRateManually(creditCheckNumber, taskId, new RateManuallyEntry(input.score(), input.source()),
+        analyst.id());
+
+  }
+
   private static CheckContractEntry entryOf(
       final CheckContractInput input) {
 
@@ -448,6 +537,18 @@ public class ApiController implements LoanApprovalApi {
   @ResponseStatus(HttpStatus.NOT_FOUND)
   public void unknown(
       final UnknownLoanRequestException unknown) {
+    // The status says it all.
+  }
+
+  /**
+   * A credit check which does not exist is answered with 404.
+   *
+   * @param unknown The number nobody knows.
+   */
+  @ExceptionHandler(UnknownCreditCheckException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public void unknownCreditCheck(
+      final UnknownCreditCheckException unknown) {
     // The status says it all.
   }
 
