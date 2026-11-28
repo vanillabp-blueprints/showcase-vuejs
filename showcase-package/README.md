@@ -129,6 +129,24 @@ To replace only one system, stay in `local` and set that key, for example
 `application/src/main/resources/application-local.yaml`). Treasury is not an adapter: it calls the
 endpoint `/interest-rates/publications` of `openapi/treasury.yaml` below the base path of this service, a real treasury needs no change here.
 
+### The service forgets its data on restart
+
+The service keeps its data in an in-memory database (`jdbc:h2:mem:showcase`), but the cockpit
+keeps the cases and user tasks in MongoDB. After a restart of the service the cockpit still lists
+the old loan requests, and their pages fail with "There is no such loan request" (404 on
+`/wm/loan-approval/api/loan-requests/...`). Delete the cases of the modules together with the
+restart:
+
+```bash
+docker exec business-cockpit-backend-mongodb-1 mongosh --quiet \
+  -u business-cockpit -p business-cockpit --authenticationDatabase business-cockpit \
+  business-cockpit --eval '
+    db.workflow.deleteMany({workflowModuleId: {$in: ["loan-approval", "loan-maintenance"]}});
+    db.usertask.deleteMany({workflowModuleId: {$in: ["loan-approval", "loan-maintenance"]}});'
+```
+
+Start the service again afterwards.
+
 ## Durations for a demo
 
 All durations of the requirement are properties (documented at the property in
