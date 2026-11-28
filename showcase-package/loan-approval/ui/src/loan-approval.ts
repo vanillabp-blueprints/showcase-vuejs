@@ -180,11 +180,13 @@ export const CREDIT_CHECK_PAGE_ELEMENTS = {
 
 /**
  * The web components of the case page: one for the area 'all', and one for each area a cockpit
- * may have on top. 'information' shows the data of the loan request, 'actions' the actions on the
- * whole case. A cockpit with areas draws those two, a cockpit without areas the one of 'all'.
+ * may have on top. 'information' shows the data of the loan request, 'body' the open tasks and the
+ * process, 'actions' the actions on the whole case. A cockpit with areas draws those three, a
+ * cockpit without areas the one of 'all'.
  */
 export const CASE_PAGE_ELEMENTS = {
   all: elementName.workflow(BPMN_PROCESS_ID, 'page'),
   information: elementName.workflow(BPMN_PROCESS_ID, 'information'),
+  body: elementName.workflow(BPMN_PROCESS_ID, 'body'),
   actions: elementName.workflow(BPMN_PROCESS_ID, 'actions'),
 };

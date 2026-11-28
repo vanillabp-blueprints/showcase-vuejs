@@ -881,6 +881,44 @@ describe('the case page in the dev shell', () => {
     await lea.close();
   });
 
+  it('11.5 the case page shows the open task of the case from the cockpit and draws the process with the step where the case stands', async () => {
+    const { workflow } = await loanWithOpenCall();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/workflows/${workflow.id}`);
+
+    await alice.getByTestId('open-task').waitFor();
+    assert.match(await alice.getByTestId('open-task-title').textContent(), /Jane Roe/);
+    await alice.locator('[data-element-id="Task_CallCustomer"].bc-current').waitFor();
+    assert.equal(await alice.locator('[data-element-id="Start_LoanRequested"].bc-passed').count(), 1);
+    assert.equal(await alice.locator('.bjs-powered-by').first().isVisible(), true, 'the bpmn.io logo stays visible');
+    await alice.getByTestId('process-steps').waitFor();
+    assert.equal(await alice.getByTestId('process-step').last().getAttribute('data-current'), 'true');
+    await alice.close();
+  });
+
+  it('AC-39 AC-37 a withdrawn case shows its end time, the final status and the steps it went through to the end', async () => {
+    const { number, workflow } = await loanWithOpenCall();
+    const alice = await openAs('alice');
+    const withdrawn = await alice.request.post(`${devShell}/wm/loan-approval/api/loan-requests/${number}/withdrawal`, { data: { reason: 'The customer changed his mind' } });
+    assert.equal(withdrawn.status(), 204);
+    let ended;
+    for (let attempt = 0; attempt < 60 && !ended?.endedAt; attempt += 1) {
+      ended = await caseOf(number);
+      if (!ended?.endedAt) await alice.waitForTimeout(500);
+    }
+    assert.ok(ended.endedAt, 'the cockpit knows the case ended');
+    await alice.goto(`${devShell}/workflows/${workflow.id}`);
+
+    await alice.getByTestId('case-ended-at').waitFor();
+    assert.equal(await alice.getByTestId('case-status').textContent(), 'Withdrawn');
+    assert.match(await alice.getByTestId('case-details').textContent(), /Final status/);
+    await alice.getByTestId('no-open-tasks').waitFor();
+    await alice.getByTestId('process-steps').waitFor();
+    assert.match(await alice.getByTestId('process-steps').textContent(), /Withdrawal requested/);
+    assert.equal(await alice.locator('[data-testid="process-step"][data-current="true"]').count(), 0, 'nothing runs any more');
+    await alice.close();
+  });
+
   it('shows the page in German when the user chooses German', async () => {
     const { workflow } = await loanWithOpenCall();
     const lea = await openAs('lea');

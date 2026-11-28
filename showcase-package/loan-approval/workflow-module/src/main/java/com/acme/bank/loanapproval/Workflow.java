@@ -1,5 +1,8 @@
 package com.acme.bank.loanapproval;
 
+import java.io.InputStream;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,7 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.acme.bank.loanapproval.model.Aggregate;
 
 import io.vanillabp.spi.cockpit.BusinessCockpitService;
+import io.vanillabp.spi.process.ProcessDefinition;
 import io.vanillabp.spi.process.ProcessService;
+import io.vanillabp.spi.process.WorkflowHistory;
 
 /**
  * Outgoing half of the contact with the BPMS: the application tells the process what happened.
@@ -216,6 +221,53 @@ public class Workflow {
       final String taskId) {
 
     businessCockpit.aggregateChanged(loanRequest, taskId);
+
+  }
+
+  /**
+   * The process models the case uses: the one it runs on, and those its call activities call. A
+   * viewer needs the id of a model before it can ask for its diagram.
+   *
+   * @param loanRequest    The loan request.
+   * @param historyContext The context of a call activity, or {@code null} for the case itself.
+   * @return The models, the one the case runs on first.
+   */
+  public List<ProcessDefinition> processDefinitions(
+      final Aggregate loanRequest,
+      final String historyContext) {
+
+    return bpms.getProcessDefinitions(loanRequest, historyContext);
+
+  }
+
+  /**
+   * The BPMN XML of a model, which a viewer draws. The id of the model is a string nobody parses:
+   * it is handed back as it was reported.
+   *
+   * @param processDefinitionId The id of a model, as reported.
+   * @return The BPMN XML.
+   */
+  public InputStream bpmnXml(
+      final String processDefinitionId) {
+
+    return bpms.getBpmnXml(processDefinitionId);
+
+  }
+
+  /**
+   * What the case went through, as the process engine recorded it: the steps with their start and
+   * end time. A viewer marks the diagram by it. The application decides nothing by it, because the
+   * history of a remote engine lags behind.
+   *
+   * @param loanRequest    The loan request.
+   * @param historyContext The context of a call activity, or {@code null} for the case itself.
+   * @return The history.
+   */
+  public WorkflowHistory history(
+      final Aggregate loanRequest,
+      final String historyContext) {
+
+    return bpms.getWorkflowHistory(loanRequest, historyContext);
 
   }
 

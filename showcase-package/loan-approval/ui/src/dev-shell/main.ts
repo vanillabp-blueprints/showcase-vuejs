@@ -2,6 +2,7 @@ import { DevShellApp, devShellVuetify } from '@acme/bc-dev-shell-vue';
 import { createApp, h } from 'vue';
 import ActionsArea from '@case-page/ActionsArea.vue';
 import AllArea from '@case-page/AllArea.vue';
+import BodyArea from '@case-page/BodyArea.vue';
 import InformationArea from '@case-page/InformationArea.vue';
 import ApproveLoanForm from '@approve-loan/ApproveLoanForm.vue';
 import AssessRiskForm from '@assess-risk/AssessRiskForm.vue';
@@ -42,6 +43,7 @@ const components = {
   [CREDIT_CHECK_PAGE_ELEMENTS.information]: CreditCheckInformationArea,
   [CASE_PAGE_ELEMENTS.all]: AllArea,
   [CASE_PAGE_ELEMENTS.information]: InformationArea,
+  [CASE_PAGE_ELEMENTS.body]: BodyArea,
   [CASE_PAGE_ELEMENTS.actions]: ActionsArea,
 };
 

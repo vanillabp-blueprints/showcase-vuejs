@@ -7,7 +7,7 @@
 // `npm test` builds before it runs these tests; they read dist/micro-frontends.
 
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { after, before, describe, it } from 'node:test';
@@ -23,7 +23,18 @@ const { BUILD_ID } = await import(pathToFileURL(join(projectDir, 'src', 'bc-buil
 const ELEMENTS = {
   all: `loan-approval-${BUILD_ID}-loan-approval--page`,
   information: `loan-approval-${BUILD_ID}-loan-approval--information`,
+  body: `loan-approval-${BUILD_ID}-loan-approval--body`,
   actions: `loan-approval-${BUILD_ID}-loan-approval--actions`,
+};
+// The model of the module itself, as the process engine hands it out.
+const BPMN = readFileSync(join(projectDir, '..', 'workflow-module', 'src', 'main', 'resources', 'loan-approval', 'processes', 'camunda7', 'loan_approval.bpmn'), 'utf8');
+const HISTORY = {
+  processDefinitionId: 'loan_approval:1:1',
+  startTime: '2026-11-28T09:00:00Z',
+  elements: [
+    { elementId: 'Start_LoanRequested', elementType: 'START_EVENT', startTime: '2026-11-28T09:00:00Z', endTime: '2026-11-28T09:00:01Z' },
+    { elementId: 'Task_CallCustomer', elementType: 'USER_TASK', startTime: '2026-11-28T09:00:01Z' },
+  ],
 };
 const WORKFLOW = { id: 'wf-1', businessId: 'LR-2026-000001', bpmnProcessId: 'loan_approval' };
 const CASE_PATH = '/wm/loan-approval/api/loan-requests/LR-2026-000001';
@@ -39,6 +50,7 @@ const CASE = {
   status: { en: 'Requested', de: 'Angefragt' },
   promisedAnswerDate: '2026-12-01',
   documents: [],
+  partnerAnswers: [],
   allowedActions: ['CHANGE_ADVISOR', 'WITHDRAW_LOAN_REQUEST'],
 };
 const WAITING = {
@@ -77,7 +89,7 @@ after(async () => {
  * the advisor was changed or the loan request withdrawn. PUT answers `changeStatus` (204 by default) with `problems` as the body
  * of a 400, and keeps every body sent.
  */
-async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatus = 200, changeStatus = 204, registerStatus = 204, withdrawStatus = 204, problems = [], query = '' } = {}) {
+async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], history = HISTORY, historyStatus = 200, getStatus = 200, changeStatus = 204, registerStatus = 204, withdrawStatus = 204, problems = [], query = '' } = {}) {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -85,6 +97,8 @@ async function openPage({ cases = [CASE, { ...CASE, advisor: 'erin' }], getStatu
   await page.route(`**${CASE_PATH}`, (route) => (getStatus === 200
     ? route.fulfill({ json: sent.length === 0 || changeStatus !== 204 ? cases[0] : cases[1] })
     : route.fulfill({ status: getStatus })));
+  await page.route(`**${CASE_PATH}/diagram`, (route) => route.fulfill({ contentType: 'application/xml', body: BPMN }));
+  await page.route(`**${CASE_PATH}/history`, (route) => (historyStatus === 200 ? route.fulfill({ json: history }) : route.fulfill({ status: historyStatus })));
   await page.route(`**${CASE_PATH}/advisor`, (route) => {
     sent.push(route.request().postDataJSON());
     return route.fulfill(changeStatus === 400 ? { status: 400, json: { problems } } : { status: changeStatus });
@@ -196,7 +210,7 @@ describe('the case page in the host of the module kit', () => {
   it('11.5 shows the details of the loan request in the area information and the action in the area actions', async () => {
     const { page, pageErrors } = await openPage();
     const drawn = await show(page);
-    assert.deepEqual(drawn.areas.sort(), ['actions', 'information']);
+    assert.deepEqual(drawn.areas.sort(), ['actions', 'body', 'information']);
     await page.getByTestId('case-number').waitFor();
     assert.equal(await page.getByTestId('case-number').textContent(), 'LR-2026-000001');
     assert.equal(await page.getByTestId('case-customer').textContent(), 'Jane Roe');
@@ -281,6 +295,153 @@ describe('the case page in the host of the module kit', () => {
     await show(page);
     await page.getByTestId('case-problem-notFound').waitFor();
     assert.equal(await page.getByTestId('case-details').count(), 0);
+    await page.close();
+  });
+});
+
+describe('the process and the open tasks of the case', () => {
+  const TASK = {
+    id: 'task-1',
+    title: { en: 'Call customer Jane Roe', de: 'Kunde Jane Roe anrufen' },
+    assignee: { id: 'alice', display: 'Alice Advisor' },
+    candidateGroups: [{ id: 'ADVISORS' }],
+    dueDate: '2026-12-01T10:00:00Z',
+  };
+
+  it('11.5 draws the process with bpmn-js, marks the passed step and the current one, and keeps the bpmn.io logo visible', async () => {
+    const { page, pageErrors } = await openPage();
+    await show(page);
+    await page.locator('[data-element-id="Task_CallCustomer"].bc-current').waitFor();
+    assert.equal(await page.locator('[data-element-id="Start_LoanRequested"].bc-passed').count(), 1, 'the start event is passed');
+    assert.equal(await page.locator('[data-element-id="Task_CallCustomer"].bc-passed').count(), 0, 'the step where the case stands is not passed');
+    assert.equal(await page.locator('[data-element-id="Task_DetermineRiskClass"].bc-passed, [data-element-id="Task_DetermineRiskClass"].bc-current').count(), 0, 'a step the case did not reach is not marked');
+    assert.ok(await page.locator('[data-testid="process-diagram"] svg').count() >= 1, 'the diagram is SVG drawn by bpmn-js');
+    const logo = page.locator('.bjs-powered-by').first();
+    assert.equal(await logo.isVisible(), true, 'the license asks to keep the bpmn.io logo visible');
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('11.5 lists the steps the case went through with start and end time, and the current one runs', async () => {
+    const { page } = await openPage();
+    await show(page);
+    await page.getByTestId('process-steps').waitFor();
+    const steps = page.getByTestId('process-step');
+    assert.equal(await steps.count(), 2);
+    assert.match(await steps.nth(0).textContent(), /^Loan requested/);
+    assert.notEqual(await steps.nth(0).getByTestId('process-step-start').textContent(), '');
+    assert.notEqual(await steps.nth(0).getByTestId('process-step-end').textContent(), 'running');
+    assert.match(await steps.nth(1).textContent(), /^Call customer/);
+    assert.equal(await steps.nth(1).getByTestId('process-step-end').textContent(), 'running');
+    assert.equal(await steps.nth(1).getAttribute('data-current'), 'true');
+    await page.close();
+  });
+
+  it('11.5 loads bpmn-js only when a case page draws a process, and asking the data entry loads nothing of the page', async () => {
+    const { page } = await openPage();
+    const requested = [];
+    page.on('request', (request) => requested.push(request.url()));
+    await page.evaluate(async (workflow) => { await window.bcTest.host.ask('loan-approval', 'WorkflowPage', workflow); }, WORKFLOW);
+    assert.deepEqual(requested.filter((url) => /LoanApprovalPage|draw-process/.test(url)), [], 'the data entry names the page and loads neither the page nor bpmn-js');
+    await show(page);
+    await page.locator('[data-element-id="Task_CallCustomer"].bc-current').waitFor();
+    assert.equal(requested.filter((url) => /draw-process/.test(url)).length, 1, 'bpmn-js is its own file, loaded once by the page');
+    await page.close();
+  });
+
+  it('11.5 says so when the process cannot be read, and the rest of the page still works', async () => {
+    const { page } = await openPage({ historyStatus: 500 });
+    await show(page);
+    await page.getByTestId('process-error').waitFor();
+    assert.equal(await page.getByTestId('process-error').textContent(), 'The loan service did not answer. Please try again.');
+    await page.getByTestId('case-number').waitFor();
+    await page.close();
+  });
+
+  it('11.5 lists the open tasks of the case from the cockpit, and "Open" lets the cockpit open the task', async () => {
+    const { page, pageErrors } = await openPage();
+    await page.evaluate((task) => { window.bcTest.caseTasks.list = [task]; }, TASK);
+    await show(page);
+    await page.getByTestId('open-task').waitFor();
+    assert.equal(await page.getByTestId('open-task-title').textContent(), 'Call customer Jane Roe');
+    assert.match(await page.getByTestId('open-task').textContent(), /Alice Advisor/);
+    assert.match(await page.getByTestId('open-task').textContent(), /ADVISORS/);
+    await page.getByTestId('open-task-button').click();
+    await page.waitForFunction(() => window.bcTest.caseTasks.opened.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.bcTest.caseTasks.opened), ['task-1']);
+    assert.deepEqual(pageErrors, []);
+    await page.close();
+  });
+
+  it('11.5 says that the case has no open task, in German as well', async () => {
+    const { page } = await openPage({ query: '?language=de' });
+    await show(page);
+    await page.getByTestId('no-open-tasks').waitFor();
+    assert.equal(await page.getByTestId('no-open-tasks').textContent(), 'Der Fall hat keine offene Aufgabe.');
+    await page.getByTestId('process-steps').waitFor();
+    assert.match(await page.getByTestId('process-view').textContent(), /Prozess/);
+    assert.match(await page.getByTestId('process-step-end').last().textContent(), /läuft/);
+    await page.close();
+  });
+
+  it('AC-39 shows the end time and the final status of a case which ended, and not for one which goes on', async () => {
+    const ended = { ...CASE, status: { en: 'Withdrawn', de: 'Zurückgezogen' }, allowedActions: [] };
+    const { page } = await openPage({ cases: [ended, ended] });
+    await show(page, { ...WORKFLOW, endedAt: '2026-11-28T10:30:00Z' });
+    await page.getByTestId('case-ended-at').waitFor();
+    assert.match(await page.getByTestId('case-ended-at').textContent(), /28 Nov 2026/);
+    assert.equal(await page.getByTestId('case-status').textContent(), 'Withdrawn');
+    assert.match(await page.getByTestId('case-details').textContent(), /Final status/);
+    await page.close();
+
+    const open = await openPage();
+    await show(open.page);
+    await open.page.getByTestId('case-status').waitFor();
+    assert.equal(await open.page.getByTestId('case-ended-at').count(), 0);
+    await open.page.close();
+  });
+
+  it('11.5 shows rate, instalment, signing, withdrawal period and loan account, assessment, approval and partner answers once the module gives them', async () => {
+    const full = {
+      ...CASE,
+      status: { en: 'Paid out', de: 'Ausgezahlt' },
+      allowedActions: [],
+      interestRatePercent: 4.5,
+      monthlyInstalment: 465.74,
+      signedOn: '2026-11-20',
+      withdrawalPeriodEndsAt: '2026-12-04T09:00:00Z',
+      loanAccountNumber: 'LA-000001',
+      paidOutAt: '2026-12-05T09:00:00Z',
+      riskAssessment: { assessedBy: 'grace', recommendation: 'APPROVE', collateral: 'A mortgage', comment: 'Solid income' },
+      approval: { decidedBy: 'frank', decision: 'APPROVE', reason: 'Fine' },
+      partnerAnswers: [
+        { partnerBankId: 'PB-NORTH', status: 'OFFERED', shareAmount: 75000, fundingMarginPercent: 0.8, validUntil: '2026-12-10', chosen: true },
+        { partnerBankId: 'PB-SOUTH', status: 'REFUSED', refusalReason: 'No capacity', chosen: false },
+        { partnerBankId: 'PB-EAST', status: 'MISSING', chosen: false },
+      ],
+    };
+    const { page } = await openPage({ cases: [full, full] });
+    await show(page);
+    await page.getByTestId('case-loan-account').waitFor();
+    assert.equal(await page.getByTestId('case-interest-rate').textContent(), '4.50 %');
+    assert.equal(await page.getByTestId('case-instalment').textContent(), '465.74 EUR');
+    assert.match(await page.getByTestId('case-signed-on').textContent(), /20 Nov 2026/);
+    assert.match(await page.getByTestId('case-withdrawal-period-end').textContent(), /4 Dec 2026/);
+    assert.equal(await page.getByTestId('case-loan-account').textContent(), 'LA-000001');
+    assert.match(await page.getByTestId('case-paid-out-at').textContent(), /5 Dec 2026/);
+    assert.equal(await page.getByTestId('case-assessed-by').textContent(), 'grace');
+    assert.equal(await page.getByTestId('case-recommendation').textContent(), 'Approve');
+    assert.equal(await page.getByTestId('case-collateral').textContent(), 'A mortgage');
+    assert.equal(await page.getByTestId('case-assessment-comment').textContent(), 'Solid income');
+    assert.equal(await page.getByTestId('case-decided-by').textContent(), 'frank');
+    assert.equal(await page.getByTestId('case-decision').textContent(), 'Approve');
+    assert.equal(await page.getByTestId('case-approval-reason').textContent(), 'Fine');
+    assert.deepEqual(await page.getByTestId('case-partner-result').allTextContents(), [
+      'Offer: 75,000.00 EUR, margin 0.80 %, valid until 10 Dec 2026',
+      'Refused: No capacity',
+      'No answer',
+    ]);
+    assert.equal(await page.getByTestId('case-partner-answer').first().getAttribute('data-chosen'), 'true');
     await page.close();
   });
 });

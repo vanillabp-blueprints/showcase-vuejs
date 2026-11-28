@@ -29,5 +29,12 @@ dd { margin: 0; }
 .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 button { font: inherit; padding: var(--space-2) var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-color); cursor: pointer; white-space: nowrap; }
 button.primary { background: var(--fill-primary); color: var(--on-primary); font-weight: 600; }
+section { margin-bottom: var(--space-6, 1.5rem); }
+.diagram { position: relative; height: 22rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.legend li::before { content: ''; display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.375rem; border: 2px solid; border-radius: 0.125rem; vertical-align: -0.125rem; }
+.legend .passed::before { background: var(--bc-process-passed-fill, #e3f1e4); border-color: var(--bc-process-passed-stroke, #2e7d32); }
+.legend .current::before { background: var(--bc-process-current-fill, #fff1cc); border-color: var(--bc-process-current-stroke, #b26a00); }
+tr.current td { font-weight: 600; }
 button:disabled { opacity: 0.55; cursor: default; }
 `;

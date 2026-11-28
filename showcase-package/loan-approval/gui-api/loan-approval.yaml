@@ -147,6 +147,98 @@ paths:
           description: The user does not see loan requests in the cockpit
         '404':
           description: There is no such loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/definitions:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    get:
+      tags:
+        - loan-approval
+      operationId: getProcessDefinitions
+      summary: The process models the case uses
+      description: >
+        The page starts here, because it needs the id of a model before it can ask for its diagram.
+        The id is a string nobody parses: it is handed back unchanged.
+      parameters:
+        - $ref: '#/components/parameters/HistoryContext'
+      responses:
+        '200':
+          description: The models
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcessDefinition'
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/diagram:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    get:
+      tags:
+        - loan-approval
+      operationId: getProcessDiagram
+      summary: The BPMN XML of the process the case runs on, or of one of its definitions
+      parameters:
+        - name: processDefinitionId
+          in: query
+          required: false
+          description: The model to show. Without it, the one the case runs on
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The BPMN XML
+          content:
+            application/xml:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/history:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    get:
+      tags:
+        - loan-approval
+      operationId: getProcessHistory
+      summary: The steps the case went through, with start and end time
+      description: >
+        What the process engine recorded: the steps in the order they ran. A step which has started and
+        not ended is where the case stands. The page looks at it, the module decides nothing by it.
+      parameters:
+        - $ref: '#/components/parameters/HistoryContext'
+      responses:
+        '200':
+          description: The history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessHistory'
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request
   /loan-approval/api/loan-requests/{loanRequestNumber}/advisor:
     parameters:
       - name: loanRequestNumber
@@ -933,6 +1025,14 @@ paths:
         '404':
           description: The task is not open on this credit check
 components:
+  parameters:
+    HistoryContext:
+      name: historyContext
+      in: query
+      required: false
+      description: The context of a call activity. Without it, the case itself
+      schema:
+        type: string
   schemas:
     CallCustomerForm:
       type: object
@@ -1516,6 +1616,7 @@ components:
         - status
         - promisedAnswerDate
         - documents
+        - partnerAnswers
         - allowedActions
       properties:
         loanRequestNumber:
@@ -1552,11 +1653,177 @@ components:
           description: The documents of the loan request with the result of their check, once there is one
           items:
             $ref: '#/components/schemas/CaseDocument'
+        interestRatePercent:
+          type: number
+          description: The yearly rate in percent of the offer, there once the offer is prepared
+        monthlyInstalment:
+          type: number
+          description: In EUR, there once the offer is prepared
+        signedOn:
+          type: string
+          format: date
+          description: The day the customer signed the contract, there once signed
+        withdrawalPeriodEndsAt:
+          type: string
+          format: date-time
+          description: When the withdrawal period is over, there once the loan waits for it
+        loanAccountNumber:
+          type: string
+          description: There once the loan is paid out
+        paidOutAt:
+          type: string
+          format: date-time
+          description: There once the loan is paid out
+        riskAssessment:
+          $ref: '#/components/schemas/RiskAssessmentResult'
+        approval:
+          $ref: '#/components/schemas/ApprovalResult'
+        partnerAnswers:
+          type: array
+          description: What each partner bank answered, once a partner bank was asked
+          items:
+            $ref: '#/components/schemas/PartnerAnswerRow'
         allowedActions:
           type: array
           description: What the user may do now, in the order the page shows it
           items:
             $ref: '#/components/schemas/CaseAction'
+    RiskAssessmentResult:
+      type: object
+      description: The result of the risk assessment, there once an analyst completed it
+      required:
+        - assessedBy
+        - recommendation
+      properties:
+        assessedBy:
+          type: string
+        assessedAt:
+          type: string
+          format: date-time
+        recommendation:
+          $ref: '#/components/schemas/Recommendation'
+        collateral:
+          type: string
+        comment:
+          type: string
+    ApprovalResult:
+      type: object
+      description: The decision of the approver, there once an approver completed it
+      required:
+        - decidedBy
+        - decision
+      properties:
+        decidedBy:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decision:
+          $ref: '#/components/schemas/ApprovalDecision'
+        reason:
+          type: string
+    PartnerAnswerStatus:
+      type: string
+      description: What a partner bank did with the request
+      enum:
+        - ASKED
+        - OFFERED
+        - REFUSED
+        - MISSING
+    PartnerAnswerRow:
+      type: object
+      required:
+        - partnerBankId
+        - status
+        - chosen
+      properties:
+        partnerBankId:
+          type: string
+        status:
+          $ref: '#/components/schemas/PartnerAnswerStatus'
+        askedAt:
+          type: string
+          format: date-time
+        answeredAt:
+          type: string
+          format: date-time
+        shareAmount:
+          type: number
+          description: In EUR, the share the partner bank takes, there for an offer
+        fundingMarginPercent:
+          type: number
+        validUntil:
+          type: string
+          format: date
+        refusalReason:
+          type: string
+        chosen:
+          type: boolean
+          description: True for the partner bank whose offer the loan takes
+    ProcessDefinition:
+      type: object
+      required:
+        - id
+        - bpmnProcessId
+      properties:
+        id:
+          type: string
+          description: The id of the model, a string nobody parses
+        bpmnProcessId:
+          type: string
+          description: The id of the process in the BPMN file
+        version:
+          type: string
+          description: The version of the model, a string nobody parses
+        usedByElements:
+          type: array
+          description: Empty for the model the case runs on. For any other, the ids of the call activities which use it
+          items:
+            type: string
+    ProcessHistory:
+      type: object
+      required:
+        - elements
+      properties:
+        processDefinitionId:
+          type: string
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+          description: Empty while the case runs
+        elements:
+          type: array
+          description: The steps in the order they ran
+          items:
+            $ref: '#/components/schemas/ProcessElement'
+    ProcessElement:
+      type: object
+      required:
+        - elementId
+      properties:
+        elementId:
+          type: string
+          description: The id of the element in the BPMN file, which the diagram is marked by
+        elementType:
+          type: string
+          description: The kind of element, for example SERVICE_TASK or USER_TASK
+        startTime:
+          type: string
+          format: date-time
+        endTime:
+          type: string
+          format: date-time
+          description: Empty for the step where the case stands
+        canceled:
+          type: boolean
+        error:
+          type: string
+        secondaryHistoryContext:
+          type: string
+          description: The history context of the process a call activity started
     ModuleStatus:
       type: object
       required:

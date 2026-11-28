@@ -28,7 +28,7 @@ export const problemOf = (error: unknown): CaseProblem => {
  * The loan request of the case. The business id of the case is the number of the loan request.
  *
  * @param workflow The case the cockpit hands the part.
- * @returns the loan request, the problem if loading failed, and `reload` to load it again
+ * @returns the loan request, the problem if loading failed, `reload` to load it again, and `changes`, a number which grows with every reload so that other parts of the page read again as well
  */
 export function useCase(workflow: Ref<BcWorkflow | undefined>) {
   const loaded = shallowRef<LoanRequestCase>();
@@ -61,5 +61,5 @@ export function useCase(workflow: Ref<BcWorkflow | undefined>) {
     onCleanup(() => subscription?.unsubscribe());
   }, { immediate: true });
 
-  return { loaded, problem, reload };
+  return { loaded, problem, reload, changes };
 }

@@ -143,6 +143,7 @@ describe('the data entry WorkflowPage', () => {
     expect(workflowPage({ bpmnProcessId: 'loan_approval' })).toEqual({ entry: 'LoanApprovalPage', element: CASE_PAGE_ELEMENTS });
     expect(CASE_PAGE_ELEMENTS.all).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--page$/);
     expect(CASE_PAGE_ELEMENTS.information).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--information$/);
+    expect(CASE_PAGE_ELEMENTS.body).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--body$/);
     expect(CASE_PAGE_ELEMENTS.actions).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--actions$/);
   });
 

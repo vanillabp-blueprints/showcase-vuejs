@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
+import com.acme.bank.loanapproval.api.server.model.ApprovalResult;
 import com.acme.bank.loanapproval.api.server.model.ApproveLoanForm;
 import com.acme.bank.loanapproval.api.server.model.ApproveLoanInput;
 import com.acme.bank.loanapproval.api.server.model.AssessRiskForm;
@@ -36,6 +37,12 @@ import com.acme.bank.loanapproval.api.server.model.LocalizedText;
 import com.acme.bank.loanapproval.api.server.model.CaseAction;
 import com.acme.bank.loanapproval.api.server.model.ModuleStatus;
 import com.acme.bank.loanapproval.api.server.model.OpenTask;
+import com.acme.bank.loanapproval.api.server.model.PartnerAnswerRow;
+import com.acme.bank.loanapproval.api.server.model.PartnerAnswerStatus;
+import com.acme.bank.loanapproval.api.server.model.ProcessDefinition;
+import com.acme.bank.loanapproval.api.server.model.ProcessElement;
+import com.acme.bank.loanapproval.api.server.model.ProcessHistory;
+import com.acme.bank.loanapproval.api.server.model.RiskAssessmentResult;
 import com.acme.bank.loanapproval.api.server.model.OverdraftRequestInput;
 import com.acme.bank.loanapproval.api.server.model.RequestedOverdraft;
 import com.acme.bank.loanapproval.api.server.model.Problem;
@@ -52,6 +59,11 @@ import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.DocumentType;
 
 import java.util.List;
+
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.core.io.Resource;
+
+import io.vanillabp.spi.process.WorkflowElementHistory;
 
 import io.vanillabp.cockpit.support.usertask.BcUserTaskExceptionHandler;
 
@@ -97,6 +109,9 @@ public class ApiController implements LoanApprovalApi {
 
   @Autowired
   private CaseService cases;
+
+  @Autowired
+  private CaseProcessService caseProcess;
 
   @Autowired
   private CreditCheckService creditChecks;
@@ -187,10 +202,99 @@ public class ApiController implements LoanApprovalApi {
             .stream()
             .map(ApiController::caseDocumentOf)
             .toList(),
+        view.interestRatePercent(),
+        view.monthlyInstalment(),
+        view.signedOn(),
+        view.withdrawalPeriodEndsAt(),
+        view.loanAccountNumber(),
+        view.paidOutAt(),
+        view.riskAssessment() == null
+            ? null
+            : new RiskAssessmentResult(
+                view.riskAssessment().assessedBy(),
+                view.riskAssessment().assessedAt(),
+                com.acme.bank.loanapproval.api.server.model.Recommendation.valueOf(view.riskAssessment().recommendation().name()),
+                view.riskAssessment().collateral(),
+                view.riskAssessment().comment()),
+        view.approval() == null
+            ? null
+            : new ApprovalResult(
+                view.approval().decidedBy(),
+                view.approval().decidedAt(),
+                com.acme.bank.loanapproval.api.server.model.ApprovalDecision.valueOf(view.approval().decision().name()),
+                view.approval().reason()),
+        view
+            .partnerAnswers()
+            .stream()
+            .map(answer -> new PartnerAnswerRow(
+                answer.partnerBankId(),
+                PartnerAnswerStatus.valueOf(answer.status().name()),
+                answer.askedAt(),
+                answer.answeredAt(),
+                answer.shareAmount(),
+                answer.fundingMarginPercent(),
+                answer.validUntil(),
+                answer.refusalReason(),
+                answer.chosen()))
+            .toList(),
         view
             .allowedActions()
             .stream()
             .map(action -> CaseAction.valueOf(action.name()))
+            .toList());
+
+  }
+
+  @Override
+  public List<ProcessDefinition> getProcessDefinitions(
+      final String loanRequestNumber,
+      final String historyContext) {
+
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    return caseProcess
+        .definitions(loanRequestNumber, historyContext)
+        .stream()
+        .map(definition -> new ProcessDefinition(
+            definition.id(),
+            definition.bpmnProcessId(),
+            definition.version(),
+            definition.usedByElements() == null ? List.of() : definition.usedByElements()))
+        .toList();
+
+  }
+
+  @Override
+  public Resource getProcessDiagram(
+      final String loanRequestNumber,
+      final String processDefinitionId) {
+
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    return new InputStreamResource(caseProcess.diagram(loanRequestNumber, processDefinitionId));
+
+  }
+
+  @Override
+  public ProcessHistory getProcessHistory(
+      final String loanRequestNumber,
+      final String historyContext) {
+
+    cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    final var history = caseProcess.history(loanRequestNumber, historyContext);
+    final var elements = (history.elementsHistory() == null) ? List.<WorkflowElementHistory>of() : history.elementsHistory();
+    return new ProcessHistory(
+        history.processDefinitionId(),
+        history.startTime(),
+        history.endTime(),
+        elements
+            .stream()
+            .map(element -> new ProcessElement(
+                element.elementId(),
+                element.elementType() == null ? null : element.elementType().name(),
+                element.startTime(),
+                element.endTime(),
+                element.isCanceled(),
+                element.error(),
+                element.secondaryWorkflowHistoryContext()))
             .toList());
 
   }

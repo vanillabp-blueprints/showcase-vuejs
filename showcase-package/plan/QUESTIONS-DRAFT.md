@@ -848,3 +848,51 @@ Date: 2026-11-28
 Default taken: the case page of a portfolio review with its rows per loan, the case list columns of a review and the demo point "Loan at risk" of the process driver are left to the stories of the case pages and of the demo scenarios. The loan-maintenance tests run without loan-approval, so a stand-in for the credit check (`QuietCreditChecks`) takes the question and never answers there; the review which gets its scores is tested in loan-approval, which runs both modules. The browser test of the form starts a loan through its whole path (request, documents, rates, contract, payout) to get a loan into the register.
 Why this default: the plan puts those pages and the demo points in later stories, and the register has no API of its own to fill.
 Answer: open
+
+## ASK-107 Who reads the process of a case, and what the module gives for it
+
+Story: S26
+Date: 2026-11-28
+Default taken: the three reads `GET .../loan-requests/{number}/definitions`, `.../diagram` and `.../history` (the OpenAPI file of the GUI API, with the optional parameters `historyContext` and `processDefinitionId`) are open to everybody who sees a loan request in the cockpit (the same groups as the case page), unknown loan request 404, any other user 403. They only read what the BPMS knows, run without a transaction of their own and are the one place (`Workflow`) where the three calls of the BPMS are made. The history is passed on as the BPMS gives it (steps in execution order with start, end, canceled, error); the module decides nothing by it. The called process of a call activity (document check) is not drawn: the page asks for the case itself only.
+Why this default: 11.5 says the page shows the process, but not who may see it, and the data of the case page are visible to the same people. The history of a remote BPMS lags, so nothing may depend on it.
+Answer: open
+
+## ASK-108 The end time and the final status of a case
+
+Story: S26
+Date: 2026-11-28
+Default taken: the page shows the end time the cockpit reports for the case (`endedAt` of the case it was handed), and the status of the loan request, which it then labels "Final status". The module keeps no end time of its own. AC-39 is proven for a paid out and for a withdrawn loan request: the status in the case view, the end time in the cockpit and the end of the history in the BPMS.
+Why this default: the cockpit already knows when the case ended (the end event reports it), and a second copy on the aggregate would be able to differ from it.
+Answer: open
+
+## ASK-109 What the open tasks part shows
+
+Story: S26
+Date: 2026-11-28
+Default taken: the part asks the cockpit for the open user tasks of the case (`getUserTasks(true, true)`: only open ones, only those the user may see) and lists title, assignee, candidate groups and due date, with a button "Open" which lets the cockpit open the task. The list is read again whenever the cockpit hands the page the case again, and when an action of the page changed the case.
+Why this default: 11.5 says "Open tasks of the case, from the cockpit"; the module has no list of its own and the permissions of a task are the cockpit's.
+Answer: open
+
+## ASK-110 What the details add
+
+Story: S26
+Date: 2026-11-28
+Default taken: besides the data of the first page the details show, once they exist: interest rate and monthly instalment, signing date, end of the withdrawal period, loan account number and payout time; the risk assessment (who, recommendation, collateral, comment) and the approval (who, decision, reason) of the latest completed task of each; the answer of each partner bank (asked, offer with share, margin and validity, refusal with reason, no answer) with the chosen one marked. Everybody who reads the case sees all of it, collateral and comments included. Nothing is shown before it exists.
+Why this default: 11.5 lists these details but no restriction by group.
+Answer: open
+
+## ASK-111 Where the parts sit on the page
+
+Story: S26
+Date: 2026-11-28
+Default taken: the page has a new area `body` (open tasks, then the process) next to `information` (details) and `actions`; a cockpit without areas gets the area `all`, which holds details, open tasks, process and actions in this order. The area `actions` tells `body` as well as `information` when the case changed. The process is drawn with bpmn-js `NavigatedViewer` (pan and zoom), version 18.31.1 as in the blueprint, in a chunk of its own which the part loads with `import()` only when it draws, in the shadow root of the part, bpmn.io logo visible. Passed steps (with the end time) and the current step (no end time) are marked by CSS classes by element id; below the diagram the steps with a name are listed with start and end time, the running one says "running".
+Why this default: the dev shell and the cockpit know `body`, `information` and `actions`; the diagram needs the wide area.
+Answer: open
+
+## ASK-112 What the case page still lacks
+
+Story: S26
+Date: 2026-11-28
+Default taken: the part "Changes" (every change with who and when) is left to its own story. The case list columns of the loan request (customer, amount, status, advisor) exist since the first case pages; the columns of the other cases belong to the story of their pages.
+Why this default: the plan puts them there.
+Answer: open

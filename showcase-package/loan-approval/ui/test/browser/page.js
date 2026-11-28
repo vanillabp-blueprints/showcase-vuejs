@@ -47,7 +47,13 @@ function place(moduleId, element, container, more = {}) {
   container.append(element);
 }
 
+/** The open tasks of a case, which the test sets, and the ids of the tasks the page asked the cockpit to open. */
+const caseTasks = { list: [], opened: [] };
+
 const actions = {
+  // The cockpit answers with the user tasks of the case. The test says which.
+  'workflow.getUserTasks': () => caseTasks.list,
+  'userTask.open': ({ userTaskId }) => { caseTasks.opened.push(userTaskId); },
   'cockpit.showNotification': (notification, element) => {
     notifications.push({ moduleId: moduleOf.get(element), ...notification });
   },
@@ -107,6 +113,7 @@ async function showCasePage(moduleId, workflow) {
 }
 
 window.bcTest = {
+  caseTasks,
   showTaskForm,
   showCasePage,
   host,

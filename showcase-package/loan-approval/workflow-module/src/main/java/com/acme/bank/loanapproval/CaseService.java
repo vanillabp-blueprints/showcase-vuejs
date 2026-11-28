@@ -3,6 +3,7 @@ package com.acme.bank.loanapproval;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -16,8 +17,12 @@ import com.acme.bank.loanapproval.model.Aggregate;
 import com.acme.bank.loanapproval.model.AggregateRepository;
 import com.acme.bank.loanapproval.model.DocumentHandedIn;
 import com.acme.bank.loanapproval.model.LoanRequestStatus;
+import com.acme.bank.loanapproval.model.PartnerBankAnswer;
+import com.acme.bank.loanapproval.model.usertask.ApproveLoanTaskData;
+import com.acme.bank.loanapproval.model.usertask.AssessRiskTaskData;
 import com.acme.bank.loanapproval.model.usertask.CallCustomerTaskData;
 import com.acme.bank.loanapproval.model.usertask.Task;
+import com.acme.bank.loanapproval.model.usertask.TaskData;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -79,6 +84,15 @@ public class CaseService {
         loanRequest.getCreditScore(),
         loanRequest.getRiskClass(),
         List.copyOf(loanRequest.getDocuments()),
+        loanRequest.getInterestRatePercent(),
+        loanRequest.getMonthlyInstalment(),
+        loanRequest.signingDate(),
+        loanRequest.getWithdrawalPeriodEndsAt(),
+        loanRequest.getLoanAccountNumber(),
+        loanRequest.getPaidOutAt(),
+        riskAssessmentOf(loanRequest),
+        approvalOf(loanRequest),
+        partnerAnswersOf(loanRequest),
         allowedActions(loanRequest, groups));
 
   }
@@ -242,6 +256,67 @@ public class CaseService {
         .stream()
         .anyMatch(document -> !known.add(document.archiveReference()));
     return duplicate ? List.of(new Problem(DOCUMENTS, "DUPLICATE")) : List.of();
+
+  }
+
+  private static Optional<Task> latestCompleted(
+      final Aggregate loanRequest,
+      final Class<? extends TaskData> type) {
+
+    return loanRequest
+        .getTasks()
+        .values()
+        .stream()
+        .filter(task -> task.holds(type))
+        .filter(task -> task.getCompletedBy() != null)
+        .max(Comparator.comparing(Task::getCompletedAt));
+
+  }
+
+  private static CaseView.RiskAssessmentResult riskAssessmentOf(
+      final Aggregate loanRequest) {
+
+    return latestCompleted(loanRequest, AssessRiskTaskData.class)
+        .map(task -> {
+          final AssessRiskTaskData data = task.getData();
+          return new CaseView.RiskAssessmentResult(task.getCompletedBy(), task.getCompletedAt(), data.recommendation(),
+              data.collateral(), data.comment());
+        })
+        .orElse(null);
+
+  }
+
+  private static CaseView.ApprovalResult approvalOf(
+      final Aggregate loanRequest) {
+
+    return latestCompleted(loanRequest, ApproveLoanTaskData.class)
+        .map(task -> {
+          final ApproveLoanTaskData data = task.getData();
+          return new CaseView.ApprovalResult(task.getCompletedBy(), task.getCompletedAt(), data.decision(), data.reason());
+        })
+        .orElse(null);
+
+  }
+
+  private static List<CaseView.PartnerAnswerRow> partnerAnswersOf(
+      final Aggregate loanRequest) {
+
+    return loanRequest
+        .getPartnerAnswers()
+        .values()
+        .stream()
+        .sorted(Comparator.comparing(PartnerBankAnswer::getAskedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+        .map(answer -> new CaseView.PartnerAnswerRow(
+            answer.getPartnerBankId(),
+            answer.getStatus(),
+            answer.getAskedAt(),
+            answer.getAnsweredAt(),
+            answer.getShareAmount(),
+            answer.getFundingMarginPercent(),
+            answer.getValidUntil(),
+            answer.getRefusalReason(),
+            answer.getPartnerBankId().equals(loanRequest.getPartnerBankId())))
+        .toList();
 
   }
 

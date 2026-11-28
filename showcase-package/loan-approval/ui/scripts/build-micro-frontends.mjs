@@ -11,6 +11,9 @@
 // goes into each shadow root. A block in a component would have to go into the <head> of the
 // cockpit's page, where it does not reach a shadow root.
 //
+// bpmn-js is a chunk of its own, because the case page imports src/case-page/draw-process.ts with
+// import(). The browser loads it only when a page draws a process.
+//
 // The start form and the form of "Call customer" are the visual entries. Vue goes into a chunk of
 // its own next to them. The data entries never import a form. `npm run check:entries` proves that
 // afterwards, and `--data-entry Header` names Header, which is not one of the four entries the kit
@@ -110,6 +113,23 @@ const vueComponents = {
   },
 };
 
+/**
+ * An import of a file with the suffix ?raw gives the text of the file, as it does in the dev server
+ * of the dev shell (Vite). bpmn-js brings its styles as .css files, and a shadow root takes them as
+ * the text of a <style> element, see src/case-page/draw-process.ts.
+ */
+const rawText = {
+  name: 'raw-text',
+  setup(esbuild) {
+    esbuild.onResolve({ filter: /\?raw$/ }, async ({ path, resolveDir }) => {
+      const resolved = await esbuild.resolve(path.slice(0, -'?raw'.length), { resolveDir, kind: 'import-statement' });
+      if (resolved.errors.length > 0) return { errors: resolved.errors };
+      return { path: resolved.path, namespace: 'raw-text' };
+    });
+    esbuild.onLoad({ filter: /.*/, namespace: 'raw-text' }, async ({ path }) => ({ contents: await readFile(path, 'utf8'), loader: 'text' }));
+  },
+};
+
 rmSync(outdir, { recursive: true, force: true });
 mkdirSync(outdir, { recursive: true });
 mkdirSync(dirname(metafilePath), { recursive: true });
@@ -117,7 +137,7 @@ mkdirSync(dirname(metafilePath), { recursive: true });
 const entryPoints = Object.fromEntries(Object.entries(entries).map(([name, source]) => [name, join(projectDir, source)]));
 const bundle = await build({
   entryPoints: { ...entryPoints, [FRAMEWORK]: FRAMEWORK },
-  plugins: [frameworkEntry, vueComponents],
+  plugins: [frameworkEntry, vueComponents, rawText],
   absWorkingDir: projectDir,
   // The path aliases, such as '@shared', come from the paths of tsconfig.json. So the build, the
   // type check and the editor read them from one place.

@@ -15,6 +15,7 @@ function changed() {
   reload();
   // No such area in this cockpit means nobody to tell.
   props.workflow?.sendTo('information', CASE_CHANGED).catch(() => {});
+  props.workflow?.sendTo('body', CASE_CHANGED).catch(() => {});
 }
 </script>
 

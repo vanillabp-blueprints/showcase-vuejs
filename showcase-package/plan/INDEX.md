@@ -148,7 +148,7 @@ The UI projects `loan-approval/ui` and `loan-maintenance/ui` are npm projects (n
 | S23 | An advisor requests an overdraft and the limit is set or rejected | done | `sh plan/checks/S23.sh` |
 | S24 | A risk manager starts a portfolio review, or it starts every month | done | `sh plan/checks/S24.sh` |
 | S25 | Every selected loan is reviewed with a fresh credit check and loans at risk are assessed | done | `sh plan/checks/S25.sh` |
-| S26 | The case page of a loan request shows everything and its process | open | `sh plan/checks/S26.sh` |
+| S26 | The case page of a loan request shows everything and its process | done | `sh plan/checks/S26.sh` |
 | S27 | Every change of a case is recorded and shown on the page | open | `sh plan/checks/S27.sh` |
 | S28 | Overdraft, credit check and portfolio review have their case pages and columns | open | `sh plan/checks/S28.sh` |
 | S29 | Everything is available in German | open | `sh plan/checks/S29.sh` |
