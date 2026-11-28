@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.acme.bank.loanapproval.api.server.LoanApprovalApi;
 import com.acme.bank.loanapproval.api.server.model.CallAgain;
+import com.acme.bank.loanapproval.api.server.model.ChangeAdvisorInput;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerForm;
 import com.acme.bank.loanapproval.api.server.model.CallCustomerInput;
 import com.acme.bank.loanapproval.api.server.model.CheckContractForm;
@@ -21,6 +22,9 @@ import com.acme.bank.loanapproval.api.server.model.OpenDocumentTask;
 import com.acme.bank.loanapproval.api.server.model.RejectionReason;
 import com.acme.bank.loanapproval.api.server.model.CustomerName;
 import com.acme.bank.loanapproval.api.server.model.LoanRequest;
+import com.acme.bank.loanapproval.api.server.model.LoanRequestCase;
+import com.acme.bank.loanapproval.api.server.model.LocalizedText;
+import com.acme.bank.loanapproval.api.server.model.CaseAction;
 import com.acme.bank.loanapproval.api.server.model.ModuleStatus;
 import com.acme.bank.loanapproval.api.server.model.OpenTask;
 import com.acme.bank.loanapproval.api.server.model.Problem;
@@ -66,6 +70,9 @@ public class ApiController implements LoanApprovalApi {
   private ContractService contracts;
 
   @Autowired
+  private CaseService cases;
+
+  @Autowired
   private Cockpit cockpit;
 
   @Override
@@ -107,6 +114,44 @@ public class ApiController implements LoanApprovalApi {
             .toList());
 
     return new RequestedLoan(loanApproval.request(form));
+
+  }
+
+  @Override
+  public LoanRequestCase getLoanRequestCase(
+      final String loanRequestNumber) {
+
+    final var user = cockpit.requireMemberOfOneOf(WorkflowTaskHandler.GROUPS_WHO_SEE_A_LOAN_REQUEST);
+    final var view = cases.caseOf(loanRequestNumber, user.groups());
+    return new LoanRequestCase(
+        view.loanRequestNumber(),
+        view.customerName(),
+        view.customerNumber(),
+        view.customerPhone(),
+        view.advisor(),
+        view.amount(),
+        view.termMonths(),
+        view.purpose(),
+        new LocalizedText(view.status().english(), view.status().german()),
+        view.promisedAnswerDate(),
+        view.creditScore(),
+        view.riskClass() == null ? null : new LocalizedText(view.riskClass().english(), view.riskClass().german()),
+        view
+            .allowedActions()
+            .stream()
+            .map(action -> CaseAction.valueOf(action.name()))
+            .toList());
+
+  }
+
+  @Override
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void changeAdvisor(
+      final String loanRequestNumber,
+      final ChangeAdvisorInput input) {
+
+    final var teamLead = cockpit.requireMemberOf(Groups.TEAM_LEADS);
+    cases.changeAdvisor(loanRequestNumber, input.advisor(), teamLead.id());
 
   }
 
@@ -351,6 +396,30 @@ public class ApiController implements LoanApprovalApi {
         .map(problem -> new Problem(problem.field(), problem.code()))
         .toList());
 
+  }
+
+  /**
+   * A loan request which does not exist is answered with 404.
+   *
+   * @param unknown The number nobody knows.
+   */
+  @ExceptionHandler(UnknownLoanRequestException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public void unknown(
+      final UnknownLoanRequestException unknown) {
+    // The status says it all.
+  }
+
+  /**
+   * An action on a case which has ended is answered with 409, so the page says why and loads the case again.
+   *
+   * @param ended The loan request which has ended.
+   */
+  @ExceptionHandler(LoanRequestEndedException.class)
+  @ResponseStatus(HttpStatus.CONFLICT)
+  public void ended(
+      final LoanRequestEndedException ended) {
+    // The status says it all.
   }
 
 }

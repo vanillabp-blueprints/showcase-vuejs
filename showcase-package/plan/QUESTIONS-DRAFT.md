@@ -431,3 +431,35 @@ Default taken: the advisor may press "Not reached" again at once, also before th
 Why this default: the requirement says "The task stays open" and sets no maximum or minimum time between attempts.
 Answer: open
 
+
+## ASK-055 The new advisor is typed as a user name, and the module checks no membership of ADVISORS
+
+Story: S12
+Date: 2026-11-28
+Default taken: "Change advisor" asks for the user name of the new advisor in a text field. The module refuses an empty name and the name of the advisor the case has already (400, codes MISSING and SAME). It does not check that the name belongs to a member of `ADVISORS`: neither the official GUI API (it can only find users by a search text) nor the simulated cockpit lists the members of a group.
+Why this default: requirement 11.5 says "choose a member of ADVISORS" but the cockpit gives the module no list of a group. A search field over the user search of the cockpit, which also checks the group, can replace the text field once the cockpit offers that.
+Answer: open
+
+## ASK-056 The new "Call customer" starts with an empty form
+
+Story: S12
+Date: 2026-11-28
+Default taken: when the advisor is changed while "Call customer" is open, the process ends the old task and opens a new one with an empty form: the attempts counted so far, the draft of the checkbox and the follow-up date are not carried over. The letter `PLEASE_CALL_US` is still sent once for the loan request, because its reference names the loan request. The due date of the new task stays one day after the request. The old task row stays with the flag "canceled".
+Why this default: 11.5 says the task "moves to the new advisor" and AC-06 says "the old task is closed, a new task is assigned"; it names no data to carry over.
+Answer: open
+
+## ASK-057 "Change advisor" is possible until the loan is paid out, without an open call it changes the advisor only
+
+Story: S12
+Date: 2026-11-28
+Default taken: the action is offered and accepted while the loan request is not paid out. If "Call customer" is not open, only the advisor of the case changes (case list and page), no task is touched and the message "Advisor changed" is not sent. After the payout the module answers 409 and the page says the case has ended and loads it again.
+Why this default: the table of 11.5 says "open" for the case and moves the task only "if Call customer is open". The case ends with the payout today; the stories of withdrawal and rejection end it otherwise and use the same rule.
+Answer: open
+
+## ASK-058 The first case page has the parts Information and Actions
+
+Story: S12
+Date: 2026-11-28
+Default taken: the page of a loan request is the web component of the area `all` and, for a cockpit with areas, `information` (number, customer with number and phone, advisor, amount, term, purpose, status, promised answer date, score and risk class once known) and `actions` ("Change advisor" for team leads, a note if the user has no action). The open tasks, the process and the list of changes of 11.5 follow with the stories of the case page. Everybody who sees a loan request in the cockpit may read it (`ADVISORS`, `TEAM_LEADS`, `BACK_OFFICE`, `RISK_TEAM`, `APPROVERS`).
+Why this default: the story brings the first version of the page; later stories add what 11.5 lists.
+Answer: open

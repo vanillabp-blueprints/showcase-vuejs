@@ -28,6 +28,7 @@ export default defineConfig({
       '@shared/': fileURLToPath(new URL('./src/shared/', import.meta.url)),
       '@shared': fileURLToPath(new URL('./src/shared/index.ts', import.meta.url)),
       '@data': fileURLToPath(new URL('./src/data', import.meta.url)),
+      '@case-page': fileURLToPath(new URL('./src/case-page', import.meta.url)),
       '@start-form': fileURLToPath(new URL('./src/start-form', import.meta.url)),
       '@call-customer': fileURLToPath(new URL('./src/call-customer', import.meta.url)),
       '@check-document': fileURLToPath(new URL('./src/check-document', import.meta.url)),

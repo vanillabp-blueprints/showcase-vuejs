@@ -1,13 +1,17 @@
 import { DevShellApp, devShellVuetify } from '@acme/bc-dev-shell-vue';
 import { createApp, h } from 'vue';
+import ActionsArea from '@case-page/ActionsArea.vue';
+import AllArea from '@case-page/AllArea.vue';
+import InformationArea from '@case-page/InformationArea.vue';
 import CallCustomerForm from '@call-customer/CallCustomerForm.vue';
 import CheckContractForm from '@check-contract/CheckContractForm.vue';
 import CheckDocumentForm from '@check-document/CheckDocumentForm.vue';
 import { header } from '@data/header';
 import { userTaskForm } from '@data/user-task-form';
+import { workflowPage } from '@data/workflow-page';
 import { userTaskListColumns } from '@data/user-task-list';
 import { workflowListColumns } from '@data/workflow-list';
-import { CALL_CUSTOMER_ELEMENT, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
+import { CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS, WORKFLOW_MODULE_ID } from '@loan-approval';
 import { STYLE } from '@shared';
 import RequestLoanButton from '@start-form/RequestLoanButton.vue';
 import RequestLoanForm from '@start-form/RequestLoanForm.vue';
@@ -22,6 +26,9 @@ const components = {
   [CALL_CUSTOMER_ELEMENT]: CallCustomerForm,
   [CHECK_DOCUMENT_ELEMENT]: CheckDocumentForm,
   [CHECK_CONTRACT_ELEMENT]: CheckContractForm,
+  [CASE_PAGE_ELEMENTS.all]: AllArea,
+  [CASE_PAGE_ELEMENTS.information]: InformationArea,
+  [CASE_PAGE_ELEMENTS.actions]: ActionsArea,
 };
 
 createApp({
@@ -31,6 +38,7 @@ createApp({
       components,
       header,
       userTaskForm,
+      workflowPage,
       userTaskListColumns,
       style: STYLE,
       workflowListColumns,

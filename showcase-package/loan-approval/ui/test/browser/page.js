@@ -10,7 +10,7 @@
 //
 // ?user=lea is the user signed in, one of USERS below. By default it is Alice.
 
-import { answerRequests, createModuleHost } from '@acme/bc-module-host';
+import { answerRequests, createModuleHost, createPageBus } from '@acme/bc-module-host';
 
 const notifications = [];
 const errors = [];
@@ -40,10 +40,10 @@ const moduleOf = new WeakMap();
 let open;
 
 /** Puts a web component of a module on the page, with the properties and the answers a cockpit gives it. */
-function place(moduleId, element, container) {
+function place(moduleId, element, container, more = {}) {
   Object.assign(element, { workflowModule: { id: moduleId }, language, currentUser });
   moduleOf.set(element, moduleId);
-  answerRequests(element, actions);
+  answerRequests(element, { ...actions, ...more });
   container.append(element);
 }
 
@@ -85,8 +85,30 @@ async function showTaskForm(moduleId, userTask) {
   return parts;
 }
 
+/**
+ * Draws the page of a case the way a cockpit does: it asks the data entry WorkflowPage of the
+ * module, draws the web component of every area the answer names, gives each the case, and lets
+ * the areas talk to each other through the message bus of the page.
+ *
+ * @returns the answer of the entry and the areas drawn, or undefined if the module has no page for the case
+ */
+async function showCasePage(moduleId, workflow) {
+  const parts = await host.ask(moduleId, 'WorkflowPage', workflow);
+  if (parts === undefined) return undefined;
+  const drawn = await host.draw(moduleId, parts);
+  const bus = createPageBus();
+  for (const [area, element] of Object.entries(drawn)) {
+    Object.assign(element, { workflow, area });
+    // The area joins before the element is on the page: it subscribes as soon as it is there.
+    bus.join(area, element);
+    place(moduleId, element, document.getElementById('page'), bus.actions);
+  }
+  return { parts, areas: Object.keys(drawn) };
+}
+
 window.bcTest = {
   showTaskForm,
+  showCasePage,
   host,
   notifications,
   errors,

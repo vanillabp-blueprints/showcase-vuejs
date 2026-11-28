@@ -9,6 +9,9 @@ public final class Groups {
   /** Advisors request loans and overdrafts, call customers and register missing documents. */
   public static final String ADVISORS = "ADVISORS";
 
+  /** Team leads hand a case to another advisor. */
+  public static final String TEAM_LEADS = "TEAM_LEADS";
+
   /** The back office checks documents and signed contracts. */
   public static final String BACK_OFFICE = "BACK_OFFICE";
 

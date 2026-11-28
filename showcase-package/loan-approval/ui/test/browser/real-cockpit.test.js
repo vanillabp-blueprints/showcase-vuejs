@@ -163,6 +163,21 @@ async function waitForTheButton(page) {
   throw new Error('the cockpit does not show the button "Request a loan"');
 }
 
+/** Fills in and sends the start form of the button in the header, as an advisor does. */
+async function requestLoanWithTheForm(page, amount) {
+  await (await waitForTheButton(page)).click();
+  await page.getByTestId('start-form').waitFor();
+  await page.getByTestId('customer-number').fill('C-100001');
+  await page.getByTestId('amount').fill(String(amount));
+  await page.getByTestId('term-months').fill('60');
+  await page.getByTestId('purpose').fill('A new kitchen');
+  await page.getByTestId('document-type').first().selectOption({ label: 'Proof of income' });
+  await page.getByTestId('archive-reference').first().fill('ARC-1001');
+  await page.getByTestId('customer-name').waitFor();
+  await page.getByTestId('request').click();
+  await page.getByTestId('start-form').waitFor({ state: 'detached' });
+}
+
 describe('the real cockpit loads the parts of loan-approval from the application', () => {
   it('AC-07 shows alice, an advisor, the button "Request a loan", and shows john none', async () => {
     const alice = await logInAs('alice');
@@ -182,17 +197,7 @@ describe('the real cockpit loads the parts of loan-approval from the application
     const amount = 10_000 + Math.floor(Math.random() * 200_000);
     const title = `Call Jane Roe about ${amount.toLocaleString('en-US')}.00 EUR`;
     const page = await logInAs('alice');
-    await (await waitForTheButton(page)).click();
-    await page.getByTestId('start-form').waitFor();
-    await page.getByTestId('customer-number').fill('C-100001');
-    await page.getByTestId('amount').fill(String(amount));
-    await page.getByTestId('term-months').fill('60');
-    await page.getByTestId('purpose').fill('A new kitchen');
-    await page.getByTestId('document-type').first().selectOption({ label: 'Proof of income' });
-    await page.getByTestId('archive-reference').first().fill('ARC-1001');
-    await page.getByTestId('customer-name').waitFor();
-    await page.getByTestId('request').click();
-    await page.getByTestId('start-form').waitFor({ state: 'detached' });
+    await requestLoanWithTheForm(page, amount);
 
     await page.goto(`${COCKPIT}/tasks`);
     const task = page.getByRole('link', { name: title });
@@ -211,5 +216,27 @@ describe('the real cockpit loads the parts of loan-approval from the application
     await page.getByTestId('customer-confirmed').click();
     await page.getByTestId('completed').waitFor();
     await page.close();
+  });
+
+  it('AC-06 lea finds the case, the cockpit shows its page, and lea hands the case to erin', async () => {
+    const amount = 10_000 + Math.floor(Math.random() * 200_000);
+    const alice = await logInAs('alice');
+    await requestLoanWithTheForm(alice, amount);
+    await alice.close();
+
+    const lea = await logInAs('lea');
+    await lea.goto(`${COCKPIT}/workflows`);
+    const found = lea.getByRole('link', { name: new RegExp(`Jane Roe, ${amount.toLocaleString('en-US')}\\.00 EUR`) });
+    await found.waitFor({ timeout: 60_000 });
+    await lea.goto(`${COCKPIT}${await found.getAttribute('href')}`);
+
+    await lea.getByTestId('case-customer').waitFor({ timeout: 30_000 });
+    assert.equal(await lea.getByTestId('case-customer').textContent(), 'Jane Roe');
+    assert.equal(await lea.getByTestId('case-advisor').textContent(), 'alice');
+    await lea.getByTestId('change-advisor').click();
+    await lea.getByTestId('new-advisor').fill('erin');
+    await lea.getByTestId('change-advisor-submit').click();
+    await lea.getByTestId('case-advisor').and(lea.getByText('erin')).waitFor({ timeout: 30_000 });
+    await lea.close();
   });
 });

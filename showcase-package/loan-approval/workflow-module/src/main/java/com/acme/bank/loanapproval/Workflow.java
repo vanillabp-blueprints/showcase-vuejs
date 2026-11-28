@@ -28,6 +28,9 @@ public class Workflow {
   /** The message the e-signature service's report sends when the customer signed. The catch event of the model has this name. */
   private static final String CONTRACT_SIGNED = "Contract signed";
 
+  /** The message a team lead's change of the advisor sends. The boundary event of "Call customer" has this name. */
+  private static final String ADVISOR_CHANGED = "Advisor changed";
+
   /** The signal treasury's publication sends. The catch event of the model has this name. */
   private static final String INTEREST_RATES_PUBLISHED = "Interest rates published";
 
@@ -99,6 +102,20 @@ public class Workflow {
       final Aggregate loanRequest) {
 
     bpms.correlateMessage(loanRequest, CONTRACT_SIGNED);
+
+  }
+
+  /**
+   * A team lead handed the case to another advisor, and the aggregate holds the new advisor. The
+   * open user task "Call customer" ends and a new one opens, which belongs to the new advisor.
+   * Only call this while that task is open: a message nobody waits for is an error of the BPMS.
+   *
+   * @param loanRequest The loan request.
+   */
+  public void advisorChanged(
+      final Aggregate loanRequest) {
+
+    bpms.correlateMessage(loanRequest, ADVISOR_CHANGED);
 
   }
 

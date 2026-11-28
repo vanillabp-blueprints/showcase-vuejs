@@ -17,6 +17,7 @@
       "@shared": ["./src/shared/index.ts"],
       "@shared/*": ["./src/shared/*"],
       "@data/*": ["./src/data/*"],
+      "@case-page/*": ["./src/case-page/*"],
       "@start-form/*": ["./src/start-form/*"],
       "@call-customer/*": ["./src/call-customer/*"],
       "@check-document/*": ["./src/check-document/*"],

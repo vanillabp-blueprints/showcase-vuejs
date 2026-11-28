@@ -83,6 +83,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Refusal'
+  /loan-approval/api/loan-requests/{loanRequestNumber}:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    get:
+      tags:
+        - loan-approval
+      operationId: getLoanRequestCase
+      summary: What the case page shows about a loan request
+      description: >
+        The data of the loan request and the actions the user may do on the whole case. The case page
+        shows an action only if the answer lists it.
+      responses:
+        '200':
+          description: The case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoanRequestCase'
+        '403':
+          description: The user does not see loan requests in the cockpit
+        '404':
+          description: There is no such loan request
+  /loan-approval/api/loan-requests/{loanRequestNumber}/advisor:
+    parameters:
+      - name: loanRequestNumber
+        in: path
+        required: true
+        schema:
+          type: string
+        description: The number of the loan request, which is the business id of the case
+    put:
+      tags:
+        - loan-approval
+      operationId: changeAdvisor
+      summary: Hands the case to another advisor
+      description: >
+        Only team leads. The case gets the new advisor and the team lead is recorded as the person who
+        caused it. If the user task 'Call customer' is open, it moves to the new advisor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeAdvisorInput'
+      responses:
+        '204':
+          description: The case has the new advisor
+        '400':
+          description: There is no new advisor, or it is the advisor of the case
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refusal'
+        '403':
+          description: The user is no team lead
+        '404':
+          description: There is no such loan request
+        '409':
+          description: The case has ended
   /loan-approval/api/loan-requests/{loanRequestNumber}/call-customer:
     get:
       tags:
@@ -683,6 +747,78 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Problem'
+    LocalizedText:
+      type: object
+      required:
+        - en
+        - de
+      properties:
+        en:
+          type: string
+        de:
+          type: string
+    CaseAction:
+      type: string
+      description: An action on the whole case which the page may offer
+      enum:
+        - CHANGE_ADVISOR
+    ChangeAdvisorInput:
+      type: object
+      required:
+        - advisor
+      properties:
+        advisor:
+          type: string
+          description: The user name of the new advisor, a member of the group ADVISORS
+    LoanRequestCase:
+      type: object
+      required:
+        - loanRequestNumber
+        - customerName
+        - customerNumber
+        - customerPhone
+        - advisor
+        - amount
+        - termMonths
+        - purpose
+        - status
+        - promisedAnswerDate
+        - allowedActions
+      properties:
+        loanRequestNumber:
+          type: string
+        customerName:
+          type: string
+          description: First and last name
+        customerNumber:
+          type: string
+        customerPhone:
+          type: string
+        advisor:
+          type: string
+          description: The user name of the advisor of the case
+        amount:
+          type: number
+          description: In EUR
+        termMonths:
+          type: integer
+        purpose:
+          type: string
+        status:
+          $ref: '#/components/schemas/LocalizedText'
+        promisedAnswerDate:
+          type: string
+          format: date
+        creditScore:
+          type: integer
+          description: 0 to 1000, there once the credit check reported it
+        riskClass:
+          $ref: '#/components/schemas/LocalizedText'
+        allowedActions:
+          type: array
+          description: What the user may do now, in the order the page shows it
+          items:
+            $ref: '#/components/schemas/CaseAction'
     ModuleStatus:
       type: object
       required:

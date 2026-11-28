@@ -32,6 +32,12 @@ export const CALL_CUSTOMER = 'callCustomer';
  */
 export const CALL_CUSTOMER_FORM = 'CallCustomerForm';
 
+/**
+ * The visual entry of the case page of a loan request. It is a file of its own, so the cockpit
+ * loads it only when somebody opens a case.
+ */
+export const CASE_PAGE = 'LoanApprovalPage';
+
 /** The task definition of the user task "Check document", as the BPMN file names it. */
 export const CHECK_DOCUMENT = 'checkDocument';
 
@@ -97,3 +103,14 @@ export const CHECK_DOCUMENT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID_DOCUM
 
 /** The web component of the form of "Check contract", built as the one of "Call customer" is. */
 export const CHECK_CONTRACT_ELEMENT = elementName.userTask(BPMN_PROCESS_ID, CHECK_CONTRACT, 'form');
+
+/**
+ * The web components of the case page: one for the area 'all', and one for each area a cockpit
+ * may have on top. 'information' shows the data of the loan request, 'actions' the actions on the
+ * whole case. A cockpit with areas draws those two, a cockpit without areas the one of 'all'.
+ */
+export const CASE_PAGE_ELEMENTS = {
+  all: elementName.workflow(BPMN_PROCESS_ID, 'page'),
+  information: elementName.workflow(BPMN_PROCESS_ID, 'information'),
+  actions: elementName.workflow(BPMN_PROCESS_ID, 'actions'),
+};

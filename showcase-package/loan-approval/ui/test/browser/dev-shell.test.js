@@ -610,3 +610,117 @@ describe('the form of the task "Check contract" in the dev shell', () => {
     await alice.close();
   });
 });
+
+/** The case of a loan request as the simulated cockpit lists it, as soon as the module reported it. */
+async function reportedCaseOf(page, loanRequestNumber) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const found = await caseOf(loanRequestNumber);
+    if (found) return found;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`the cockpit has no case for the loan request ${loanRequestNumber}`);
+}
+
+/** Requests a loan as alice, whose customer C-100001 she advises, and waits for the open call. */
+async function loanWithOpenCall() {
+  const alice = await openAs('alice');
+  const number = await requestLoanAs(alice);
+  const taskId = await callOf(alice, number);
+  const workflow = await reportedCaseOf(alice, number);
+  await alice.close();
+  return { number, taskId, workflow };
+}
+
+/** What the simulated cockpit got last about a user task. */
+async function lastReportOf(taskId) {
+  return (await fetch(`${simulator}/simulator-api/usertask/${taskId}/report`)).json();
+}
+
+describe('the case page in the dev shell', () => {
+  it('11.5 shows the details of the loan request to a team lead and offers "Change advisor"', async () => {
+    const { number, workflow } = await loanWithOpenCall();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+
+    await lea.getByTestId('case-number').waitFor();
+    assert.equal(await lea.getByTestId('case-number').textContent(), number);
+    assert.equal(await lea.getByTestId('case-customer').textContent(), 'Jane Roe');
+    assert.equal(await lea.getByTestId('case-advisor').textContent(), 'alice');
+    assert.equal(await lea.getByTestId('case-amount').textContent(), '25,000.00 EUR');
+    assert.equal(await lea.getByTestId('case-status').textContent(), 'Requested');
+    await lea.getByTestId('change-advisor').waitFor();
+    await lea.close();
+  });
+
+  it('AC-06 lea changes the advisor to erin: the old call is closed, erin gets a new call and lea is recorded as the cause', async () => {
+    const { number, taskId, workflow } = await loanWithOpenCall();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+    await lea.getByTestId('change-advisor').click();
+    await lea.getByTestId('new-advisor').fill('erin');
+    await lea.getByTestId('change-advisor-submit').click();
+
+    await lea.locator('.v-snackbar', { hasText: 'The advisor is changed.' }).waitFor();
+    await lea.getByTestId('case-advisor').and(lea.getByText('erin')).waitFor();
+
+    // Only advisors ask for the open call, so erin does.
+    const erin = await openAs('erin');
+    let newTaskId;
+    for (let attempt = 0; attempt < 120 && (newTaskId === undefined || newTaskId === taskId); attempt += 1) {
+      const open = await erin.request.get(`${devShell}/wm/loan-approval/api/loan-requests/${number}/call-customer`);
+      newTaskId = open.ok() ? (await open.json()).taskId : undefined;
+      if (newTaskId === undefined || newTaskId === taskId) await erin.waitForTimeout(500);
+    }
+    await erin.close();
+    assert.ok(newTaskId && newTaskId !== taskId, 'a new call is open');
+    let report;
+    for (let attempt = 0; attempt < 60 && report?.assignee !== 'erin'; attempt += 1) {
+      report = await lastReportOf(newTaskId);
+      if (report?.assignee !== 'erin') await lea.waitForTimeout(500);
+    }
+    assert.equal(report.assignee, 'erin');
+    assert.equal(report.initiator, 'lea');
+    assert.equal((await caseOf(number)).details.advisor, 'erin');
+    await lea.close();
+  });
+
+  it('AC-06 a new advisor must be named, and the form says so', async () => {
+    const { workflow } = await loanWithOpenCall();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+    await lea.getByTestId('change-advisor').click();
+    await lea.getByTestId('change-advisor-submit').click();
+    await lea.getByTestId('new-advisor-problem').waitFor();
+    assert.equal(await lea.getByTestId('new-advisor-problem').textContent(), 'Enter the user name of the new advisor.');
+    await lea.getByTestId('new-advisor').fill('alice');
+    await lea.getByTestId('change-advisor-submit').click();
+    await lea.getByText('This advisor has the case already.').waitFor();
+    await lea.close();
+  });
+
+  it('11.5 an advisor sees the details and no action', async () => {
+    const { number, workflow } = await loanWithOpenCall();
+    const alice = await openAs('alice');
+    await alice.goto(`${devShell}/workflows/${workflow.id}`);
+    await alice.getByTestId('case-number').waitFor();
+    assert.equal(await alice.getByTestId('case-number').textContent(), number);
+    await alice.getByTestId('no-actions').waitFor();
+    assert.equal(await alice.getByTestId('change-advisor').count(), 0);
+    await alice.close();
+  });
+
+  it('shows the page in German when the user chooses German', async () => {
+    const { workflow } = await loanWithOpenCall();
+    const lea = await openAs('lea');
+    await lea.goto(`${devShell}/workflows/${workflow.id}`);
+    await lea.getByTestId('case-number').waitFor();
+    await lea.locator('.dev-shell-language').click();
+    await lea.getByRole('option', { name: 'Deutsch' }).click();
+
+    await lea.getByTestId('change-advisor').getByText('Berater ändern').waitFor();
+    assert.equal(await lea.getByTestId('case-amount').textContent(), '25.000,00 EUR');
+    assert.equal(await lea.getByTestId('case-status').textContent(), 'Angefragt');
+    assert.equal(await lea.getByTestId('case-term').textContent(), '60 Monate');
+    await lea.close();
+  });
+});

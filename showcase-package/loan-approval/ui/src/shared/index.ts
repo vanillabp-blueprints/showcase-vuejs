@@ -5,11 +5,13 @@ export { defineVueElement } from './vue-element.ts';
 export { STYLE } from './style.ts';
 export {
   callCustomerTextsOf,
+  caseTextsOf,
   checkContractTextsOf,
   checkDocumentTextsOf,
   startFormTextsOf,
   textsOf,
   type CallCustomerTexts,
+  type CaseTexts,
   type CheckContractTexts,
   type CheckDocumentTexts,
   type StartFormTexts,

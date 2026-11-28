@@ -3,7 +3,8 @@ import { header } from '../src/data/header';
 import { userTaskForm } from '../src/data/user-task-form';
 import { userTaskListColumns } from '../src/data/user-task-list';
 import { workflowListColumns } from '../src/data/workflow-list';
-import { CALL_CUSTOMER_ELEMENT, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
+import { workflowPage } from '../src/data/workflow-page';
+import { CALL_CUSTOMER_ELEMENT, CASE_PAGE_ELEMENTS, CHECK_CONTRACT_ELEMENT, CHECK_DOCUMENT_ELEMENT, START_FORM_ELEMENTS } from '../src/loan-approval';
 
 const userOf = (...groups: string[]) => ({ id: 'someone', groups: groups.map((id) => ({ id })) });
 
@@ -87,5 +88,18 @@ describe('the data entry UserTaskList', () => {
 
   it('adds nothing to the tasks of other processes', () => {
     expect(userTaskListColumns({ bpmnProcessId: 'credit_check' })).toBeUndefined();
+  });
+});
+
+describe('the data entry WorkflowPage', () => {
+  it('names the page of a loan request with the entry and the web components of the build', () => {
+    expect(workflowPage({ bpmnProcessId: 'loan_approval' })).toEqual({ entry: 'LoanApprovalPage', element: CASE_PAGE_ELEMENTS });
+    expect(CASE_PAGE_ELEMENTS.all).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--page$/);
+    expect(CASE_PAGE_ELEMENTS.information).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--information$/);
+    expect(CASE_PAGE_ELEMENTS.actions).toMatch(/^loan-approval-[a-z0-9]+-loan-approval--actions$/);
+  });
+
+  it('names nothing for the cases of other processes', () => {
+    expect(workflowPage({ bpmnProcessId: 'credit_check' })).toBeUndefined();
   });
 });

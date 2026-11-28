@@ -248,6 +248,17 @@ public class Aggregate {
   }
 
   /**
+   * Whether the case is still going on. A loan request ends when the loan is paid out.
+   *
+   * @return False once the loan is paid out.
+   */
+  public boolean isOpen() {
+
+    return status != LoanRequestStatus.PAID_OUT;
+
+  }
+
+  /**
    * A user task of this loan request.
    *
    * @param taskId The id the BPMS gave the task.

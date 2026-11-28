@@ -366,3 +366,82 @@ export type CheckContractTexts = (typeof checkContractTexts)['en'];
  */
 export const checkContractTextsOf = (language: string | undefined): CheckContractTexts =>
   (checkContractTexts[language as Language] ?? checkContractTexts.en) as CheckContractTexts;
+
+const caseTexts = {
+  en: {
+    loading: 'Loading…',
+    details: 'Loan request',
+    loanRequest: 'Number',
+    customer: 'Customer',
+    customerNumber: 'Customer number',
+    phone: 'Phone',
+    advisor: 'Advisor',
+    amount: 'Amount',
+    term: 'Term',
+    months: 'months',
+    purpose: 'Purpose',
+    status: 'Status',
+    promisedAnswerDate: 'Answer promised by',
+    creditScore: 'Credit score',
+    riskClass: 'Risk class',
+    actions: 'Actions',
+    noActions: 'There is nothing you can do on this case now.',
+    changeAdvisor: 'Change advisor',
+    newAdvisor: 'New advisor',
+    newAdvisorHint: 'The user name of a member of the advisors',
+    change: 'Change',
+    cancel: 'Cancel',
+    changedNotification: 'The advisor is changed.',
+    problems: {
+      MISSING: 'Enter the user name of the new advisor.',
+      SAME: 'This advisor has the case already.',
+    },
+    notAllowed: 'Only team leads change the advisor.',
+    notFound: 'There is no such loan request.',
+    hasEnded: 'The case has ended meanwhile. The advisor cannot be changed any more.',
+    failed: 'The loan service did not answer. Please try again.',
+  },
+  de: {
+    loading: 'Wird geladen…',
+    details: 'Kreditantrag',
+    loanRequest: 'Nummer',
+    customer: 'Kunde',
+    customerNumber: 'Kundennummer',
+    phone: 'Telefon',
+    advisor: 'Berater',
+    amount: 'Betrag',
+    term: 'Laufzeit',
+    months: 'Monate',
+    purpose: 'Verwendungszweck',
+    status: 'Status',
+    promisedAnswerDate: 'Antwort zugesagt bis',
+    creditScore: 'Bonitätsscore',
+    riskClass: 'Risikoklasse',
+    actions: 'Aktionen',
+    noActions: 'Sie können an diesem Fall jetzt nichts tun.',
+    changeAdvisor: 'Berater ändern',
+    newAdvisor: 'Neuer Berater',
+    newAdvisorHint: 'Der Benutzername eines Mitglieds der Berater',
+    change: 'Ändern',
+    cancel: 'Abbrechen',
+    changedNotification: 'Der Berater ist geändert.',
+    problems: {
+      MISSING: 'Geben Sie den Benutzernamen des neuen Beraters ein.',
+      SAME: 'Dieser Berater hat den Fall schon.',
+    },
+    notAllowed: 'Nur Teamleiter ändern den Berater.',
+    notFound: 'Diesen Kreditantrag gibt es nicht.',
+    hasEnded: 'Der Fall ist inzwischen beendet. Der Berater kann nicht mehr geändert werden.',
+    failed: 'Der Kreditservice hat nicht geantwortet. Bitte versuchen Sie es noch einmal.',
+  },
+};
+
+export type CaseTexts = (typeof caseTexts)['en'];
+
+/**
+ * The texts of the case page for a language. An unknown language gets English.
+ *
+ * @param language The language code the cockpit set on the part.
+ */
+export const caseTextsOf = (language: string | undefined): CaseTexts =>
+  (caseTexts[language as Language] ?? caseTexts.en) as CaseTexts;

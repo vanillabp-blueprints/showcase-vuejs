@@ -12,6 +12,8 @@ import { client, LoanApprovalApi } from '@loan-approval-client';
 
 export type {
   CallCustomerForm,
+  CaseAction,
+  ChangeAdvisorInput,
   CallCustomerInput,
   CheckContractForm,
   CheckContractInput,
@@ -21,6 +23,8 @@ export type {
   DocumentHandedIn,
   DocumentType,
   LoanRequest,
+  LoanRequestCase,
+  LocalizedText,
   Problem,
   RejectionReason,
 } from '@loan-approval-client';
