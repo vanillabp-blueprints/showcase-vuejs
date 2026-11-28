@@ -64,6 +64,9 @@ public class WorkflowTaskHandler {
   /** The id of the multi-instance service task "Send contract copy" in the model. */
   private static final String SEND_CONTRACT_COPY = "Task_SendContractCopy";
 
+  /** The id of the multi-instance section "Get partner offer" in the model: one run per partner bank. */
+  private static final String GET_PARTNER_OFFER = "Sub_GetPartnerOffer";
+
   /** The key of the customer's name in the details of a case. A column of the case list reads it. */
   public static final String CUSTOMER = "customer";
 
@@ -90,6 +93,9 @@ public class WorkflowTaskHandler {
 
   @Autowired
   private ContractService contracts;
+
+  @Autowired
+  private PartnerOfferService partnerOffers;
 
   @Autowired
   private PayoutService payouts;
@@ -455,6 +461,49 @@ public class WorkflowTaskHandler {
     details.setDetails(taskColumns(loanRequest));
 
     return details;
+
+  }
+
+  /**
+   * The process reached "Determine partner banks", the step in front of "Get partner offer": the
+   * loan request is about to wait for the partner banks, and the status says so.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void determinePartnerBanks(
+      final Aggregate loanRequest) {
+
+    partnerOffers.determinePartnerBanks(loanRequest);
+
+  }
+
+  /**
+   * The process reached "Request partner offer" in the run for one partner bank. The runs are at
+   * the same time, each for another partner bank.
+   *
+   * @param loanRequest   The loan request.
+   * @param partnerBankId The partner bank this run asks: the element of the loop.
+   */
+  @WorkflowTask
+  public void requestPartnerOffer(
+      final Aggregate loanRequest,
+      @MultiInstanceElement(GET_PARTNER_OFFER) final String partnerBankId) {
+
+    partnerOffers.requestOffer(loanRequest, partnerBankId);
+
+  }
+
+  /**
+   * The process reached "Choose best offer": every partner bank answered.
+   *
+   * @param loanRequest The loan request.
+   */
+  @WorkflowTask
+  public void chooseBestOffer(
+      final Aggregate loanRequest) {
+
+    partnerOffers.chooseBestOffer(loanRequest);
 
   }
 

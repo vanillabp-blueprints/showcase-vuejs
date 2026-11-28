@@ -28,6 +28,9 @@ public class Workflow {
   /** The message the e-signature service's report sends when the customer signed. The catch event of the model has this name. */
   private static final String CONTRACT_SIGNED = "Contract signed";
 
+  /** The message a partner bank's answer sends. The receive task "Wait for partner answer" of the model has this name. */
+  private static final String PARTNER_ANSWERED = "Partner answered";
+
   /** The message a team lead's change of the advisor sends. The boundary event of "Call customer" has this name. */
   private static final String ADVISOR_CHANGED = "Advisor changed";
 
@@ -81,6 +84,22 @@ public class Workflow {
       final Aggregate loanRequest) {
 
     bpms.correlateMessage(loanRequest, CREDIT_CHECK_FINISHED);
+
+  }
+
+  /**
+   * A partner bank answered, and its row of the loan request holds the answer. The partner banks
+   * are asked at the same time, so every run of "Get partner offer" waits for the same message and
+   * the partner bank is the correlation id which tells them apart.
+   *
+   * @param loanRequest   The loan request which waits for the partner banks.
+   * @param partnerBankId The partner bank which answered, for example {@code PB-NORTH}.
+   */
+  public void partnerAnswered(
+      final Aggregate loanRequest,
+      final String partnerBankId) {
+
+    bpms.correlateMessage(loanRequest, PARTNER_ANSWERED, partnerBankId);
 
   }
 

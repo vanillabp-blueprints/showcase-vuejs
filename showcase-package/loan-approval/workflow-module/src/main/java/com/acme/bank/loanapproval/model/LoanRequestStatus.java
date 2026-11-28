@@ -24,6 +24,9 @@ public enum LoanRequestStatus {
   /** The task "Approve loan" is open: an approver decides. */
   WAITING_FOR_APPROVAL("Waiting for approval", "Warten auf Genehmigung"),
 
+  /** The partner banks were asked for a share of a very large loan, and the loan request waits for their answers. */
+  WAITING_FOR_PARTNER_BANKS("Waiting for partner banks", "Warten auf Partnerbanken"),
+
   /** The loan request waits for the next publication of the interest rates by treasury. */
   WAITING_FOR_INTEREST_RATES("Waiting for interest rates", "Warten auf Zinssätze"),
 

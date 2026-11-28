@@ -43,11 +43,16 @@ vanillabp:
           #
           # The multi-instance task "Send contract copy" loops over the recipients of the copies,
           # the customer and the partner bank if there is one, so that list is declared as well.
+          #
+          # The section "Get partner offer" runs once per partner bank, so the list of the partner
+          # banks which are asked is declared too. Each run writes the row of its own partner bank
+          # and nothing the others write, see PartnerOfferService.
           declared-aggregate-values:
             - documentsToCheck
             - score
             - amountInEuro
             - contractCopyRecipients
+            - partnerBankIds
           # The tasks "Check document" are open at the same time and each of them is completed by a
           # transaction of its own. A task writes its own row (the draft and the decision), never a
           # column the others write. The documents of the loan request are written once per round,

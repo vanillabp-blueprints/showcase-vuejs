@@ -8,6 +8,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.acme.bank.loanapproval.model.Aggregate;
 import com.acme.bank.loanapproval.model.AggregateRepository;
+import com.acme.bank.loanapproval.model.PartnerBankAnswer;
 import com.acme.bank.loanapproval.model.usertask.Task;
 import com.acme.bank.loanapproval.model.usertask.TaskData;
 
@@ -75,6 +76,23 @@ final class StoredLoanRequests {
         .stream()
         .filter(task -> task.taskId().equals(taskId))
         .findFirst();
+
+  }
+
+  /**
+   * What the partner banks answered, a row per partner bank.
+   *
+   * @param loanRequestNumber The number of the loan request.
+   * @return The rows, in no order. They are complete: nothing of them loads later.
+   */
+  List<PartnerBankAnswer> partnerAnswersOf(
+      final String loanRequestNumber) {
+
+    return transaction.execute(status -> loanRequests
+        .findById(loanRequestNumber)
+        .map(Aggregate::getPartnerAnswers)
+        .map(answers -> List.copyOf(answers.values()))
+        .orElse(List.of()));
 
   }
 

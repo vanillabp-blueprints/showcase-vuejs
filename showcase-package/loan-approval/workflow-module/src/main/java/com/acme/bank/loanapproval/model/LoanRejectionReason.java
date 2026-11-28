@@ -7,6 +7,9 @@ public enum LoanRejectionReason {
   CREDIT_SCORE_TOO_LOW,
 
   /** The approver rejected the loan. */
-  NOT_APPROVED
+  NOT_APPROVED,
+
+  /** No partner bank made a valid offer for the share of a very large loan. */
+  NO_PARTNER_BANK
 
 }

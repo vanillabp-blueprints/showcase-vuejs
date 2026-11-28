@@ -639,3 +639,43 @@ Date: 2026-11-28
 Default taken: the flow "yes" of "Approved?" has the condition `approved`, a property of the aggregate which is true only after an approval was completed. The flow "no" is the default flow and leads to "Send rejection letter", so a decision which is missing commits to nothing. The reason of the letter is `NOT_APPROVED` when the approver rejected and stays `CREDIT_SCORE_TOO_LOW` otherwise. The flow out of "Assess risk" now leads to "Approve loan" (it led to the join), the flow "yes" leads to the join "Gw_J1" and from there to "Partner share needed?", as before. A very large loan which was approved still ends at the temporary end of the partner banks until that part exists.
 Why this default: the requirement names the gateway and the letter but no rule for a missing value beyond section 4; the full model gives the flows.
 Answer: open
+
+## ASK-081 The partner banks are reached through one address, told apart by the reference
+
+Story: S19
+Date: 2026-11-28
+Default taken: the adapter of the partner offer has one client and one address (`partner-bank.client.base-url`) for all partner banks, and the address the partner banks call is `partner-bank.callback-url`. The reference of a request is the number of the loan request and the id of the partner bank (`LR-2026-000123-PB-NORTH`), which is how the simulator, listening below one path, tells North, South and East apart. The request, the answer and the reminder are the API of `partner-bank.yaml`, the port has the operation `request` and the interface `PartnerAnswers` for the callback. A deployment with an address per partner bank puts a router in front of the one address, or adds a client per bank to the adapter.
+Why this default: the contract says every partner bank offers the same API at its own address, but the story needs to prove the section and not a routing of addresses, and the simulator plays all three below one path.
+Answer: open
+
+## ASK-082 A technical step keeps the partner banks which are asked
+
+Story: S19
+Date: 2026-11-28
+Default taken: the flow "yes" of "Partner share needed?" leads to the technical step "Determine partner banks" (as "Record risk class" and "Await interest rates" are technical steps) before "Get partner offer". It keeps the active partner banks in the order of `loan-approval.active-partner-banks` (default `PB-NORTH`, `PB-SOUTH`, `PB-EAST`) on the loan request (`partnerBanksAsked`, read by the section as `partnerBankIds`) and sets the status `Waiting for partner banks` ("Warten auf Partnerbanken"). The list is the order which settles a tie. If no partner bank is active, the section runs zero times and "Offer found?" takes the flow "no". A running loan request keeps its list.
+Why this default: the section needs its list on the aggregate before it starts, the status has to be set by some step, and an inactive partner bank must not be asked (5.4).
+Answer: open
+
+## ASK-083 The section has the request and the wait only, the timers come with their own story
+
+Story: S19
+Date: 2026-11-28
+Default taken: the copy of the model has "Request partner offer" and "Wait for partner answer" in "Get partner offer", without the boundary events "2 days" and "3 days", "Remind partner bank" and "Record missing answer". A partner bank which has not answered keeps the section and the case waiting, and the status stays `Waiting for partner banks`. The simulated South already answers after a reminder (`remindPartner`), but nobody reminds it yet. In the tests South answers through the callback, as a partner bank would.
+Why this default: the timers, the reminder and the missing answer are the next story; the step 1 of this one says what the first slice of the section is.
+Answer: open
+
+## ASK-084 How an answer of a partner bank is taken and judged
+
+Story: S19
+Date: 2026-11-28
+Default taken: the answer is found by the reference of the request, and its partner reference has to be the one the partner bank gave, or the bank answers 404. The first answer counts: a second one for the same request answers 204 and changes nothing. An offer is judged when it arrives with the day of arrival in the time zone of the bank (`loan-approval.payout-run-zone`): its share has to be exactly half of the amount (to the cent) and `validUntil` at least 30 days after that day; a value which is missing makes it invalid. A refused or invalid offer stays on the row for the case page. "Choose best offer" takes the lowest margin of the valid offers, the first partner bank of the list if two are equal, and writes the chosen id to `partnerBankId` (`partnerOfferFound` false if there is none). The letter then names `NO_PARTNER_BANK`, through the same task "Send rejection letter" as the other rejections.
+Why this default: 5.4 gives the two rules for a valid offer and AC-28 the letter; it leaves open when "30 days after it arrived" is counted, which of two equal offers wins and what a repeated or unknown answer does.
+Answer: open
+
+## ASK-085 Which run an answer reaches, and how the row is written
+
+Story: S19
+Date: 2026-11-28
+Default taken: all runs of "Wait for partner answer" wait for the same message, so the receive task keeps its partner bank in the local variable `loan_approval-Partner answered` (an input mapping, which only the engines of the Camunda 7 family need; Camunda 8 gets the subscription from its adapter) and the module correlates the message "Partner answered" with the partner bank as the correlation id. "Request partner offer" locks the loan request until its transaction ends and writes only the row of its partner bank, so an answer which comes at once waits for the row, and a second delivery of the task asks nobody again. The three requests go out in parallel, one per run. The Camunda 8 copy of the model is written and not run.
+Why this default: the engine cannot tell the runs apart by the aggregate alone, and the partner bank may answer before the request is committed.
+Answer: open

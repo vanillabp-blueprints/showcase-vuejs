@@ -13,6 +13,8 @@ partner-bank:
   client:
     base-url: ${PARTNER_BANK_URL}
     read-timeout: 5s
+  # The address the partner banks call with an offer or a refusal: this application, as the partner banks reach it.
+  callback-url: ${PARTNER_BANK_CALLBACK_URL}
 e-signature:
   client:
     base-url: ${E_SIGNATURE_URL}

@@ -18,6 +18,8 @@ partner-bank:
   client:
     base-url: http://localhost:8079/partner-bank
     read-timeout: 5s
+  # The address the partner banks call with an offer or a refusal. The simulator calls this application.
+  callback-url: http://localhost:8090/callbacks/partner-bank/
 e-signature:
   client:
     base-url: http://localhost:8079/e-signature

@@ -61,6 +61,11 @@
       <artifactId>e-signature-port</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>partner-offer-port</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Every letter and e-mail of the bank goes through this port. -->
     <dependency>
       <groupId>com.acme.bank</groupId>
@@ -157,6 +162,19 @@
     <dependency>
       <groupId>com.acme.bank</groupId>
       <artifactId>correspondence-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>partner-bank-adapter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The client of the callback the partner banks call, for the tests which play a partner bank. -->
+    <dependency>
+      <groupId>com.acme.bank</groupId>
+      <artifactId>partner-bank-api-server</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>
     </dependency>

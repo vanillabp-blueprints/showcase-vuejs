@@ -22,6 +22,7 @@ import io.vanillabp.spi.service.NoSyncWithBPMS;
 import io.vanillabp.spi.service.SyncWithBPMS;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -32,6 +33,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.MapKey;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -244,6 +246,42 @@ public class Aggregate {
   private String partnerBankId;
 
   /**
+   * The partner banks which were asked for a share, in the order of the configuration: the active
+   * partner banks at the moment the loan request reached "Determine partner banks". The section "Get
+   * partner offer" runs once per entry. Empty for a loan which needs no partner bank.
+   */
+  @Builder.Default
+  @ElementCollection(fetch = FetchType.EAGER)
+  @CollectionTable(name = "LOAN_APPROVAL_PARTNER_BANK", joinColumns = @JoinColumn(name = "LOAN_REQUEST_NUMBER"))
+  @OrderColumn(name = "POSITION")
+  @Column(name = "PARTNER_BANK_ID")
+  private List<String> partnerBanksAsked = new ArrayList<>();
+
+  /**
+   * Whether a partner bank made a valid offer. Empty until "Choose best offer" has decided, and a
+   * decision which is empty is no offer: the gateway "Offer found?" takes the path which commits to
+   * nothing.
+   */
+  private Boolean partnerOfferFound;
+
+  /**
+   * What each partner bank did with the request, a row per partner bank, by the id of the partner
+   * bank. Loaded lazily, so read it inside a transaction of the service. Every run of the section
+   * "Get partner offer" adds its own row and the answers change only their own row. It is left out
+   * of {@code equals} and {@code hashCode}, which would load it.
+   */
+  @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+  @MapKey(name = "partnerBankId")
+  @JoinTable(
+      name = "LOAN_APPROVAL_PARTNER_ANSWERS",
+      joinColumns = @JoinColumn(name = "LOAN_REQUEST_NUMBER"),
+      inverseJoinColumns = @JoinColumn(name = "REQUEST_REFERENCE"))
+  @Builder.Default
+  @EqualsAndHashCode.Exclude
+  @ToString.Exclude
+  private Map<String, PartnerBankAnswer> partnerAnswers = new HashMap<>();
+
+  /**
    * The user tasks of this loan request, each a row of its own. Loaded lazily, when somebody
    * reads it: a service task or the start of the process never needs the tasks, and the list
    * grows with every task the process opens. So read it inside a transaction of the service. It
@@ -287,7 +325,8 @@ public class Aggregate {
 
   /**
    * Why the letter of rejection is sent: what the task "Send rejection letter" brings along as its
-   * parameter {@code reason}. The approver rejected the loan: {@code NOT_APPROVED}. Otherwise the
+   * parameter {@code reason}. No partner bank made a valid offer: {@code NO_PARTNER_BANK}. The
+   * approver rejected the loan: {@code NOT_APPROVED}. Otherwise the
    * loan request is rejected on this path because the decision table gave the class {@code REJECT},
    * or gave nothing at all, so the score is too low.
    *
@@ -296,6 +335,9 @@ public class Aggregate {
   @SyncWithBPMS
   public String getRejectionReason() {
 
+    if (Boolean.FALSE.equals(partnerOfferFound)) {
+      return LoanRejectionReason.NO_PARTNER_BANK.name();
+    }
     return Boolean.FALSE.equals(approvalGranted)
         ? LoanRejectionReason.NOT_APPROVED.name()
         : LoanRejectionReason.CREDIT_SCORE_TOO_LOW.name();
@@ -543,6 +585,72 @@ public class Aggregate {
   public boolean isVeryLargeLoan() {
 
     return (amount != null) && (amount.compareTo(VERY_LARGE_FROM) >= 0);
+
+  }
+
+  /**
+   * The partner banks the multi-instance section "Get partner offer" runs for, one run each. Only
+   * the ids reach the BPMS, because each run is handed one of them and the business code finds the
+   * rest here.
+   *
+   * @return The ids of the partner banks which were asked, in the order they were chosen.
+   */
+  @SyncWithBPMS
+  public List<String> getPartnerBankIds() {
+
+    return List.copyOf(partnerBanksAsked);
+
+  }
+
+  /**
+   * What the gateway "Offer found?" asks. A loan request for which "Choose best offer" has not
+   * decided counts as having no offer, because a value which is missing leads to the path which
+   * spends nothing and commits to nothing.
+   *
+   * @return True if a partner bank made a valid offer and was chosen.
+   */
+  @SyncWithBPMS
+  public boolean isOfferFound() {
+
+    return Boolean.TRUE.equals(partnerOfferFound);
+
+  }
+
+  /**
+   * The row of the answer of a partner bank.
+   *
+   * @param partnerBankId The partner bank, for example {@code PB-NORTH}.
+   * @return The row, or nothing if the partner bank was not asked.
+   */
+  public Optional<PartnerBankAnswer> partnerAnswerOf(
+      final String partnerBankId) {
+
+    return Optional.ofNullable(partnerAnswers.get(partnerBankId));
+
+  }
+
+  /**
+   * Keeps the request just sent to a partner bank.
+   *
+   * @param answer The row of the partner bank, waiting for its answer.
+   */
+  public void addPartnerAnswer(
+      final PartnerBankAnswer answer) {
+
+    partnerAnswers.put(answer.getPartnerBankId(), answer);
+
+  }
+
+  /**
+   * Keeps the partner bank which "Choose best offer" took, or that no partner bank made a valid offer.
+   *
+   * @param chosen The partner bank which was chosen, or {@code null} if no partner bank made a valid offer.
+   */
+  public void takePartnerChoice(
+      final String chosen) {
+
+    partnerBankId = chosen;
+    partnerOfferFound = chosen != null;
 
   }
 

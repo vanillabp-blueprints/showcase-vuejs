@@ -2,6 +2,7 @@ package com.acme.bank.loanapproval.config;
 
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.scheduling.support.CronExpression;
@@ -35,6 +36,9 @@ import org.springframework.scheduling.support.CronExpression;
  *                           manually. The unit is a day.
  * @param assessRiskWithin   How long after the task opened the risk team has to assess the risk of a
  *                           loan request. The unit is a day.
+ * @param activePartnerBanks The partner banks which are asked for a share of a very large loan, in the
+ *                           order which also settles a tie between two offers. The default is all three
+ *                           partner banks of the bank. A partner bank which is not listed is set inactive.
  * @param payoutRunCron      When the payout runs: a cron expression of Spring with six fields. The
  *                           default is every working day at 16:00.
  * @param payoutRunZone      The time zone of the bank's business day. The cron counts in it, and so does
@@ -55,7 +59,8 @@ public record LoanApprovalProperties(
     Duration rateManuallyWithin,
     Duration assessRiskWithin,
     String payoutRunCron,
-    ZoneId payoutRunZone) {
+    ZoneId payoutRunZone,
+    List<String> activePartnerBanks) {
 
   public LoanApprovalProperties {
 
@@ -98,6 +103,10 @@ public record LoanApprovalProperties(
     if (payoutRunZone == null) {
       payoutRunZone = ZoneId.of("Europe/Vienna");
     }
+    if (activePartnerBanks == null) {
+      activePartnerBanks = List.of("PB-NORTH", "PB-SOUTH", "PB-EAST");
+    }
+    activePartnerBanks = List.copyOf(activePartnerBanks);
     // A cron which is no cron stops the start. It must not wait for the first payout.
     CronExpression.parse(payoutRunCron);
 

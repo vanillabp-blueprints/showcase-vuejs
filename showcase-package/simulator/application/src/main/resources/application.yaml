@@ -23,6 +23,10 @@ openapi:
     base-path: /credit-agency
   eSignatureService:
     base-path: /e-signature
+  # All three partner banks answer below this path. The reference of a request ends with the id of
+  # the partner bank it is meant for, which is how the simulator tells them apart.
+  partnerBank:
+    base-path: /partner-bank
   correspondenceService:
     base-path: /correspondence
 # The users the simulated cockpit knows. The dev shell simulator refuses to start without one. A
@@ -81,6 +85,12 @@ simulator:
   credit-agency:
     # The real agency answers within minutes. The simulated one answers a moment after it took the
     # request, and calls again after the retry delay when the bank did not take the answer.
+    answer-delay: PT0.3S
+    retry-delay: PT1S
+  partner-bank:
+    # A real partner bank takes hours or days. The simulated ones answer a moment after they took the
+    # request (the bank which answers only after a reminder, a moment after the reminder), and call again
+    # after the retry delay when the bank did not take the answer.
     answer-delay: PT0.3S
     retry-delay: PT1S
   e-signature:

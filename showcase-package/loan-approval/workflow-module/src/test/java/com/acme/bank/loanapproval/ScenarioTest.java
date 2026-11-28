@@ -41,6 +41,9 @@ public abstract class ScenarioTest extends WorkflowModuleTest {
     properties.add("credit-agency.client.base-url", () -> simulator + "/credit-agency");
     // The address the simulated agency calls with a score: this application.
     properties.add("credit-agency.callback-url", () -> "http://localhost:" + PORT + "/callbacks/credit-agency/");
+    properties.add("partner-bank.client.base-url", () -> simulator + "/partner-bank");
+    // The address the simulated partner banks call with an offer or a refusal: this application.
+    properties.add("partner-bank.callback-url", () -> "http://localhost:" + PORT + "/callbacks/partner-bank/");
     properties.add("e-signature.client.base-url", () -> simulator + "/e-signature");
     // The address the simulated e-signature service calls when the customer signs: this application.
     properties.add("e-signature.callback-url", () -> "http://localhost:" + PORT + "/callbacks/e-signature/");

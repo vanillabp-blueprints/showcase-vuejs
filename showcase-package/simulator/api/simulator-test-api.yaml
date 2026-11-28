@@ -17,6 +17,8 @@ tags:
   description: Makes the simulated treasury publish interest rates
 - name: ESignature
   description: What the simulated e-signature service was asked to have signed, and what it answered
+- name: PartnerBank
+  description: What the simulated partner banks were asked, and what each of them answered
 - name: Correspondence
   description: Which letters and e-mails the simulated correspondence service was asked to send
 - name: CoreBanking
@@ -170,6 +172,31 @@ paths:
           description: The service was never asked with this document reference
         '409':
           description: The envelope has no answer to send
+  /simulator/test-api/partner-bank/requests/{requestReference}:
+    get:
+      tags:
+      - PartnerBank
+      operationId: partnerRequest
+      summary: Tells what a simulated partner bank knows about an offer request
+      description: The request is found by the reference of the bank, which ends with the id of the partner
+        bank, for example LR-2026-000123-PB-NORTH. A test asks what the bank was asked to take, whether it was
+        reminded, what it answered and how the bank took the answer.
+      parameters:
+      - name: requestReference
+        in: path
+        required: true
+        description: The reference of the bank, for example LR-2026-000123-PB-NORTH
+        schema:
+          type: string
+      responses:
+        '200':
+          description: What the partner bank knows
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerRequestRecord'
+        '404':
+          description: The partner bank was never asked with this reference
   /simulator/test-api/correspondence/letters/{reference}:
     get:
       tags:
@@ -283,6 +310,53 @@ components:
         answersTaken:
           type: integer
           description: How often the bank took a call of the service with an event, which means it answered with 2xx
+        lastAnswerStatus:
+          type: integer
+          description: The status the bank answered the last call with. Empty before the first call.
+    PartnerRequestRecord:
+      type: object
+      required: [requestReference, partnerReference, partnerBankId, loanRequestNumber, shareAmount, loanAmount, currency, termMonths, riskClass, creditScore, callbackUrl, receivedAt, requestsReceived, remindersReceived, status, answersTaken]
+      properties:
+        requestReference:
+          type: string
+        partnerReference:
+          type: string
+          description: The reference the partner bank gave the request
+        partnerBankId:
+          type: string
+          description: The partner bank, for example PB-NORTH
+        loanRequestNumber:
+          type: string
+        shareAmount:
+          type: number
+        loanAmount:
+          type: number
+        currency:
+          type: string
+        termMonths:
+          type: integer
+        riskClass:
+          type: string
+        creditScore:
+          type: integer
+        callbackUrl:
+          type: string
+        receivedAt:
+          type: string
+          format: date-time
+          description: When the partner bank took the request the first time
+        requestsReceived:
+          type: integer
+          description: How often the bank sent a request with this reference
+        remindersReceived:
+          type: integer
+          description: How often the bank reminded the partner bank
+        status:
+          type: string
+          description: WAITING while the partner bank has not answered, then OFFERED or REFUSED
+        answersTaken:
+          type: integer
+          description: How often the bank took a call of the partner bank with its answer, which means it answered with 2xx
         lastAnswerStatus:
           type: integer
           description: The status the bank answered the last call with. Empty before the first call.
