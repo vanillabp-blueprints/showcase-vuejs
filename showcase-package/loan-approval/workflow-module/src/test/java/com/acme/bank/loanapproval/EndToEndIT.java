@@ -84,15 +84,12 @@ class EndToEndIT extends ScenarioTest {
     final var reviewNumber = maintenance
         .startPortfolioReview(new StartPortfolioReviewInput("End to end"))
         .reviewNumber();
+    // A loan of another journey may be paid out meanwhile and be part of the review: the risk team
+    // assesses every loan at risk, until the review is finished.
     await()
-        .atMost(Duration.ofMinutes(1))
-        .pollInterval(Duration.ofMillis(200))
-        .until(() -> openAssessmentOf(reviewNumber, entry.getLoanAccountNumber()) != null);
-
-    CockpitUsers
-        .callingMaintenanceAs("bob", PORT)
-        .completeAssessLoanAtRisk(reviewNumber, openAssessmentOf(reviewNumber, entry.getLoanAccountNumber()),
-            new AssessLoanAtRiskInput(LoanDecision.PUT_ON_WATCH_LIST, "Score fell from 820 to 480"));
+        .atMost(Duration.ofMinutes(2))
+        .pollInterval(Duration.ofMillis(300))
+        .until(() -> assessOpenTasksAndTellIfFinished(reviewNumber));
 
     awaitAggregate(reviews, reviewNumber, review -> review.getStatus() == ReviewStatus.FINISHED);
     final var reviewed = register
@@ -115,7 +112,7 @@ class EndToEndIT extends ScenarioTest {
 
     assertThat(rejected.getRejectionReason()).isEqualTo("CREDIT_SCORE_TOO_LOW");
     assertThat(rejected.getLoanAccountNumber()).isNull();
-    assertThat(register.count()).isZero();
+    assertThat(register.findAll()).noneMatch(entry -> number.equals(entry.getLoanRequestNumber()));
 
   }
 
@@ -132,7 +129,24 @@ class EndToEndIT extends ScenarioTest {
     final var withdrawn = awaitAggregate(loanRequests, scenario.getCaseId(),
         found -> found.getStatus() == LoanRequestStatus.WITHDRAWN);
     assertThat(withdrawn.isOpen()).isFalse();
-    assertThat(register.count()).isZero();
+    assertThat(register.findAll()).noneMatch(entry -> scenario.getCaseId().equals(entry.getLoanRequestNumber()));
+
+  }
+
+  private boolean assessOpenTasksAndTellIfFinished(
+      final String reviewNumber) {
+
+    final var review = reviews.findById(reviewNumber).orElseThrow();
+    for (final var loanAccountNumber : review.getLoanAccountNumbers()) {
+      final var taskId = openAssessmentOf(reviewNumber, loanAccountNumber);
+      if (taskId != null) {
+        CockpitUsers
+            .callingMaintenanceAs("bob", PORT)
+            .completeAssessLoanAtRisk(reviewNumber, taskId,
+                new AssessLoanAtRiskInput(LoanDecision.PUT_ON_WATCH_LIST, "Score fell from 820 to 480"));
+      }
+    }
+    return review.getStatus() == ReviewStatus.FINISHED;
 
   }
 
