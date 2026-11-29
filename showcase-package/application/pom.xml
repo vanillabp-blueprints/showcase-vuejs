@@ -86,6 +86,11 @@
       <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.vanillabp</groupId>
+      <artifactId>test-utils</artifactId>
+      <scope>test</scope>
+    </dependency>
     <!--
       The workflow modules ask the cockpit who sent a request. The tests ask it, as a person who
       logged in, which workflow modules it lists. A declaration with the scope 'test' here would

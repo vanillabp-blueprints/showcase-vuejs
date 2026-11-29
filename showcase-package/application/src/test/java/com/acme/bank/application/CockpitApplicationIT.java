@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.List;
 
 import org.awaitility.Awaitility;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -15,12 +16,15 @@ import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
 import io.vanillabp.cockpit.gui.api.v1.client.OfficialWorkflowModulesApi;
+import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
  * Base class of the tests of the whole application: it runs against the Business Cockpit on its
  * own, with its Keycloak, MongoDB and Mailpit ({@link CockpitStack}), and every simulated system
  * stays away because nothing here calls one yet.
  */
+@ExtendWith(SuppressOutputExtension.class)
+@SuppressOutputExtension.SuppressBackgroundOutput
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, classes = Application.class)
 abstract class CockpitApplicationIT {
 

@@ -9,8 +9,11 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 import org.awaitility.core.ConditionTimeoutException;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.repository.CrudRepository;
+
+import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 
 /**
  * Base class for the integration test of a workflow module. It boots
@@ -41,6 +44,8 @@ import org.springframework.data.repository.CrudRepository;
  * made from a project it is a file of that project, so change it as the project needs.
  * </p>
  */
+@ExtendWith(SuppressOutputExtension.class)
+@SuppressOutputExtension.SuppressBackgroundOutput
 @SpringBootTest
 public abstract class WorkflowModuleTest {
 
