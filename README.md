@@ -1,4 +1,8 @@
+![Header](./readme/vanillabp-headline.png)
+
 # showcase-vuejs
+
+[![Apache License V.2](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](./LICENSE)
 
 A showcase of a complete VanillaBP setup: a Business Cockpit of the fictional company `acme`, and a
 loan service of a fictional retail bank which reports its cases and user tasks into it.
@@ -35,3 +39,16 @@ The cockpit and the loan service were created by the model Claude Sonnet 5.5 (`c
 |---|---|---|
 | Business Cockpit (backend and UI) | [`PROMPT-business-cockpit.md`](PROMPT-business-cockpit.md), with the interview answers in [`PRESETS.md`](PRESETS.md) | [`COSTS-business-cockpit.md`](COSTS-business-cockpit.md) |
 | Loan service | [`PROMPT-showcase.md`](PROMPT-showcase.md). Given in `showcase-package`: the files `PROMPT.md` and `QUESTIONS.md` and the folders `bpmn`, `openapi`, `requirements` and `skills` | [`COSTS-showcase.md`](COSTS-showcase.md) |
+
+## Noteworthy & Contributors
+
+[VanillaBP](https://www.github.com/vanillabp/spi-for-java) was developed by [Phactum](https://www.phactum.at) with the
+intention of giving back to the community as it has benefited the community in the past.
+
+![Phactum](./readme/phactum.png)
+
+## License
+
+Copyright 2026 Phactum Softwareentwicklung GmbH
+
+Licensed under the Apache License, Version 2.0
