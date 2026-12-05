@@ -19,6 +19,7 @@ loan service of a fictional retail bank which reports its cases and user tasks i
 |---|---|
 | start the whole application (cockpit, loan service, simulated systems) | [`showcase-package/README.md`](showcase-package/README.md#start-the-whole-application) |
 | play the business cases by hand once everything runs: what to enter and what to do in each user task | [`showcase-package/README.md`](showcase-package/README.md#play-the-business-cases-by-hand) |
+| see which practices from real projects the loan service shows, and where they are in the code | [`showcase-package/README.md`](showcase-package/README.md#the-practices-it-shows) |
 | read the business rules behind them | [`BUSINESS-REQUIREMENTS.md`](showcase-package/requirements/BUSINESS-REQUIREMENTS.md) |
 | try the cockpit alone, with demo data of the VanillaBP blueprints | [`business-cockpit-backend/README.md`](business-cockpit-backend/README.md#try-it-by-hand) |
 
