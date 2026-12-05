@@ -6,10 +6,160 @@ report to the Business Cockpit of the bank. The business input is in `requiremen
 
 The service is complete: both modules with all their processes, the five simulated systems, the
 process drivers for the demo scenarios, the parts for the cockpit in German and English, and the
-profiles of the four process engines. Contents of this file: what you need, the cockpit and its
-stack, building, starting the service and the simulators, replacing a simulated system by a real
-one, demo scenarios, the test users, the process engines, durations for a demo, the tests, the
-plan, and the files of the package.
+profiles of the four process engines.
+
+- [Start the whole application](#start-the-whole-application)
+- [Play the business cases by hand](#play-the-business-cases-by-hand)
+- [What you need](#what-you-need)
+- [Start the cockpit and its stack](#start-the-cockpit-and-its-stack)
+- [Build](#build)
+- [Start the service with the simulated systems](#start-the-service-with-the-simulated-systems)
+- [The service forgets its data on restart](#the-service-forgets-its-data-on-restart)
+- [Durations for a demo](#durations-for-a-demo)
+- [Demo scenarios and the process driver](#demo-scenarios-and-the-process-driver)
+- [Log in to the cockpit](#log-in-to-the-cockpit)
+- [The dev shells](#the-dev-shells)
+- [The process engines](#the-process-engines)
+- [The tests](#the-tests)
+- [The plan](#the-plan)
+- [The package: loans and overdrafts](#showcase-package-loans-and-overdrafts)
+
+## Start the whole application
+
+1. [Start the cockpit and its stack](#start-the-cockpit-and-its-stack).
+2. Build the service ([Build](#build)). Without the tests: `mvn -B -ntp package -DskipTests -Pcamunda7`.
+3. Start the simulator and, with the profile `demo`, the service, in two terminals in the folder
+   `showcase-package`:
+
+   ```bash
+   java -jar simulator/application/target/simulator-application-0.1.0-SNAPSHOT-runnable.jar
+   java -jar application/target/showcase-application.jar --spring.profiles.include=demo
+   ```
+
+4. [Play the business cases by hand](#play-the-business-cases-by-hand).
+
+If the cockpit still lists cases of an earlier run of the service, [delete them](#the-service-forgets-its-data-on-restart) first.
+
+## Play the business cases by hand
+
+Everything below needs the [whole application](#start-the-whole-application) running **with the
+profile `demo`**: it shortens days to seconds.
+
+### How to work in the cockpit
+
+- Open `http://localhost:8080` (from outside `http://localhost:<8080 + $HOST_PORTOFFSET>`). The
+  password of every user is the user name. To work as two users at the same time, use a private
+  window or a second browser.
+- "All tasks" lists the tasks. A click on the title opens the task in a new window.
+- "Call customer" is assigned to the advisor already. Every other task has to be taken with
+  **Claim** first; until then the form is read only.
+- "Cases" lists the cases. The page of a case shows its status, data, process diagram, history and
+  the actions on the case.
+- The reference of a document is free text, for example `4711`. The simulation does not look it up.
+- **Which document types you add is what counts.** A type which is required and missing ends the
+  document check with "Waiting for documents", whatever the references are:
+
+  | Amount in EUR | Add one row for each of |
+  |---|---|
+  | below 10,000 | Identity document, Proof of income |
+  | 10,000 to below 100,000 | also Bank statements |
+  | 100,000 and more | also Collateral document |
+
+- Treasury publishes the interest rates only when you ask the simulator. Whenever a loan request has
+  the status "Waiting for interest rates", run this in a terminal (`"answeredWith":204` is success):
+
+  ```bash
+  curl -s http://localhost:8079/simulator/test-api/treasury/publications
+  ```
+
+- With the profile `demo` the customer has 2 minutes to hand in missing documents and 2 minutes to
+  sign, the agency 10 seconds to answer; the withdrawal period is 10 seconds (20 seconds from
+  10,000 EUR) and the payout runs every 10 seconds.
+
+### The customers
+
+The customer decides what the simulated systems answer.
+
+| Customer number | Name | Score | Behaviour |
+|---|---|---|---|
+| `C-100001` | Jane Roe | 820 (480 in a portfolio review) | signs at once |
+| `C-100002` | John Signing | 680 | signs at once |
+| `C-100003` | Jack Nosign | 700 | declines to sign |
+| `C-100004` | Jim Avoidance | 650 | never answers |
+| `C-100005` | Paula Slow | none, the agency does not answer | signs at once |
+| `C-100006` | Rita Low | 350 | rejected |
+| `C-100007` | Mark Medium (advisor `erin`) | 520 | signs at once |
+| `C-100008` | Nora Nopartner | 790 | no partner bank takes a share |
+
+### The standard steps of a loan request
+
+The use cases below refer to these steps. Term and purpose are free, for example `60` and `Car`.
+
+| Step | User | What to do |
+|---|---|---|
+| Request | `alice` | Button **Request a loan**: customer number, amount, term, purpose, documents, then **Request** |
+| Call customer | `alice` (`erin` for `C-100007`) | Tick "Customer agrees to the credit check", then **Customer confirmed** |
+| Check document (one task per document) | `frank` | **Claim**, choose **Accept**, then **Complete** |
+| Assess risk (only risk class medium or high) | `bob` | **Claim**, recommendation **Approve**, a comment, for risk class `HIGH` also the collateral, then **Complete** |
+| Approve loan (only after Assess risk) | `dave` | **Claim**, decision **Approve**, then **Complete** |
+| Interest rates | terminal | The `curl` command above, once the status is "Waiting for interest rates" |
+| Check contract | `frank` | **Claim**, tick both checkboxes, then **Complete** |
+| Payout | nobody | Wait about 30 seconds: the status becomes "Paid out" |
+
+### Loan requests
+
+| Use case | Customer, amount, documents | Steps | Result |
+|---|---|---|---|
+| Straight to payout (risk class low) | `C-100001`, 8000, identity + income | Request, Call, Check document, Interest rates, Check contract | Paid out |
+| Risk assessment and approval (medium) | `C-100002`, 25000, identity + income + bank statements | all standard steps | Paid out |
+| Collateral required (high) | `C-100007`, 25000, identity + income + bank statements | all standard steps, call as `erin` | Paid out |
+| Not approved | as above | in "Approve loan" choose **Reject** and give a reason | Rejected |
+| Score too low | `C-100006`, 8000, identity + income | Request, Call, Check document | Rejected |
+| Very large loan with partner banks | `C-100001`, 150000, all four types | all standard steps. The head of lending is mailed. `PB-NORTH` offers at once, `PB-EAST` refuses, `PB-SOUTH` answers after the reminder and wins; wait about 20 seconds before the interest rates | Paid out |
+| No partner bank | `C-100008`, 150000, all four types | up to "Approve loan" | Rejected |
+| Customer declines to sign | `C-100003`, 8000, identity + income | up to "Interest rates" | Customer declined |
+| Offer expires | `C-100004`, 8000, identity + income | up to "Interest rates", then wait 2 minutes | Offer expired |
+| Agency does not answer | `C-100005`, 8000, identity + income | after "Check document" wait 10 seconds. `bob` claims "Rate customer manually", enters score `800` and a source, **Complete**. Then Interest rates, Check contract | Paid out |
+| Missing documents, handed in | `C-100001`, 25000, identity only | Request, Call, Check document. Status "Waiting for documents". Within 2 minutes `frank` or `alice` opens the case, **Register missing documents**, adds Proof of income and Bank statements with new references, **Register**. `frank` checks the two new documents. Continue with Interest rates | Paid out after Check contract |
+| Rejected document, nothing handed in | `C-100001`, 8000, identity + income | in one "Check document" choose **Reject** with a reason, accept the other, then wait 2 minutes | Incomplete |
+| Customer not reached | any | in "Call customer" press **Not reached** three times. The title counts the attempts, the task gets a follow-up date, and after the third time the letter `PLEASE_CALL_US` is sent | task stays open |
+| Team lead changes the advisor | any, while "Call customer" is open | `lea` opens the case, **Change advisor**, enters `erin`. The call task moves to `erin` | continues with `erin` |
+| Withdrawal | any open loan request | `alice` or `lea` opens the case, **Withdraw loan request**, gives a reason. In "Call customer" the button **Customer withdraws** does the same | Withdrawn |
+| Four eyes | `C-100002`, 25000, identity + income + bank statements | let `carol` do "Assess risk". She cannot approve this loan; `dave` can | as `dave` decides |
+
+### Overdraft requests
+
+`alice` presses **Request an overdraft**, enters the customer number, chooses the current account and
+the limit, then **Request**. There is no user task (except a manual rating for `C-100005`).
+
+| Customer | Requested limit | Result |
+|---|---|---|
+| `C-100001` | 1500 | Limit set, 1,500 EUR |
+| `C-100002` | 1500 | Limit set, 700 EUR |
+| `C-100007` | 600 | Rejected |
+| `C-100006` | 1000 | Rejected |
+
+### Portfolio review
+
+1. Pay out a loan of `C-100001` first (use case "Straight to payout"). The register of
+   `loan-maintenance` holds only paid-out loans; without one the review ends with "Nothing to
+   review".
+2. `grace` presses **Start portfolio review**, enters a reason, then **Start**. A second start while
+   the review runs is refused.
+3. The new score of Jane Roe is 480, so `bob` gets "Assess loan at risk". **Claim**, choose
+   **Put on watch list**, enter a comment, **Complete**. There is one task per loan of Jane Roe.
+4. The review gets the status "Finished". `grace` and `bob` see it under "Cases".
+
+With the profile `demo` a scheduled review also starts every 10 minutes. It takes only loans which
+were not reviewed for a long time, so it usually ends with "Nothing to review".
+
+### Letters and mails
+
+The letters go to the simulator, not to Mailpit. The reference is the case number plus the template:
+
+```bash
+curl -s http://localhost:8079/simulator/test-api/correspondence/letters/LR-2026-000001-PLEASE_CALL_US
+```
 
 ## What you need
 
@@ -22,22 +172,16 @@ The cockpit is in the folders `business-cockpit-backend` and `business-cockpit-u
 repository. In a dev container, the browser outside reaches a port at its number plus
 `$HOST_PORTOFFSET`.
 
-1. Keycloak (`8180`), MongoDB (`27017`) and Mailpit (`8025`):
-
-   ```bash
-   cd business-cockpit-backend
-   . ./local-ports.sh && docker compose up -d
-   ```
+1. Start the cockpit with the steps 1 to 5 of
+   ["Try it by hand" of the backend](../business-cockpit-backend/README.md#try-it-by-hand): build the
+   user interface and the backend, start Keycloak (`8180`), MongoDB (`27017`) and Mailpit (`8025`),
+   the nginx image of the user interface (`8081`) and the cockpit (`8080`). Leave out the blueprint
+   applications of the later steps.
 
    The realm `business-cockpit` is imported on the first start of an empty Keycloak. After a
    change of `keycloak/realm.json`, run `docker compose down` and start again.
-2. The cockpit on `http://localhost:8080`:
 
-   ```bash
-   mvn -o spring-boot:run -pl application -Dspring-boot.run.profiles=local
-   ```
-
-3. The local npm registry for the packages of the cockpit (`@acme/*`), once:
+2. The local npm registry for the packages of the cockpit (`@acme/*`), once:
 
    ```bash
    cd business-cockpit-ui

@@ -9,13 +9,13 @@ workspace=$(cd .. && pwd)
 echo "== the simulator and the real BPMS API take the same reports"
 node --test e2e/simulator/test/*.test.mjs
 
-echo "== the hand-over: the guide in the README of the workspace, linked from both repositories"
-grep -q "^## Trying it by hand" "$workspace/README.md" || { echo "the README of the workspace has no section 'Trying it by hand'"; exit 1; }
+echo "== the hand-over: the guide in the README of the backend, linked from the workspace and the UI"
+grep -q "^## Try it by hand" "$workspace/business-cockpit-backend/README.md" || { echo "the README of the backend has no section 'Try it by hand'"; exit 1; }
 for words in "docker compose up" "spring-boot:run" "docker run" "clerk" "officer" "visitor" "cockpit-user-task-application" "cockpit-workflow-details-application" "cockpit-header-extension-application" "docker compose down -v"; do
-  grep -q -- "$words" "$workspace/README.md" || { echo "the guide misses: $words"; exit 1; }
+  grep -q -- "$words" "$workspace/business-cockpit-backend/README.md" || { echo "the guide misses: $words"; exit 1; }
 done
-grep -q "Trying it by hand" ../business-cockpit-backend/README.md || { echo "the README of the backend does not link the guide"; exit 1; }
-grep -q "Trying it by hand" README.md || { echo "the README of the UI does not link the guide"; exit 1; }
+grep -q "business-cockpit-backend/README.md#try-it-by-hand" "$workspace/README.md" || { echo "the README of the workspace does not link the guide"; exit 1; }
+grep -q "business-cockpit-backend/README.md#try-it-by-hand" README.md || { echo "the README of the UI does not link the guide"; exit 1; }
 
 echo "== the overview for the user and the next steps"
 for words in "com.acme" "@acme" "a snapshot until the release 1.0.0 exists" "Angular 22" "What could come next" "plain toasts" "Next steps" "CI pipeline" "coverage" "publishing" "Renovate"; do

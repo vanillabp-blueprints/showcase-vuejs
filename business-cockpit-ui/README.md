@@ -4,7 +4,20 @@ This repository holds the user interface of the Business Cockpit (Vue 3.5, Vueti
 the module kit, the module host, the theme, the dev shells for workflow module parts, and the
 simulator the end-to-end tests run against. It needs Node.js 24 or newer and no Java.
 
-To run the whole cockpit and try it by hand, see the section "Trying it by hand" of the [`README.md` of the workspace](../README.md#trying-it-by-hand). What was built, which defaults were taken and what comes next is in [`HANDOVER.md`](HANDOVER.md).
+What was built, which defaults were taken and what comes next is in [`HANDOVER.md`](HANDOVER.md).
+
+- [Try it by hand](#try-it-by-hand)
+- [Build and test](#build-and-test)
+- [Publish](#publish), including [the npm packages into a local Verdaccio](#the-npm-packages-into-a-local-verdaccio)
+- [Developing against the backend](#developing-against-the-backend)
+- [The nginx image](#the-nginx-image)
+- [End-to-end tests](#end-to-end-tests)
+
+## Try it by hand
+
+The steps to run the whole cockpit are in the section
+["Try it by hand" of the backend `README.md`](../business-cockpit-backend/README.md#try-it-by-hand).
+They build this repository (`npm ci`, `npm run build`) and run [the nginx image](#the-nginx-image).
 
 ## Build and test
 

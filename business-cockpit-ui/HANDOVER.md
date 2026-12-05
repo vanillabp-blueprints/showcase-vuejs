@@ -1,7 +1,7 @@
 # Hand-over of the Business Cockpit
 
 This is the overview of what the skill `business-cockpit-creator` built, written for the person who takes the cockpit over.
-How to try it by hand is in the section "Trying it by hand" of the `README.md` in the workspace root.
+How to try it by hand is in the section "Try it by hand" of the `README.md` of `business-cockpit-backend`.
 
 ## The repositories
 
