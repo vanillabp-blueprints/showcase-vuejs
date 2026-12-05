@@ -1,0 +1,19 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    # The shell is never cached, so a new version of the bundle is found at once.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
+    # Every file of the bundle lies below /assets/ and carries a hash in its name.
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    # Every other path is a route of the user interface.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

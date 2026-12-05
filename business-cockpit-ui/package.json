@@ -1,0 +1,42 @@
+{
+  "name": "business-cockpit-ui-root",
+  "version": "0.1.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/bc-types",
+    "packages/bc-module-kit",
+    "packages/bc-module-host",
+    "packages/bc-theme",
+    "packages/ui",
+    "packages/bc-dev-shell-*",
+    "e2e/compare"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace packages/ui",
+    "fetch:openapi": "node scripts/fetch-openapi.mjs",
+    "check:texts": "node scripts/check-texts.mjs",
+    "prebuild": "npm run check:texts && npm run fetch:openapi",
+    "build": "npm run build --workspaces --if-present && npm run build:jars",
+    "build:jars": "node jars/build-jars.mjs",
+    "test": "node --test scripts/*.test.mjs packages/ui/test/*.test.mjs packages/bc-module-kit/test/*.test.mjs packages/bc-module-host/test/*.test.mjs e2e/simulator/test/*.test.mjs",
+    "test:modules": "node --test e2e/modules/test/*.test.mjs",
+    "set-version": "node scripts/set-version.mjs",
+    "publish:jars": "node jars/publish-jars.mjs",
+    "publish:npm": "node scripts/publish-npm.mjs",
+    "unpublish:npm": "node scripts/publish-npm.mjs --unpublish",
+    "local:maven-repository": "node jars/local-maven-repository.mjs"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@playwright/test": "1.56.1",
+    "ajv": "8.18.0",
+    "ajv-formats": "3.0.1",
+    "fflate": "0.8.2",
+    "js-yaml": "4.2.0",
+    "typescript": "5.9.3"
+  }
+}

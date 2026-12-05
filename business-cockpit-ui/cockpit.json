@@ -1,0 +1,11 @@
+{
+  "group": "io.vanillabp.businesscockpit",
+  "version": "1.0.0-SNAPSHOT",
+  "releaseRepository": "https://repo1.maven.org/maven2/",
+  "snapshotRepository": "https://central.sonatype.com/repository/maven-snapshots/",
+  "tokenEnvironmentVariable": null,
+  "officialGuiApi": { "artifact": "official-gui-api-server", "fileInJar": "v1.yaml" },
+  "cockpitGuiApi": { "artifact": "business-cockpit", "fileInJar": "api/gui/v1.yaml" },
+  "devShellSimulatorApi": { "artifact": "dev-shell-simulator-api-server", "fileInJar": "dev-shell-simulator-api.yaml" },
+  "uiJar": { "group": "com.acme", "artifact": "business-cockpit-ui" }
+}

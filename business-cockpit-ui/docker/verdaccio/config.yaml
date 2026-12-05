@@ -1,0 +1,41 @@
+# Config of the local Verdaccio (S83). The sections auth, uplinks and packages are the ones the user gave.
+# The keys storage, plugins, listen and web are added because the image needs them (see plan/S83.md, Notes).
+storage: /verdaccio/storage
+plugins: /verdaccio/plugins
+
+listen: 0.0.0.0:4873
+
+web:
+  title: Business Cockpit local registry
+
+auth:
+  auth-memory:
+    users:
+      admin:
+        name: admin
+        password: admin
+
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+    cache: false
+    maxage: 960m
+
+packages:
+  '@vanillabp/*':
+    access: $all
+    publish: $anonymous
+    unpublish: $anonymous
+
+
+  '@*/*':
+    access: $all
+    publish: $authenticated
+    unpublish: $authenticated
+    proxy: npmjs
+
+  '**':
+    access: $all
+    publish: $authenticated
+    unpublish: $authenticated
+    proxy: npmjs

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "target": "ES2022",
+    "useDefineForClassFields": false,
+    "experimentalDecorators": true
+  },
+  "include": ["src"],
+  "angularCompilerOptions": { "compilationMode": "partial", "strictTemplates": true }
+}

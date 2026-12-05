@@ -1,0 +1,967 @@
+# Source: https://raw.githubusercontent.com/vanillabp/business-cockpit/main/apis/bpms-api/openapi/v1_1.yaml
+openapi: 3.0.3
+info:
+  description: Business Cockpit API
+  version: '1.0'
+  title: BC-API
+servers:
+  - url: /bpms/api/v1_1
+tags:
+  - name: bpms
+    description: BPMS Events
+
+paths:
+  /workflow-module/{id}:
+    post:
+      tags:
+        - bpms
+      summary: register a workflow-module or update the registration
+      operationId: registerWorkflowModule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterWorkflowModuleEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        500:
+          $ref: "#/components/responses/Unexpected"
+  /usertask/created:
+    post:
+      tags:
+        - bpms
+      summary: processes a user task CREATED event
+      operationId: userTaskCreatedEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTaskCreatedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden 
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /usertask/{userTaskId}/updated:
+    post:
+      tags:
+        - bpms
+      summary: processes a user task UPDATED event
+      operationId: userTaskUpdatedEvent
+      parameters:
+        - in: path
+          name: userTaskId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTaskUpdatedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden 
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /usertask/{userTaskId}/suspended:
+    post:
+      tags:
+        - bpms
+      summary: processes a user task SUSPENDED event
+      description: >-
+        The process instance of the user task was suspended, so the task cannot be worked on until
+        it is activated again. The cockpit sets 'suspendedAt' of the task to the timestamp of this
+        report and 'suspendedBy' to its 'initiator', and the task stays in every list. A task which
+        is suspended already keeps the moment and the person of its first suspension. Only this
+        report and the activation change the suspension: a creation, a change or an end leaves it as
+        it is. Name the person who suspended or activated the instance in 'initiator', and leave it
+        out where the workflow system does not say, for example for a timer or a call without a
+        signed-in user. The report changes nothing where the cockpit holds a younger suspension or
+        activation of the task, or where the cockpit does not know the task. The answer is 200 in
+        each of these cases, so do not send the report again.
+      operationId: userTaskSuspendedEvent
+      parameters:
+        - in: path
+          name: userTaskId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTaskSuspendedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /usertask/{userTaskId}/activated:
+    post:
+      tags:
+        - bpms
+      summary: processes a user task ACTIVATED event
+      description: >-
+        The process instance of the user task was activated again after a suspension. The cockpit
+        removes 'suspendedAt' from the task and sets 'suspendedBy' to the 'initiator' of this
+        report, the person who activated the instance. The report changes nothing where the cockpit
+        holds a younger suspension or activation of the task, or where the cockpit does not know the
+        task. The answer is 200 in each of these cases, so do not send the report again.
+      operationId: userTaskActivatedEvent
+      parameters:
+        - in: path
+          name: userTaskId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTaskActivatedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /usertask/{userTaskId}/completed:
+    post:
+      tags:
+        - bpms
+      summary: processes a user task COMPLETED event
+      operationId: userTaskCompletedEvent
+      parameters:
+        - in: path
+          name: userTaskId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTaskCompletedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden 
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /usertask/{userTaskId}/cancelled:
+    post:
+      tags:
+        - bpms
+      summary: processes a user task CANCELLED event
+      operationId: userTaskCancelledEvent
+      parameters:
+        - in: path
+          name: userTaskId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTaskCancelledEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /workflow/created:
+    post:
+      tags:
+        - bpms
+      summary: processes a workflow CREATED event
+      operationId: workflowCreatedEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowCreatedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /workflow/{workflowId}/updated:
+    post:
+      tags:
+        - bpms
+      summary: processes a workflow UPDATED event
+      operationId: workflowUpdatedEvent
+      parameters:
+        - in: path
+          name: workflowId
+          description: The unique key of the workflow
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowUpdatedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /workflow/{workflowId}/completed:
+    post:
+      tags:
+        - bpms
+      summary: processes a workflow COMPLETED event
+      operationId: workflowCompletedEvent
+      parameters:
+        - in: path
+          name: workflowId
+          description: The unique key of the workflow
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowCompletedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /workflow/{workflowId}/cancelled:
+    post:
+      tags:
+        - bpms
+      summary: processes a workflow CANCELLED event
+      operationId: workflowCancelledEvent
+      parameters:
+        - in: path
+          name: workflowId
+          description: The unique key of the workflow
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowCancelledEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /workflow/{workflowId}/suspended:
+    post:
+      tags:
+        - bpms
+      summary: processes a workflow SUSPENDED event
+      description: >-
+        The process instance which is the workflow was suspended. The cockpit sets 'suspendedAt' of
+        the workflow to the timestamp of this report and 'suspendedBy' to its 'initiator', and the
+        workflow stays in every list. A workflow which is suspended already keeps the moment and the
+        person of its first suspension. A called process which is suspended does not make its
+        workflow suspended, so report it only for the workflow's own process instance. Only this
+        report and the activation change the suspension: a creation, a change or an end leaves it as
+        it is. Name the person who suspended or activated the instance in 'initiator', and leave it
+        out where the workflow system does not say, for example for a timer or a call without a
+        signed-in user. The report changes nothing where the cockpit holds a younger suspension or
+        activation of the workflow, or where the cockpit does not know the workflow. The answer is
+        200 in each of these cases, so do not send the report again.
+      operationId: workflowSuspendedEvent
+      parameters:
+        - in: path
+          name: workflowId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowSuspendedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+  /workflow/{workflowId}/activated:
+    post:
+      tags:
+        - bpms
+      summary: processes a workflow ACTIVATED event
+      description: >-
+        The process instance which is the workflow was activated again after a suspension. The
+        cockpit removes 'suspendedAt' from the workflow and sets 'suspendedBy' to the 'initiator' of
+        this report, the person who activated the instance. The report changes nothing where the
+        cockpit holds a younger suspension or activation of the workflow, or where the cockpit does
+        not know the workflow. The answer is 200 in each of these cases, so do not send the report
+        again.
+      operationId: workflowActivatedEvent
+      parameters:
+        - in: path
+          name: workflowId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowActivatedEvent"
+      responses:
+        200:
+          description: successful operation
+        400:
+          $ref: "#/components/responses/Refused"
+        401:
+          description: You are not authorized to view the resource
+        403:
+          description: Accessing the resource you were trying to reach is forbidden
+        422:
+          $ref: "#/components/responses/NeverStorable"
+        500:
+          $ref: "#/components/responses/Unexpected"
+        503:
+          $ref: "#/components/responses/NotNow"
+
+components:
+  # What the cockpit answers where a report does not go through, and what the sender does about
+  # it. The body of a refusal is described in words and not as content: content would change the
+  # Accept header the generated client sends and the media type the generated server produces.
+  responses:
+    Refused:
+      description: >-
+        The cockpit refuses the request, and it will refuse the same request every time. Do not
+        send it again as it is. Change it first. Where a field breaks a rule of the schema, the
+        body is one line of plain text which names each such field, for example
+        "The request is not valid: 'bpmnProcessId' is missing.". Where the id in the path and the
+        id in the body name different records, the body is empty.
+    NeverStorable:
+      description: >-
+        The cockpit understood the report, but MongoDB refuses to store it, and it will refuse the
+        same report every time. Nothing of the report was stored. Do not send it again as it is.
+        The body is one line of plain text which names the record and the reason, for example
+        "The user task 'task-1' cannot be stored: it is larger than the 16 MB MongoDB takes for one
+        document.". Other reasons are a validation rule which an operator set on the collection, and
+        a key of the business data with a dot in it.
+    NotNow:
+      description: >-
+        The cockpit could not store the report right now, for example because MongoDB could not be
+        reached. Nothing of the report was stored. Send the same report again later. The answer
+        carries no Retry-After header, because the cockpit does not know when it can store again,
+        so wait as long as your own backoff says.
+    Unexpected:
+      description: >-
+        Something went wrong which the cockpit did not expect, for example a read from MongoDB
+        which failed before anything was stored. Send the same request again later. If it keeps
+        failing, the body holds the message of the error, and the log of the cockpit has the rest.
+  schemas:
+    UiUriType:
+      type: string
+      description: >-
+        Which kind of user interface this workflow module brings. The cockpit carries the value
+        and never reads it. What a value means is agreed between the workflow module and the user
+        interface which loads it. VanillaBP knows no names. The user interface names the values it
+        understands.
+    NotificationDelivery:
+      type: string
+      description: >-
+        How the workflow module wants notifications for this user task to be delivered.
+        An absent value is interpreted as USER_CONFIG.
+      enum:
+      - USER_CONFIG   # deliver according to each user's notification configuration (default)
+      - FORCE         # always notify, overriding the user's configuration; marked as forced
+      - SUPPRESS      # never notify from the cockpit (the workflow module notifies itself)
+    UserTaskUpdatedEvent:
+      type: object
+      required:
+      - id
+      - userTaskId
+      - timestamp
+      - bpmnProcessId
+      - taskDefinition
+      - title
+      - uiUriPath
+      - uiUriType
+      properties:
+        id:
+          type: string
+          description: event id withing the source system
+        updated:
+          type: boolean
+          description: Whether this event is about an update (otherwise creating a user task)
+        userTaskId:
+          type: string
+          description: user task id
+          example: Has to be unique across all reporting systems
+        initiator:
+          type: string
+          description: The user who triggered the update. Null if the update is done by the system.
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp of the initial cause of this event (e.g. the time the task was created for ACTIVATED)
+          example: 2019-05-21T13:30:26.202Z
+        source:
+          type: string
+          description: name of the source system sending this event
+        workflowModuleId:
+          type: string
+          description: The workflow module sending this event
+        comment:
+          type: string
+          example: A comment describing the event. Is interpreted in the context of the event. E.g. the reason which caused CANCELLATION
+        bpmnProcessId:
+          type: string
+          description: BPMN process ID
+          example: taxi-ride
+        bpmnProcessVersion:
+          type: string
+          description: Version of the BPMN process
+        workflowTitle:
+          type: object
+          description: BPMN process title
+          additionalProperties:
+            type: string
+          example:
+            en: Taxi Ride
+            de: Taxifahrt
+        workflowId:
+          type: string
+          description: The unique key of the workflow
+          example: c26f4d10-a7a7-44e5-97ed-cbfd06e760e1
+        subWorkflowId:
+          type: string
+          description: The unique key of the Call-Activity which caused the user task (or the workflowId)
+          example: c26f4d10-a7a7-44e5-97ed-cbfd06e760e1
+        businessId:
+          type: string
+          description: The natural ID of the workflow (e.g. order-id)
+          example: 123456
+        title:
+          type: object
+          description: The rendered title of the user-task (may contain specific data)
+          additionalProperties:
+            type: string
+          example:
+            en: "Do ride #4711"
+            de: "Führe die Fahrt #4711 durch"
+        bpmnTaskId:
+          type: string
+          description: The BPMN user task's ID
+          example: "Task_TaxiRide"
+        taskDefinition:
+          type: string
+          description: The task's formkey
+          example: "DoRideForm"
+        taskDefinitionTitle:
+          type: object
+          description: The generic title of the user-task (must not contain specific data)
+          additionalProperties:
+            type: string
+          example:
+            en: Do ride
+            de: Führe die Fahrt durch
+        uiUriPath:
+          type: string
+          description: >-
+            Where the user interface of this user task is found, as the workflow module reports
+            it. The cockpit stores the value and hands it out unchanged. Working out an address
+            from it is the business of the user interface. A value which starts with http:// or
+            https:// is an address already and is opened as it is. Any other value is a path of the
+            workflow module, and the user interface puts /wm/ and the workflowModuleId in front of
+            it.
+          example: /remoteEntry.js
+        uiUriType:
+          $ref: '#/components/schemas/UiUriType'
+        assignee:
+          type: string
+          description: >-
+            The user the task is assigned to.
+            Read only from the report which creates the user task in the cockpit. That is
+            usually the creation, but an update or an end which arrives first creates the task
+            as well. Later reports do not change who sees the task. Only the cockpit itself
+            changes the assignee and the candidate users, when somebody claims the task or
+            assigns it to somebody.
+          example: driverA
+        candidateUsers:
+          type: array
+          description: >-
+            The users who may work on the task.
+            Read only from the report which creates the user task in the cockpit. That is
+            usually the creation, but an update or an end which arrives first creates the task
+            as well. Later reports do not change who sees the task. Only the cockpit itself
+            changes the assignee and the candidate users, when somebody claims the task or
+            assigns it to somebody.
+          items:
+            type: string
+          example: []
+        candidateGroups:
+          type: array
+          description: >-
+            The groups whose members may work on the task.
+            Read only from the report which creates the user task in the cockpit. That is
+            usually the creation, but an update or an end which arrives first creates the task
+            as well. Later reports do not change who sees the task. Only the cockpit itself
+            changes the assignee and the candidate users, when somebody claims the task or
+            assigns it to somebody.
+          items:
+            type: string
+          example: [ "drivers" ]
+        excludedCandidateUsers:
+          type: array
+          description: >-
+            The users who must not work on the task, although they are candidates.
+            Read only from the report which creates the user task in the cockpit. That is
+            usually the creation, but an update or an end which arrives first creates the task
+            as well. Later reports do not change who sees the task. Only the cockpit itself
+            changes the assignee and the candidate users, when somebody claims the task or
+            assigns it to somebody.
+          items:
+            type: string
+          example: []
+        admittedUsers:
+          type: array
+          description: >-
+            Users who may see this user-task although they are no candidate for it. Unlike the
+            assignee and the candidates, this list is read from every report, so a later report
+            may admit other users. An end which admits nobody leaves the stored list as it is.
+          items:
+            type: string
+          example: []
+        dueDate:
+          type: string
+          format: date-time
+          example: 2020-05-21T13:30:26.202Z
+        followUpDate:
+          type: string
+          format: date-time
+          example: null
+        details:
+          type: object
+          description: >-
+            Properties for individual searches. A key may contain a dot, like 'order.id', and
+            the cockpit stores such a key only if 'business-cockpit.mongodb.map-key-dot-replacement'
+            is set there. Without it the report is answered with 422 and is not stored. With it
+            every dot of a key is stored as the replacement and comes back as a dot. That costs
+            two things. Search and sorting find such a key only by its stored form, like
+            'details.order~id' for the replacement '~'. And a key which holds the replacement
+            already comes back with a dot in its place. A whole number beyond the range of a
+            64-bit integer cannot be stored either, and such a report is answered with 422 as well.
+            A decimal number is stored as a double.
+          additionalProperties: true
+          example: '{ "customer": "passanger A" }'
+        detailsFulltextSearch:
+          type: string
+          description: List of words for fulltext searching details
+        notificationDelivery:
+          $ref: '#/components/schemas/NotificationDelivery'
+    UserTaskLifecycleEvent:
+      type: object
+      required:
+      - id
+      - userTaskId
+      - timestamp
+      properties:
+        id:
+          type: string
+          description: event id withing the source system
+        userTaskId:
+          type: string
+          description: user task id
+          example: Has to be unique across all reporting systems
+        initiator:
+          type: string
+          description: The user who triggered the update. Null if the update is done by the system.
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp of the initial cause of this event (e.g. the time the task was created for ACTIVATED)
+          example: 2019-05-21T13:30:26.202Z
+        source:
+          type: string
+          description: name of the source system sending this event
+        comment:
+          type: string
+          example: A comment describing the event. Is interpreted in the context of the event. E.g. the reason which caused CANCELLATION
+    UserTaskCreatedEvent:
+      allOf:
+        - $ref: "#/components/schemas/UserTaskUpdatedEvent"
+    UserTaskCompletedEvent:
+      allOf:
+        - $ref: "#/components/schemas/UserTaskUpdatedEvent"
+        - type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+              description: >-
+                When the user task was created, by the clock of the reporting system. It is
+                optional, and the cockpit reads it only where this end is the first report
+                about the task it gets. That happens when the end overtakes the creation. The
+                task then starts at this time. Without it, the task starts at the timestamp of
+                this end, and a creation which still arrives sets the start it reports.
+              example: 2019-05-21T13:10:00.000Z
+    UserTaskCancelledEvent:
+      allOf:
+        - $ref: "#/components/schemas/UserTaskUpdatedEvent"
+        - type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+              description: >-
+                When the user task was created, by the clock of the reporting system. It is
+                optional, and the cockpit reads it only where this end is the first report
+                about the task it gets. That happens when the end overtakes the creation. The
+                task then starts at this time. Without it, the task starts at the timestamp of
+                this end, and a creation which still arrives sets the start it reports.
+              example: 2019-05-21T13:10:00.000Z
+    UserTaskSuspendedEvent:
+      allOf:
+        - $ref: "#/components/schemas/UserTaskLifecycleEvent"
+    UserTaskActivatedEvent:
+      allOf:
+        - $ref: "#/components/schemas/UserTaskLifecycleEvent"
+    WorkflowUpdatedEvent:
+      type: object
+      required:
+        - id
+        - workflowId
+        - timestamp
+        - bpmnProcessId
+        - workflowModuleId
+        - uiUriPath
+        - uiUriType
+      properties:
+        id:
+          type: string
+          description: event id withing the source system
+        updated:
+          type: boolean
+          description: Whether this event is about an update (otherwise creating a user task)
+        workflowId:
+          type: string
+          description: The unique key of the workflow
+          example: c26f4d10-a7a7-44e5-97ed-cbfd06e760e1
+        businessId:
+          type: string
+          description: The natural ID of the workflow (e.g. order-id)
+          example: AT0815
+        initiator:
+          type: string
+          description: The user who triggered the update. Null if the update is done by the system.
+        timestamp:
+          type: string
+          format: date-time
+          description: Timestamp of the initial cause of this event (e.g. the time the task was created for ACTIVATED)
+          example: 2019-05-21T13:30:26.202Z
+        source:
+          type: string
+          description: name of the source system sending this event
+        workflowModuleId:
+          type: string
+          description: The workflow module sending this event
+        title:
+          type: object
+          description: The rendered title of the workflow (may contain specific data)
+          additionalProperties:
+            type: string
+          example:
+            en: "Ride request #4711"
+            de: "Fahrtanfrage #4711"
+        comment:
+          type: string
+          example: A comment describing the event. Is interpreted in the context of the event. E.g. the reason which caused CANCELLATION
+        bpmnProcessId:
+          type: string
+          description: BPMN process ID
+          example: taxi-ride
+        bpmnProcessVersion:
+          type: string
+          description: Version of the BPMN process (beneath the version tag)
+        uiUriPath:
+          type: string
+          description: >-
+            Where the user interface of this workflow is found, as the workflow module reports
+            it. The cockpit stores the value and hands it out unchanged. Working out an address
+            from it is the business of the user interface. A value which starts with http:// or
+            https:// is an address already and is opened as it is. Any other value is a path of the
+            workflow module, and the user interface puts /wm/ and the workflowModuleId in front of
+            it.
+          example: /remoteEntry.js
+        uiUriType:
+          $ref: '#/components/schemas/UiUriType'
+        accessibleToUsers:
+          type: array
+          items:
+            type: string
+          example: []
+        accessibleToGroups:
+          type: array
+          items:
+            type: string
+          example: [ "drivers" ]
+        details:
+          type: object
+          description: >-
+            Properties for individual searches. A key may contain a dot, like 'order.id', and
+            the cockpit stores such a key only if 'business-cockpit.mongodb.map-key-dot-replacement'
+            is set there. Without it the report is answered with 422 and is not stored. With it
+            every dot of a key is stored as the replacement and comes back as a dot. That costs
+            two things. Search and sorting find such a key only by its stored form, like
+            'details.order~id' for the replacement '~'. And a key which holds the replacement
+            already comes back with a dot in its place. A whole number beyond the range of a
+            64-bit integer cannot be stored either, and such a report is answered with 422 as well.
+            A decimal number is stored as a double.
+          additionalProperties: true
+          example: '{ "ride-request": "4711" }'
+        detailsFulltextSearch:
+          type: string
+          description: List of words for fulltext searching details
+    WorkflowCompletedEvent:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowUpdatedEvent"
+        - type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+              description: >-
+                When the workflow was started, by the clock of the reporting system. It is
+                optional, and the cockpit reads it only where this end is the first report
+                about the workflow it gets. That happens when the end overtakes the creation.
+                The workflow then starts at this time. Without it, the workflow starts at the
+                timestamp of this end, and a creation which still arrives sets the start it
+                reports.
+              example: 2019-05-21T13:10:00.000Z
+    WorkflowCancelledEvent:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowUpdatedEvent"
+        - type: object
+          properties:
+            createdAt:
+              type: string
+              format: date-time
+              description: >-
+                When the workflow was started, by the clock of the reporting system. It is
+                optional, and the cockpit reads it only where this end is the first report
+                about the workflow it gets. That happens when the end overtakes the creation.
+                The workflow then starts at this time. Without it, the workflow starts at the
+                timestamp of this end, and a creation which still arrives sets the start it
+                reports.
+              example: 2019-05-21T13:10:00.000Z
+    WorkflowCreatedEvent:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowUpdatedEvent"
+    GroupHierarchy:
+      type: object
+      properties:
+        group:
+          type: string
+        targets:
+          type: array
+          items:
+            type: string
+    WorkflowLifecycleEvent:
+      type: object
+      required:
+        - id
+        - workflowId
+        - timestamp
+      properties:
+        id:
+          type: string
+          description: event id within the source system
+        workflowId:
+          type: string
+          description: The unique key of the workflow
+          example: c26f4d10-a7a7-44e5-97ed-cbfd06e760e1
+        initiator:
+          type: string
+          description: The user who triggered the event. Null if the system did it.
+        timestamp:
+          type: string
+          format: date-time
+          description: >-
+            When the process instance was suspended or activated, by the clock of the reporting
+            system. The cockpit orders the reports about one workflow by this timestamp.
+          example: 2019-05-21T13:30:26.202Z
+        source:
+          type: string
+          description: name of the source system sending this event
+        comment:
+          type: string
+          example: The reason why the workflow was suspended
+    WorkflowSuspendedEvent:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowLifecycleEvent"
+    WorkflowActivatedEvent:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowLifecycleEvent"
+    RegisterWorkflowModuleEvent:
+      type: object
+      required:
+        - id
+      properties:
+        uri:
+          type: string
+          description: An URI reachable to the business cockpit server providing APIs (task-provider, UI)
+          example: http://localhost:9000/taxiride
+        taskProviderApiUriPath:
+          type: string
+          description: A path added to workflowModuleUri to build a URI for the task-provider API
+          example: /api/v1/task-provider
+        workflowProviderApiUriPath:
+          type: string
+          description: A path added to workflowModuleUri to build a URI for the workflow-provider API
+          example: /api/v1/workflow-details-provider
+        accessibleToGroups:
+          type: array
+          description: The list of groups that are allowed to view this workflow module
+          items:
+            type: string
+        groupHierarchy:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupHierarchy'

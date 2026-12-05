@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.acme</groupId>
+    <artifactId>business-cockpit-backend</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>business-cockpit-ui-types</artifactId>
+  <packaging>jar</packaging>
+
+  <properties>
+    <types.package>com.acme.cockpit.ui</types.package>
+    <!-- Where the types library lies unpacked: the tarball of the npm registry, or a built checkout (profile local-types). -->
+    <bc-types.folder>${project.build.directory}/bc-types/package</bc-types.folder>
+    <bc-types.download.skip>false</bc-types.download.skip>
+    <generated.sources>${project.build.directory}/generated-sources/ui-uri-types</generated.sources>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>com.googlecode.maven-download-plugin</groupId>
+        <artifactId>download-maven-plugin</artifactId>
+        <version>1.13.0</version>
+        <executions>
+          <execution>
+            <id>download-the-types-library</id>
+            <phase>generate-sources</phase>
+            <goals><goal>wget</goal></goals>
+            <configuration>
+              <skip>${bc-types.download.skip}</skip>
+              <url>https://registry.npmjs.org/@acme/bc-types/-/bc-types-${ui.version}.tgz</url>
+              <unpack>true</unpack>
+              <outputDirectory>${project.build.directory}/bc-types</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>write-UiUriTypes</id>
+            <phase>generate-sources</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <arguments>
+                <argument>${project.basedir}/src/build/GenerateUiUriTypes.java</argument>
+                <argument>${bc-types.folder}/ui-uri-types.json</argument>
+                <argument>${generated.sources}</argument>
+                <argument>${types.package}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>compile-the-generated-class</id>
+            <phase>generate-sources</phase>
+            <goals><goal>add-source</goal></goals>
+            <configuration>
+              <sources><source>${generated.sources}</source></sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.6.1</version>
+        <configuration>
+          <systemPropertyVariables>
+            <bc-types.folder>${bc-types.folder}</bc-types.folder>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- For builds on one machine, before the types library of ui.version is in the registry: -Dbc-types.local=<folder of packages/bc-types> -->
+    <profile>
+      <id>local-types</id>
+      <activation>
+        <property><name>bc-types.local</name></property>
+      </activation>
+      <properties>
+        <bc-types.folder>${bc-types.local}</bc-types.folder>
+        <bc-types.download.skip>true</bc-types.download.skip>
+      </properties>
+    </profile>
+  </profiles>
+
+</project>

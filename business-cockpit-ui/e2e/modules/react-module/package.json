@@ -1,0 +1,13 @@
+{
+  "name": "react-module",
+  "version": "0.1.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node ../build-esbuild.mjs ." },
+  "dependencies": {
+    "@acme/bc-module-kit": "file:../../../packages/bc-module-kit",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

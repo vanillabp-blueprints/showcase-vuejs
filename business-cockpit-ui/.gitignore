@@ -1,0 +1,13 @@
+node_modules
+dist
+build
+**/src/generated
+*.tsbuildinfo
+test-results
+playwright-report
+e2e/live/blueprints
+.angular
+dist-test-app
+dist-app-angular
+dist-app-angular-build
+.npmrc

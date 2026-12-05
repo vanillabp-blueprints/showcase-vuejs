@@ -1,0 +1,10 @@
+{
+  "extends": "../../../packages/bc-dev-shell-angular/tsconfig.json",
+  "compilerOptions": {
+    "outDir": "../dist-app-angular",
+    "paths": { "@acme/bc-dev-shell-angular": ["../../../packages/bc-dev-shell-angular/src/index.ts"] }
+  },
+  "files": ["main.ts"],
+  "include": ["../../modules/angular-module/src/**/*.ts"],
+  "angularCompilerOptions": { "compilationMode": "full", "strictTemplates": true }
+}

@@ -1,0 +1,71 @@
+# Bind every interface, so a port forward of the dev container reaches the cockpit.
+server:
+  address: 0.0.0.0
+
+spring:
+  threads:
+    virtual:
+      enabled: true
+  mongodb:
+    uri: ${MONGODB_URI}
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:25}
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: business-cockpit
+            client-secret: ${OIDC_CLIENT_SECRET}
+            scope: openid
+        provider:
+          keycloak:
+            issuer-uri: ${OIDC_ISSUER_URI}
+            user-name-attribute: preferred_username
+
+mongodb:
+  write-concern: majority
+  write-concern-journal: true
+
+bpms-api:
+  realm-name: BPMS-API
+  username: ${BPMS_API_USERNAME}
+  password: ${BPMS_API_PASSWORD}
+
+# The nginx image of the user interface; the profile ui-dev-server replaces it with the dev server.
+user-interface:
+  uri: ${USER_INTERFACE_URI}
+
+business-cockpit:
+  title-short: Cockpit
+  title-long: Business Cockpit
+  application-uri: ${COCKPIT_URI}
+  default-locale: en
+  additional-properties:
+    languages: en,de,fr,es
+  notification:
+    smtp:
+      enabled: true
+      from: ${MAIL_FROM:cockpit@acme.example}
+    # The paths of the screens, as the interview names them.
+    task-path:
+      default: tasks
+      de: aufgabe
+      fr: tache
+      es: tarea
+    task-list-path:
+      default: tasks
+      de: aufgaben
+      fr: taches
+      es: tareas
+  jwt:
+    hmacSHA256-base64: ${COCKPIT_JWT_KEY}
+  user-directory:
+    type: keycloak
+    keycloak:
+      server-url: ${KEYCLOAK_URL}
+      realm: business-cockpit
+      client-id: business-cockpit-directory
+      client-secret: ${KEYCLOAK_DIRECTORY_SECRET}
+      user-id: username

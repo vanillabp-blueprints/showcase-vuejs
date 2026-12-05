@@ -1,0 +1,10 @@
+export declare const DEFAULT_LIMIT_BYTES: number;
+export declare const FRAMEWORK_PACKAGES: readonly string[];
+type FrameworkMarker = { framework: string; marker: string };
+export declare const FRAMEWORK_MARKERS: ReadonlyArray<FrameworkMarker>;
+export declare function parseLimit(value: string | number): number;
+export declare function findFrameworkCode(source: string): string[];
+export declare function importsOf(source: string): string[];
+type CheckOptions = { limit?: number | string; dataEntries?: string[]; metafile?: string };
+type CheckResult = { problems: string[]; dataEntries: Array<{ entry: string; files: string[]; bytes: number }> };
+export declare function checkEntries(manifestPath: string, options?: CheckOptions): CheckResult;

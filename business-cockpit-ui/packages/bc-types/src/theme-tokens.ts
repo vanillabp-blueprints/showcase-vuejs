@@ -1,0 +1,33 @@
+/** The CSS custom properties the theme sets on the root. A part may use them inside its shadow DOM. */
+export const THEME_TOKENS = [
+  '--bg',
+  '--bg-subtle',
+  '--bg-sunken',
+  '--surface-accent',
+  '--border',
+  '--border-strong',
+  '--text-color',
+  '--text-muted',
+  '--text-subtle',
+  '--accent-text',
+  '--on-accent',
+  '--accent-graphic',
+  '--fill-primary',
+  '--on-primary',
+  '--radius-sm',
+  '--radius-md',
+  '--radius-lg',
+  '--space-1',
+  '--space-2',
+  '--space-3',
+  '--space-4',
+  '--space-6',
+  '--space-8',
+  '--bc-row-new',
+  '--bc-row-changed',
+  '--bc-row-removed',
+  '--bc-row-ended',
+  '--bc-row-suspended-text',
+] as const;
+
+export type ThemeToken = (typeof THEME_TOKENS)[number];

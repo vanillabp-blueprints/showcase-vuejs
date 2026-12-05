@@ -1,0 +1,31 @@
+{
+  "$schema": "../../node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "test-app": {
+      "projectType": "application",
+      "root": "test-app",
+      "sourceRoot": "test-app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "test-app/main.ts",
+            "index": "test-app/index.html",
+            "tsConfig": "test-app/tsconfig.json",
+            "polyfills": [],
+            "styles": ["../bc-theme/src/tokens.css"],
+            "outputPath": "dist-test-app"
+          },
+          "configurations": { "development": { "optimization": false, "sourceMap": true } },
+          "defaultConfiguration": "development"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": { "buildTarget": "test-app:build", "host": "127.0.0.1", "port": 5177, "proxyConfig": "test-app/proxy.conf.json", "hmr": true, "liveReload": true, "open": false }
+        }
+      }
+    }
+  }
+}

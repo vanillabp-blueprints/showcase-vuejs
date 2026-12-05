@@ -1,0 +1,11 @@
+{
+  "name": "@acme/bc-theme",
+  "version": "0.1.0-SNAPSHOT",
+  "type": "module",
+  "publishConfig": { "access": "public" },
+  "files": ["dist"],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc -p ." },
+  "dependencies": {}
+}

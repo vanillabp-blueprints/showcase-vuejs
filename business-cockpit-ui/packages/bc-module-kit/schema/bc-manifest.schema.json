@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://acme.example/bc-module-kit/schema/bc-manifest.schema.json",
+  "title": "bc-manifest.json",
+  "description": "Lists the entries which a workflow module offers to the cockpit and the file of each.",
+  "type": "object",
+  "required": ["manifestVersion", "entries"],
+  "properties": {
+    "manifestVersion": {
+      "description": "Format version of this document; a cockpit rejects a version newer than it knows.",
+      "const": 1
+    },
+    "buildVersion": {
+      "description": "Version of this build of the module; optional, for display.",
+      "type": "string"
+    },
+    "buildTimestamp": {
+      "description": "Moment of the build; optional, for display.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "entries": {
+      "description": "Maps an entry name to the file that implements it, relative to this manifest.",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "not": { "pattern": "^\\./" }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "not": {
+          "anyOf": [
+            { "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:" },
+            { "pattern": "^/" },
+            { "pattern": "(^|/)\\.\\.(/|$|[?#])" }
+          ]
+        }
+      }
+    }
+  }
+}
