@@ -51,9 +51,9 @@ business-cockpit:
     # The paths of the screens, as the interview names them.
     task-path:
       default: tasks
-      de: aufgabe
-      fr: tache
-      es: tarea
+      de: aufgaben
+      fr: taches
+      es: tareas
     task-list-path:
       default: tasks
       de: aufgaben
