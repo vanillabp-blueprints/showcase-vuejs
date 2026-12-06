@@ -8,6 +8,7 @@ The service is complete: both modules with all their processes, the five simulat
 process drivers for the demo scenarios, the parts for the cockpit in German and English, and the
 profiles of the four process engines.
 
+- [The practices it shows](#the-practices-it-shows)
 - [Start the whole application](#start-the-whole-application)
 - [Play the business cases by hand](#play-the-business-cases-by-hand)
 - [What you need](#what-you-need)
@@ -23,6 +24,155 @@ profiles of the four process engines.
 - [The tests](#the-tests)
 - [The plan](#the-plan)
 - [The package: loans and overdrafts](#showcase-package-loans-and-overdrafts)
+
+## The practices it shows
+
+The service does not try to use every BPMN element. The blueprints of VanillaBP do that, one
+element at a time, each with a test. This service shows what only a whole application can show:
+how its code is cut, where transactions begin, how two workflow modules talk, and how the systems
+around it are reached. Each practice below says what it is and where to find it.
+
+- [Three kinds of class around a process](#three-kinds-of-class-around-a-process)
+- [Transactions belong to VanillaBP and the services](#transactions-belong-to-vanillabp-and-the-services)
+- [The aggregate holds the state of a case](#the-aggregate-holds-the-state-of-a-case)
+- [A shared step becomes a case of its own](#a-shared-step-becomes-a-case-of-its-own)
+- [Two workflow modules share only a small interface](#two-workflow-modules-share-only-a-small-interface)
+- [Systems around the service: port, adapter, simulator](#systems-around-the-service-port-adapter-simulator)
+- [Configuration per module and per environment](#configuration-per-module-and-per-environment)
+- [Business rules outside the process model](#business-rules-outside-the-process-model)
+- [The cockpit decides who is logged in](#the-cockpit-decides-who-is-logged-in)
+- [The history of a case](#the-history-of-a-case)
+- [Tests from rule to journey](#tests-from-rule-to-journey)
+- [One application, one engine per build](#one-application-one-engine-per-build)
+
+### Three kinds of class around a process
+
+Each process has three kinds of class, and only two of them know VanillaBP.
+[`WorkflowTaskHandler`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/WorkflowTaskHandler.java) is the way in: the process tells the module
+what to do, and the cockpit asks what it shows about a case.
+[`Workflow`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/Workflow.java) is the way out: the module tells the process what happened. It is
+the only class which holds the `ProcessService`. The business code sits in services like
+[`Service`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/Service.java) and never touches VanillaBP. So the business code can be read and
+tested without a process engine. The credit check follows the same pattern with
+[`CreditCheckTaskHandler`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/creditcheck/CreditCheckTaskHandler.java),
+[`CreditCheckWorkflow`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/creditcheck/CreditCheckWorkflow.java) and
+[`CreditCheckService`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/creditcheck/CreditCheckService.java).
+
+### Transactions belong to VanillaBP and the services
+
+A task handler has no `@Transactional`. VanillaBP loads the aggregate, runs the method and saves
+the aggregate in one transaction of its own. The services carry `@Transactional`, and a method
+which only reads says `readOnly = true`. So a call from the API and a call from the process run
+the same code in the same kind of transaction. See the class comment of
+[`WorkflowTaskHandler`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/WorkflowTaskHandler.java).
+
+### The aggregate holds the state of a case
+
+A case keeps its data in one entity per workflow, the workflow aggregate, and not in process
+variables. [`Aggregate`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/model/Aggregate.java) of a loan request shows the details:
+
+- an entity name of its own (`LoanApproval`), because the two modules share one persistence unit,
+- `@DynamicUpdate`, so a transaction writes only the columns it changed,
+- `@NoSyncWithBPMS`, so no value reaches the engine unless it is meant to,
+- a copy of the customer data from the day of the request, so a later change of the customer file
+  does not change a running case.
+
+### A shared step becomes a case of its own
+
+The credit check is needed by a loan request, an overdraft request and a portfolio review. It is
+therefore a process with an aggregate of its own, in the package
+[`creditcheck`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/creditcheck/). It knows nothing about the case which asked. When it is done,
+it hands the score to an interface of the asking case:
+[`LoanRequestTakesCreditCheckResult`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/LoanRequestTakesCreditCheckResult.java),
+`OverdraftTakesCreditCheckResult` and `PortfolioReviewTakesCreditCheckResult`.
+
+The document check is the opposite case. It is a section of the loan request, called from it, and
+it has no aggregate of its own. So its tasks belong to the class of the loan request, as a
+secondary process of [`WorkflowTaskHandler`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/WorkflowTaskHandler.java).
+
+### Two workflow modules share only a small interface
+
+`loan-approval` and `loan-maintenance` are two workflow modules in one service. Only the module
+[`interaction-api`](interaction-api/src/main/java/com/acme/bank/interaction/) crosses the border
+between them: interfaces and records such as `CreditChecks`, `CreditCheckAnswers` and
+`PaidOutLoans`. An aggregate, a process model or a task handler never crosses it. A module calls
+the other one from a step of its own process and expects nothing back. An answer comes later, as a
+call the other way. So either module could move into a service of its own.
+
+### Systems around the service: port, adapter, simulator
+
+Each system around the service has the same parts, below
+[`external-systems`](external-systems/):
+
+- a `port`: the interfaces and records the workflow module uses,
+- an API module with a client and a server, generated from the OpenAPI file in `openapi/`,
+- an adapter, which implements the port with the generated client.
+
+A workflow module depends on the ports only. The adapters are in its test scope, for the
+integration tests, and in the compile scope of [`application`](application/pom.xml). The
+[`simulator`](simulator/) implements the servers of all systems. With the profile `local` the
+adapters talk to the simulator, with the profile `real` to the real systems, and the code is the
+same. [Replace a simulated system by a real one](#replace-a-simulated-system-by-a-real-one) says
+how to switch.
+
+### Configuration per module and per environment
+
+What only one workflow module needs is in a file named after it, for example
+[`loan-approval.yaml`](loan-approval/workflow-module/src/main/resources/loan-approval/loan-approval.yaml).
+VanillaBP loads it with a lower priority than `application.yaml`. The addresses of the systems
+are not in it. They belong to the adapters, and the application sets them per profile.
+
+The durations of the business rules are properties, in
+[`LoanApprovalProperties`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/config/LoanApprovalProperties.java), and not constants in the code.
+The bank changes them from time to time, and the profile `demo` makes days into seconds
+([Durations for a demo](#durations-for-a-demo)). A case keeps the value it started with.
+
+### Business rules outside the process model
+
+A rule like the four-eyes principle is a small class of its own which knows no aggregate and no
+user directory: [`FourEyesRules`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/FourEyesRules.java),
+[`CallAgainRules`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/CallAgainRules.java) and `PartnerOfferRules`. Most of them have a plain unit test, such as `FourEyesRulesTest`, without
+Spring and without an engine.
+Decisions the business wants to change itself are decision tables next to the models:
+`risk_class.dmn` and `overdraft_limit.dmn`. The aggregate only keeps their result. A result the
+module does not know is treated as an error of the table: the task fails, and the incident shows
+it. See `riskClassDecided` in [`Service`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/Service.java).
+
+### The cockpit decides who is logged in
+
+The forms of the modules run inside the Business Cockpit, which forwards the login cookie. A
+module keeps no user directory and does not check the login itself.
+[`Cockpit`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/Cockpit.java) asks the official GUI API of the cockpit who the user is, with the
+cookie of the request. [`ApiController`](loan-approval/workflow-module/src/main/java/com/acme/bank/loanapproval/ApiController.java) then decides with the groups of
+that user, and answers 403 to anybody else.
+
+### The history of a case
+
+Every change of an aggregate is recorded with Hibernate Envers, with the moment and the person who
+caused it. The module [`audit`](audit/src/main/java/com/acme/bank/audit/) holds what both workflow
+modules share, because Envers allows one revision entity per persistence unit.
+[`ChangeLog`](audit/src/main/java/com/acme/bank/audit/ChangeLog.java) reads the history back as the
+difference between two states. Which values matter to a reader is decided by the module which
+owns the aggregate.
+
+### Tests from rule to journey
+
+The tests go from small to large:
+
+- plain unit tests for the rules, for example `FourEyesRulesTest`,
+- one integration test per business step, against the simulator, for example `CreditCheckIT`,
+- `EndToEndIT`, which runs whole journeys across both modules,
+- `plan/AC-MAP.md`, which says which test proves which acceptance criterion, and a check that
+  every criterion has one.
+
+[The tests](#the-tests) says how to run them.
+
+### One application, one engine per build
+
+The module [`application`](application/) holds no business code. It pulls in the two workflow
+modules, their user interfaces and the adapters. The process engine is a Maven profile of the
+build, and the same name is the Spring profile with the engine settings. The models exist once per
+engine. [The process engines](#the-process-engines) lists them.
 
 ## Start the whole application
 
