@@ -93,9 +93,11 @@ Which paths do the screens have, and are they translated?
 Answer: translated paths, one per language, each works in every language. Order: all tasks, my tasks, a task, case list, a case, notifications.
 
 - English: `/tasks`, `/my-tasks`, `/tasks/<id>`, `/workflows`, `/workflows/<id>`, `/notifications`
-- German: `/aufgaben`, `/meine-aufgaben`, `/aufgabe/<id>`, `/vorgaenge`, `/vorgang/<id>`, `/benachrichtigungen`
-- French: `/taches`, `/mes-taches`, `/tache/<id>`, `/dossiers`, `/dossier/<id>`, `/notifications`
-- Spanish: `/tareas`, `/mis-tareas`, `/tarea/<id>`, `/casos`, `/caso/<id>`, `/notificaciones`
+- German: `/aufgaben`, `/meine-aufgaben`, `/aufgaben/<id>`, `/vorgaenge`, `/vorgaenge/<id>`, `/benachrichtigungen`
+- French: `/taches`, `/mes-taches`, `/taches/<id>`, `/dossiers`, `/dossiers/<id>`, `/notifications`
+- Spanish: `/tareas`, `/mis-tareas`, `/tareas/<id>`, `/casos`, `/casos/<id>`, `/notificaciones`
+
+The page of a task or a case takes the path of its list with the id. The singular paths used before (`/aufgabe/<id>`, `/tache/<id>`, `/tarea/<id>`, `/vorgang/<id>`, `/dossier/<id>`, `/caso/<id>`) still open the page, so links in mails sent earlier keep working.
 
 ## Q-VISIBLE-GROUPS
 

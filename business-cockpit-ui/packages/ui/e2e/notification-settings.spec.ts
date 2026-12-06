@@ -126,7 +126,7 @@ test('NOTI-002 where a channel reaches the user is stored per channel and a refu
 test('TF-014 the paths of a mail open the task page and the address shows the path of the language', async ({ page }) => {
   await answerTheCockpit(page, [task('t1')]);
   await page.route(/\/gui\/api\/v1\/usertask\/t1(\?.*)?$/, (route) => route.fulfill({ json: task('t1') }));
-  for (const [path, final] of [['/task/t1', /\/tasks\/t1$/], ['/aufgabe/t1', /\/tasks\/t1$/]] as const) {
+  for (const [path, final] of [['/task/t1', /\/tasks\/t1$/], ['/aufgabe/t1', /\/tasks\/t1$/], ['/aufgaben/t1', /\/tasks\/t1$/]] as const) {
     await page.goto(path);
     await expect(page).toHaveURL(final);
   }
