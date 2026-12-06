@@ -22,7 +22,7 @@ const openTheTask = async (page: Page, german = false) => {
     if (connections > 1) return;
     await route.fulfill({ contentType: 'text/event-stream', body: await opened });
   });
-  await page.goto(german ? '/aufgabe/t1' : '/tasks/t1');
+  await page.goto(german ? '/aufgaben/t1' : '/tasks/t1');
   await expect(page.getByRole('button', { name: german ? 'Genehmigen' : 'Approve' })).toBeVisible();
   return () =>
     release(`event: UserTask\ndata: ${JSON.stringify([{ event: { id: 't1', name: 'UserTask', type: 'UPDATE', initiatorKind: 'USER', initiator: berta.id }, source: 'UserTask', timestamp: 1, workflowModuleId: 'vue-module' }])}\n\n`);

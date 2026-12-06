@@ -37,9 +37,9 @@ const pathsOf = (screen: string) => screens.find(({ name }) => name === screen)!
 test('NAV-014 every screen has the paths of Q-ROUTES in every language', () => {
   expect(pathsOf('all-tasks')).toEqual({ en: '/tasks', de: '/aufgaben', fr: '/taches', es: '/tareas' });
   expect(pathsOf('my-tasks')).toEqual({ en: '/my-tasks', de: '/meine-aufgaben', fr: '/mes-taches', es: '/mis-tareas' });
-  expect(pathsOf('task')).toEqual({ en: '/tasks/:id', de: '/aufgabe/:id', fr: '/tache/:id', es: '/tarea/:id' });
+  expect(pathsOf('task')).toEqual({ en: '/tasks/:id', de: '/aufgaben/:id', fr: '/taches/:id', es: '/tareas/:id' });
   expect(pathsOf('cases')).toEqual({ en: '/workflows', de: '/vorgaenge', fr: '/dossiers', es: '/casos' });
-  expect(pathsOf('workflow')).toEqual({ en: '/workflows/:id', de: '/vorgang/:id', fr: '/dossier/:id', es: '/caso/:id' });
+  expect(pathsOf('workflow')).toEqual({ en: '/workflows/:id', de: '/vorgaenge/:id', fr: '/dossiers/:id', es: '/casos/:id' });
   expect(pathsOf('notifications')).toEqual({ en: '/notifications', de: '/benachrichtigungen', fr: '/notifications', es: '/notificaciones' });
 });
 
@@ -60,9 +60,27 @@ test('NAV-015 the path of another language is replaced by the path of the viewer
   await page.goto('/workflows');
   await page.goto('/tasks/a1?tab=notes#top');
 
-  await expect(page).toHaveURL(/\/aufgabe\/a1\?tab=notes#top$/);
+  await expect(page).toHaveURL(/\/aufgaben\/a1\?tab=notes#top$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/workflows$|\/vorgaenge$/);
+});
+
+test('CUST-007 the singular paths of the pages from before still open the page and the address shows the path of today', async ({ page }) => {
+  await answerTheCockpit(page, 'en,de,fr,es', { 'bc:language': 'de' });
+  const taskPage = /\/aufgaben\/a1\?tab=notes$/;
+  const casePage = /\/vorgaenge\/a1\?tab=notes$/;
+  for (const [older, today, shownBy] of [
+    ['/aufgabe/a1', taskPage, 'back-to-list'], ['/tache/a1', taskPage, 'back-to-list'], ['/tarea/a1', taskPage, 'back-to-list'],
+    ['/vorgang/a1', casePage, 'case-page'], ['/dossier/a1', casePage, 'case-page'], ['/caso/a1', casePage, 'case-page'],
+  ] as const) {
+    await page.goto('/meine-aufgaben');
+    await expect(page.getByTestId('task-row')).toHaveCount(1);
+    await page.goto(`${older}?tab=notes`);
+    await expect(page).toHaveURL(today);
+    await expect(page.getByTestId(shownBy)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/meine-aufgaben$/);
+  }
 });
 
 test('NAV-016 switching the language replaces the address with the path of the new language, without a new entry in the history', async ({ page }) => {
@@ -84,11 +102,11 @@ test('NAV-028 links of the user interface use the path of the current language a
   await answerTheCockpit(page, 'en,de,fr,es', { 'bc:language': 'fr' });
   await page.goto('/tasks');
   await expect(page).toHaveURL(/\/taches$/);
-  await expect(page.getByTestId('task-row').getByRole('link', { name: 'Check a1' })).toHaveAttribute('href', '/tache/a1');
+  await expect(page.getByTestId('task-row').getByRole('link', { name: 'Check a1' })).toHaveAttribute('href', '/taches/a1');
   await expect(page.getByTestId('list-toggle').getByRole('link').last()).toHaveAttribute('href', '/dossiers');
 
   await page.goto('/workflows');
-  await expect(page.getByTestId('task-row').getByRole('link', { name: 'Check a1' })).toHaveAttribute('href', '/dossier/a1');
+  await expect(page.getByTestId('task-row').getByRole('link', { name: 'Check a1' })).toHaveAttribute('href', '/dossiers/a1');
 });
 
 test('SET-003 the language is read from the server and written to the server when it is chosen', async ({ page }) => {
