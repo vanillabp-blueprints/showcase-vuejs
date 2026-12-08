@@ -7,29 +7,29 @@
 core-banking:
   client:
     base-url: http://localhost:8079/core-banking
-    read-timeout: 5s
+    read-timeout: PT5S
 credit-agency:
   client:
     base-url: http://localhost:8079/credit-agency
-    read-timeout: 5s
+    read-timeout: PT5S
   # The address the agency calls with a score. The simulator calls this application.
   callback-url: http://localhost:8090/callbacks/credit-agency/
 partner-bank:
   client:
     base-url: http://localhost:8079/partner-bank
-    read-timeout: 5s
+    read-timeout: PT5S
   # The address the partner banks call with an offer or a refusal. The simulator calls this application.
   callback-url: http://localhost:8090/callbacks/partner-bank/
 e-signature:
   client:
     base-url: http://localhost:8079/e-signature
-    read-timeout: 5s
+    read-timeout: PT5S
   # The address the e-signature service calls when the customer signs. The simulator calls this application.
   callback-url: http://localhost:8090/callbacks/e-signature/
 correspondence:
   client:
     base-url: http://localhost:8079/correspondence
-    read-timeout: 5s
+    read-timeout: PT5S
 # The process drivers (Maven profile test-driver) call the modules in this application.
 loan-approval-gui-api:
   client:

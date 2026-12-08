@@ -86,7 +86,7 @@ class ANotificationMailTest {
             () -> keycloakUri() + "/realms/business-cockpit");
         properties.add("spring.mail.host", MAILPIT::getHost);
         properties.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
-        properties.add("business-cockpit.notification.interval", () -> "1s");
+        properties.add("business-cockpit.notification.interval", () -> "PT1S");
         properties.add("business-cockpit.user-directory.keycloak.server-url", ANotificationMailTest::keycloakUri);
     }
 
