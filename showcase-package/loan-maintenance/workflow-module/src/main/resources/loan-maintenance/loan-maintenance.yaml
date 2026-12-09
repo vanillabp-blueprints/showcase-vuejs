@@ -12,7 +12,7 @@ vanillabp:
       # A message may come a moment before the process waits for it: the credit check of a loan
       # reports its score while the run of "Review loan" for that loan moves on to "Credit check
       # finished". The engine keeps the message that long and delivers it when the process waits.
-      message-time-to-live: 10m
+      message-time-to-live: PT10M
       # What the Business Cockpit has to know about this module. Where the cockpit server is,
       # is not a matter of the module. The application writes it, below 'vanillabp.cockpit'.
       # https://github.com/vanillabp/business-cockpit/wiki/Configuration#what-a-workflow-module-tells-the-cockpit
