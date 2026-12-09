@@ -18,7 +18,7 @@ if grep -nE "^Answer: Placeholder" INTERVIEW.md; then echo "an interview answer 
 if grep -nE "Placeholders to replace|Q-DRAFT-PLACEHOLDERS|Replacing the placeholders" HANDOVER.md; then echo "the placeholder list is in HANDOVER.md"; exit 1; fi
 
 echo "== hand-over"
-for words in "a snapshot until the release 1.0.0 exists" "drop the snapshot repository" "What could come next" "Cell rendering by workflow modules" "snapshots of the blueprint applications define" "local only"; do
+for words in 'the release `1.0.0`' "dropped the snapshot repository" "What could come next" "Cell rendering by workflow modules" "until the blueprints take the releases" "local only"; do
   grep -q -- "$words" HANDOVER.md || { echo "HANDOVER.md misses: $words"; exit 1; }
 done
 n=$(grep -ci "cell rendering" HANDOVER.md)

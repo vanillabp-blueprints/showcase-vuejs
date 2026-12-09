@@ -589,8 +589,8 @@ mvn -B -ntp verify -Pcibseven  -pl loan-approval/workflow-module,loan-maintenanc
 mvn -B -ntp package -DskipTests -Pcamunda8 -pl application -am   # compiles, cannot be run without a cluster
 ```
 
-Operaton and CIB seven are forks of Camunda 7 and need no cluster. Their snapshot artifacts come
-from the Maven Central snapshot repository, so the first build needs the network. `RiskClassIT`
+Operaton and CIB seven are forks of Camunda 7 and need no cluster. Their artifacts come from
+Maven Central, so the first build needs the network. `RiskClassIT`
 reads the decision table through the Camunda 7 engine API and is left out of the three other
 profiles; their decision table is still run by every test which sends a loan request through the
 process. Operaton and CIB seven ran 301 integration tests in `loan-approval` (all but `RiskClassIT`). The profile `camunda8` needs a cluster and

@@ -18,7 +18,7 @@ grep -q "business-cockpit-backend/README.md#try-it-by-hand" "$workspace/README.m
 grep -q "business-cockpit-backend/README.md#try-it-by-hand" README.md || { echo "the README of the UI does not link the guide"; exit 1; }
 
 echo "== the overview for the user and the next steps"
-for words in "com.acme" "@acme" "a snapshot until the release 1.0.0 exists" "Angular 22" "What could come next" "plain toasts" "Next steps" "CI pipeline" "coverage" "publishing" "Renovate"; do
+for words in "com.acme" "@acme" 'the release `1.0.0`' "Angular 22" "What could come next" "plain toasts" "Next steps" "CI pipeline" "coverage" "publishing" "Renovate"; do
   grep -q -- "$words" HANDOVER.md || { echo "HANDOVER.md misses: $words"; exit 1; }
 done
 
