@@ -16,8 +16,6 @@ export const blueprintAddress = `http://localhost:${blueprintPort}`;
 const blueprintsRepository = 'https://github.com/vanillabp-blueprints/blueprints.git';
 // A checkout of the blueprints: `BC_BLUEPRINTS` names one, otherwise the test clones the repository once into a folder Git ignores.
 const blueprintsFolder = process.env.BC_BLUEPRINTS ?? join(uiFolder, 'e2e/live/blueprints');
-// The blueprints depend on snapshots of VanillaBP and of the Business Cockpit (Maven Central, no token); the file adds the repository for plugins too.
-const mavenSettings = join(uiFolder, 'e2e/live/maven-settings.xml');
 // The user of Q-BPMS-API-USER in application-local.yaml.
 const bpmsApiUser = { name: 'bpms-api', password: 'local-bpms-api-password' };
 
@@ -71,7 +69,7 @@ export class RunningCockpit {
       `--loan-approval.cockpit.base-url=${cockpitAddress}`,
     ];
     const folder = join(blueprintsFolder, 'blueprints-cockpit', application, 'springboot');
-    this.start(application, 'mvn', ['-B', '-s', mavenSettings, 'spring-boot:run', `-Dspring-boot.run.arguments=${settings.join(' ')}`], folder);
+    this.start(application, 'mvn', ['-B', 'spring-boot:run', `-Dspring-boot.run.arguments=${settings.join(' ')}`], folder);
     await waitFor(application, `${blueprintAddress}/loan-approval/bc-manifest.json`, 600);
   }
 

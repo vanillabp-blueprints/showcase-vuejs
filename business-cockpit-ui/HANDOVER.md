@@ -55,7 +55,7 @@ Gaps between the simulator and the real cockpit, all fixed in the simulator (the
 3. A module with access groups is unknown to a user outside them, but that user still sees the tasks the module reported. The cockpit shows the failure cell of the part ("the parts of the module failed") and no error page. This is the designed behaviour, and it is how the real cockpit behaves; no change.
 4. A new user `officer` in the group `LOAN_OFFICERS` is in `keycloak/realm.json`, because the header blueprint shows its button to that group only.
 
-The blueprints depend on snapshots of VanillaBP (`2.0.0-SNAPSHOT`) and of the Business Cockpit (`1.0.0-SNAPSHOT`) from the snapshot repository of Maven Central. The file `e2e/live/maven-settings.xml` names that repository, also for plugins; the build of the blueprints needs it.
+The blueprints build on the releases of VanillaBP (`2.0.1`) and of the Business Cockpit (`1.0.0`) from Maven Central, so the live test needs no Maven settings of its own.
 
 ## The defaults taken without asking
 
@@ -73,7 +73,7 @@ The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QU
 
 ## Version of the Cockpit library
 
-The cockpit library is `io.vanillabp.businesscockpit` as the snapshot `1.0.0-SNAPSHOT`, taken from the snapshot repository, because `1.0.0` is not released (the latest release is 0.4.3; checked on 2026-11-27). It stays a snapshot until the release 1.0.0 exists; then move to the release version and drop the snapshot repository (BE-024). The version is set in `business-cockpit-ui/cockpit.json` and in `business-cockpit-backend/pom.xml`. Until releases exist, the snapshots of the blueprint applications define "done".
+The cockpit library is `io.vanillabp.businesscockpit` in the release `1.0.0` from Maven Central. Until that release it was the snapshot `1.0.0-SNAPSHOT`; the move to the release dropped the snapshot repository from the backend (BE-024). The version is set in `business-cockpit-ui/cockpit.json` and in `business-cockpit-backend/pom.xml`.
 
 ## What is not available yet, or could not be finished
 

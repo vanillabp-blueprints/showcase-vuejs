@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const KIT_VERSION = '0.1.0-snapshot.6';
+const KIT_VERSION = '1.0.0';
 const KIT_REPOSITORY = 'https://github.com/vanillabp/business-cockpit-module-kit.git';
 const distFolder = join(import.meta.dirname, 'dist');
 const builtMarker = join(distFolder, '.kit-version');

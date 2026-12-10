@@ -42,11 +42,11 @@ test('PKG-019 no token is sent unless the interview names a variable and the var
   assert.deepEqual(authorizationHeaders(withLogin, { SECRET: 'abc' }), { Authorization: 'Bearer abc' });
 });
 
-test('S84 cockpit.json and the backend pom name the same cockpit library version, 1.0.0-SNAPSHOT', () => {
+test('S84 cockpit.json and the backend pom name the same cockpit library version, 1.0.0', () => {
   const file = new URL('../cockpit.json', import.meta.url);
   const pinned = JSON.parse(readFileSync(file, 'utf8')).version;
   const pom = readFileSync(new URL('../../business-cockpit-backend/pom.xml', import.meta.url), 'utf8');
   const inPom = /<business-cockpit.version>([^<]+)<\/business-cockpit.version>/.exec(pom)?.[1];
-  assert.equal(pinned, '1.0.0-SNAPSHOT');
+  assert.equal(pinned, '1.0.0');
   assert.equal(inPom, pinned);
 });

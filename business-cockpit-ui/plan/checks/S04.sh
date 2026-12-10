@@ -16,7 +16,7 @@ grep -q '<module>application</module>' "$parent"
 grep -q '<java.version>25</java.version>' "$parent"
 test "$(count '<artifactId>spring-boot-dependencies</artifactId>' "$parent")" = 1
 test "$(count '<artifactId>business-cockpit-bom</artifactId>' "$parent")" = 1
-grep -q '<business-cockpit.version>1.0.0-SNAPSHOT</business-cockpit.version>' "$parent"
+grep -q '<business-cockpit.version>1.0.0</business-cockpit.version>' "$parent"
 ! grep -rq 'spring-cloud-dependencies' "$backend" --include=pom.xml
 test ! -e "$backend/build.gradle.kts"
 
