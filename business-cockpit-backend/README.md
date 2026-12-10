@@ -77,12 +77,12 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
    git clone --depth 1 https://github.com/vanillabp-blueprints/blueprints.git $WS/business-cockpit-ui/e2e/live/blueprints
    ```
 
-   Then start one application (this terminal stays busy). The settings file adds the snapshot repository of Maven Central, which the blueprints need. The arguments move the application to port 8090 and point it at this cockpit:
+   Then start one application (this terminal stays busy). The arguments move the application to port 8090 and point it at this cockpit:
 
    ```sh
    APPLICATION=cockpit-user-task-application   # or cockpit-workflow-details-application, or cockpit-header-extension-application
    cd $WS/business-cockpit-ui/e2e/live/blueprints/blueprints-cockpit/$APPLICATION/springboot
-   mvn -B -s $WS/business-cockpit-ui/e2e/live/maven-settings.xml spring-boot:run \
+   mvn -B spring-boot:run \
      -Dspring-boot.run.arguments="--server.port=8090 --vanillabp.cockpit.rest.base-url=http://localhost:8080 --vanillabp.cockpit.rest.authentication.username=bpms-api --vanillabp.cockpit.rest.authentication.password=local-bpms-api-password --vanillabp.workflow-modules.loan-approval.cockpit.workflow-module-uri=http://localhost:8090/loan-approval --loan-approval.cockpit.base-url=http://localhost:8080"
    ```
 

@@ -55,7 +55,7 @@ Gaps between the simulator and the real cockpit, all fixed in the simulator (the
 3. A module with access groups is unknown to a user outside them, but that user still sees the tasks the module reported. The cockpit shows the failure cell of the part ("the parts of the module failed") and no error page. This is the designed behaviour, and it is how the real cockpit behaves; no change.
 4. A new user `officer` in the group `LOAN_OFFICERS` is in `keycloak/realm.json`, because the header blueprint shows its button to that group only.
 
-The blueprints depend on snapshots of VanillaBP (`2.0.1-SNAPSHOT`) and of the Business Cockpit (`1.0.0-SNAPSHOT`) from the snapshot repository of Maven Central. The file `e2e/live/maven-settings.xml` names that repository, also for plugins; the build of the blueprints needs it until the blueprints take the releases.
+The blueprints build on the releases of VanillaBP (`2.0.1`) and of the Business Cockpit (`1.0.0`) from Maven Central, so the live test needs no Maven settings of its own.
 
 ## The defaults taken without asking
 
