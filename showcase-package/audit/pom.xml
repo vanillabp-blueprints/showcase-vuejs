@@ -27,7 +27,6 @@
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>official-gui-api-spring-boot-client</artifactId>
-      <version>${businesscockpit.version}</version>
     </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>

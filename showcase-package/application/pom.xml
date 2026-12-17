@@ -99,7 +99,6 @@
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>official-gui-api-spring-boot-client</artifactId>
-      <version>${businesscockpit.version}</version>
     </dependency>
     <!--
       The adapters of the systems around the application talk REST with it. A declaration with
