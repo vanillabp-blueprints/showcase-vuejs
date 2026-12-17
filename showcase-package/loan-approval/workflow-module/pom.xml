@@ -35,7 +35,6 @@
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>business-cockpit-spring-boot-support</artifactId>
-      <version>${businesscockpit.version}</version>
     </dependency>
     <!--
       The systems around the module come in as ports, one dependency each, with the business step
@@ -124,7 +123,6 @@
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>official-gui-api-spring-boot-client</artifactId>
-      <version>${businesscockpit.version}</version>
     </dependency>
     <!--
       The tests run the module with a database, a BPMS adapter, a cockpit adapter and the REST
@@ -151,7 +149,6 @@
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>dev-shell-simulator-api-client</artifactId>
-      <version>${businesscockpit.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -659,6 +656,16 @@
       <properties>
         <bpms>cibseven</bpms>
       </properties>
+      <dependencyManagement>
+        <dependencies>
+          <!-- json-path 3 for the SPIN of CIB seven 3.0, see cibseven-json-path.version -->
+          <dependency>
+            <groupId>com.jayway.jsonpath</groupId>
+            <artifactId>json-path</artifactId>
+            <version>${cibseven-json-path.version}</version>
+          </dependency>
+        </dependencies>
+      </dependencyManagement>
       <dependencies>
         <dependency>
           <groupId>io.vanillabp</groupId>
@@ -669,7 +676,7 @@
         <dependency>
           <groupId>io.vanillabp.businesscockpit</groupId>
           <artifactId>businesscockpit-cibseven-adapter-spring-boot</artifactId>
-          <version>${businesscockpit.version}</version>
+          <version>${businesscockpit-cibseven.version}</version>
           <scope>test</scope>
         </dependency>
         <!--

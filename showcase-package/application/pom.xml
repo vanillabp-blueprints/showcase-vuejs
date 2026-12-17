@@ -99,7 +99,6 @@
     <dependency>
       <groupId>io.vanillabp.businesscockpit</groupId>
       <artifactId>official-gui-api-spring-boot-client</artifactId>
-      <version>${businesscockpit.version}</version>
     </dependency>
     <!--
       The adapters of the systems around the application talk REST with it. A declaration with
@@ -290,6 +289,16 @@
       <properties>
         <bpms>cibseven</bpms>
       </properties>
+      <dependencyManagement>
+        <dependencies>
+          <!-- json-path 3 for the SPIN of CIB seven 3.0, see cibseven-json-path.version -->
+          <dependency>
+            <groupId>com.jayway.jsonpath</groupId>
+            <artifactId>json-path</artifactId>
+            <version>${cibseven-json-path.version}</version>
+          </dependency>
+        </dependencies>
+      </dependencyManagement>
       <dependencies>
         <dependency>
           <groupId>io.vanillabp</groupId>
@@ -299,7 +308,7 @@
         <dependency>
           <groupId>io.vanillabp.businesscockpit</groupId>
           <artifactId>businesscockpit-cibseven-adapter-spring-boot</artifactId>
-          <version>${businesscockpit.version}</version>
+          <version>${businesscockpit-cibseven.version}</version>
         </dependency>
         <!--
           Not here: 'cibseven-adapter-spring-boot-webapps', CIB seven's Cockpit, Tasklist and Admin.
