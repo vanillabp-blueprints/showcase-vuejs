@@ -26,7 +26,7 @@
     "@angular/platform-browser": "^20.0.0"
   },
   "devDependencies": {
-    "@angular/build": "20.3.43",
+    "@angular/build": "22.3.2",
     "@angular/cli": "20.3.43",
     "@angular/common": "20.3.35",
     "@angular/compiler": "20.3.35",
