@@ -3,13 +3,20 @@
 The application of the Business Cockpit on the `business-cockpit` library, in two modules: `types`
 and `application`.
 
-- [Try it by hand](#try-it-by-hand)
-- [Starting it](#starting-it)
-- [Environment of a deployment](#environment-of-a-deployment)
-- [The types jar and the order of the builds](#the-types-jar-and-the-order-of-the-builds)
-- [Developing the user interface](#developing-the-user-interface)
-- [Test users and groups](#test-users-and-groups)
-- [A new user interface](#a-new-user-interface)
+1. [Try it by hand](#try-it-by-hand)<br>
+   Run the whole cockpit with its user interface and demo data, step by step.
+2. [Starting it](#starting-it)<br>
+   Start MongoDB, Mailpit and the application on a developer's machine.
+3. [Environment of a deployment](#environment-of-a-deployment)<br>
+   The environment variables a deployment sets.
+4. [The types jar and the order of the builds](#the-types-jar-and-the-order-of-the-builds)<br>
+   What the types jar holds, and why the builds follow each other.
+5. [Developing the user interface](#developing-the-user-interface)<br>
+   Let the backend pass the user interface to the dev server.
+6. [Test users and groups](#test-users-and-groups)<br>
+   Where test users with their groups go, and how Keycloak reads them again.
+7. [A new user interface](#a-new-user-interface)<br>
+   How the application takes a new version of the user interface.
 
 ## Try it by hand
 
