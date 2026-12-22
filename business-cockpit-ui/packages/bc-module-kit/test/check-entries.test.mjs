@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { importsOf, parseLimit } from '../src/check.js';
 
 const script = resolve(dirname(fileURLToPath(import.meta.url)), '../bin/bc-check-entries.js');
 
@@ -63,4 +64,37 @@ test('PKG-039 the script has no dependencies', async () => {
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}), ['@acme/bc-types']);
   assert.equal(pkg.bin['bc-check-entries'], 'bin/bc-check-entries.js');
   execFileSync(process.execPath, [script, '--help']);
+});
+
+test('PKG-039 the check finds imports across lines and skips what only looks like an import', () => {
+  const source = [
+    'import {\n  a,\n  b as c,\n} from \'./a.js\';',
+    'import * as all from "./b.js"',
+    'export { d } from"./c.js"',
+    'export class X {}\nimport "./d.js"',
+    'reimport("./no.js"); export default "./no-default.js";',
+    'x.import "./no-member.js"; import from;',
+    'const later = import("./e.js");',
+  ].join('\n');
+  assert.deepEqual(importsOf(source).sort(), ['./a.js', './b.js', './c.js', './d.js', './e.js']);
+});
+
+test('PKG-039 the check reads long hostile input in linear time', () => {
+  // Before, these inputs made the regular expressions backtrack: 5000 tabs took many seconds.
+  const length = 100_000;
+  const hostile = [
+    () => importsOf(`import${'\t'.repeat(length)}`),
+    () => importsOf('import '.repeat(length)),
+    () => importsOf(`import{${'a,'.repeat(length)}`),
+    () => importsOf(`"${'import '.repeat(length)}`),
+    () => assert.throws(() => parseLimit(`9${' '.repeat(length)}x`)),
+    () => assert.throws(() => parseLimit(`${'9'.repeat(length)}x`)),
+  ];
+  for (const input of hostile) {
+    const started = performance.now();
+    input();
+    assert.ok(performance.now() - started < 1000, `took ${Math.round(performance.now() - started)} ms`);
+  }
+  assert.equal(parseLimit(' 32 kb '), 32768);
+  assert.equal(parseLimit('0.5mb'), 524288);
 });

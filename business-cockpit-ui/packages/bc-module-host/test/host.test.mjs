@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as types from '@acme/bc-types';
 import * as kit from '@acme/bc-module-kit';
-import { BcHostError, addressOf, areasOf, createModuleHost, createShellActions, parseAddress } from '../src/index.ts';
+import { BcHostError, addressOf, areasOf, createModuleHost, createShellActions, parseAddress, whyNameIsRefused } from '../src/index.ts';
 
 const sourceOfHost = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/index.ts'), 'utf8');
 
@@ -168,6 +168,18 @@ test('EXT-044 a name starting with the longer prefix of another module is refuse
   for (const name of ['taxi-Ride-x', 'font-face', 'taxi', '1taxi-x']) {
     await quiet(() => assert.rejects(host.draw('taxi', { entry: 'Parts', element: name }), { code: 'WRONG_ELEMENT_NAME' }), name);
   }
+});
+
+test('EXT-044 a name is checked in linear time, also a long row of hyphens which is no valid name', () => {
+  // Before, one expression read the hyphens around the required one in many ways: 100000 hyphens
+  // after "a-" and a character which is not allowed took minutes.
+  const hostile = `a-${'-'.repeat(100_000)}!`;
+  const started = performance.now();
+  assert.match(whyNameIsRefused(hostile, 'a-', []), /no valid name of a custom element/);
+  assert.ok(performance.now() - started < 1000, `took ${Math.round(performance.now() - started)} ms`);
+  assert.equal(whyNameIsRefused('taxi-ride.x_1-', 'taxi-', []), undefined);
+  assert.match(whyNameIsRefused('taxi', 'taxi-', []), /no valid name/);
+  assert.match(whyNameIsRefused('-taxi-x', 'taxi-', []), /no valid name/);
 });
 
 test('EXT-041 an entry the manifest does not name draws nothing and is no error, and a cockpit without areas draws all', async () => {
