@@ -12,8 +12,11 @@ const RESERVED_NAMES = new Set([
   'missing-glyph',
 ]);
 
+// A lower-case letter first, then letters, digits, dots, underscores and hyphens, with at least one
+// hyphen. The hyphen is checked on its own: one expression with two runs of the same characters
+// around it can split a long row of hyphens in many ways and takes quadratic time.
 const isValidCustomElementName = (name: string): boolean =>
-  /^[a-z][a-z0-9._-]*-[a-z0-9._-]*$/.test(name) && !RESERVED_NAMES.has(name);
+  /^[a-z][a-z0-9._-]*$/.test(name) && name.includes('-') && !RESERVED_NAMES.has(name);
 
 /**
  * Why the cockpit refuses a web component name of a module, or `undefined` when it accepts it.

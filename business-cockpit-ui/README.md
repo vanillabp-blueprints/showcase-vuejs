@@ -6,12 +6,18 @@ simulator the end-to-end tests run against. It needs Node.js 24 or newer and no 
 
 What was built, which defaults were taken and what comes next is in [`HANDOVER.md`](HANDOVER.md).
 
-- [Try it by hand](#try-it-by-hand)
-- [Build and test](#build-and-test)
-- [Publish](#publish), including [the npm packages into a local Verdaccio](#the-npm-packages-into-a-local-verdaccio)
-- [Developing against the backend](#developing-against-the-backend)
-- [The nginx image](#the-nginx-image)
-- [End-to-end tests](#end-to-end-tests)
+1. [Try it by hand](#try-it-by-hand)<br>
+   Where the steps to run the whole cockpit are.
+2. [Build and test](#build-and-test)<br>
+   The npm commands which install, build and test everything.
+3. [Publish](#publish)<br>
+   Upload the jars and publish the npm packages, also into a local Verdaccio.
+4. [Developing against the backend](#developing-against-the-backend)<br>
+   Run the dev server behind a running backend.
+5. [The nginx image](#the-nginx-image)<br>
+   Build and start the image which serves the user interface.
+6. [End-to-end tests](#end-to-end-tests)<br>
+   Run the browser tests against the simulator or the whole stack.
 
 ## Try it by hand
 

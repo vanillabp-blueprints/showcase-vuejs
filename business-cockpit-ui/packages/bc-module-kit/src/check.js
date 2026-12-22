@@ -43,7 +43,9 @@ const UNIT_FACTORS = { b: 1, k: 1024, kb: 1024, m: 1024 ** 2, mb: 1024 ** 2 };
  */
 export function parseLimit(value) {
   if (typeof value === 'number') return value;
-  const parts = /^\s*(\d+(?:\.\d+)?)\s*(b|kb|k|mb|m)?\s*$/i.exec(value);
+  // Trimming first leaves one place for blanks in the expression. With blanks allowed at the end
+  // as well, a long row of blanks could be split in many ways and the check took quadratic time.
+  const parts = /^(\d+(?:\.\d+)?)\s*(b|kb|k|mb|m)?$/i.exec(value.trim());
   if (!parts) throw new Error(`"${value}" is not a size; try 32kb or 32768`);
   return Math.round(Number(parts[1]) * UNIT_FACTORS[(parts[2] ?? 'b').toLowerCase()]);
 }
@@ -58,10 +60,70 @@ export function findFrameworkCode(source) {
   return [...new Set(FRAMEWORK_MARKERS.filter(({ marker }) => source.includes(marker)).map(({ framework }) => framework))];
 }
 
-const BEFORE_KEYWORD = String.raw`(?:^|[^.\w$])`;
-const QUOTED = String.raw`["']([^"'\n]+)["']`;
-const STATIC_IMPORT = new RegExp(`${BEFORE_KEYWORD}(?:import|export)\\s*(?:[\\w$*{}\\s,]*?\\s*from\\s*)?${QUOTED}`, 'g');
 const DYNAMIC_IMPORT = /(?:^|[^.\w$])import\s*\(\s*["']([^"'\n]+)["']\s*\)/g;
+
+/** A character which may stand between `import` or `export` and the string it imports. */
+const CLAUSE_CHARACTER = /[\w$*{}\s,]/;
+/** A character which, in front of `import` or `export`, makes the word part of a longer name. */
+const NAME_CHARACTER = /[.\w$]/;
+const QUOTE = /["']/g;
+
+/**
+ * Says whether `import` or `export` starts at `index` as a word of its own.
+ *
+ * @param {string} source
+ * @param {number} index
+ */
+function keywordAt(source, index) {
+  return (source.startsWith('import', index) || source.startsWith('export', index))
+    && (index === 0 || !NAME_CHARACTER.test(source[index - 1]));
+}
+
+/**
+ * Says whether the quote at `quote` opens the string of a static import or export. That is the
+ * case for `import "x"` and for `import ... from "x"`, where only names, braces, commas, stars
+ * and blanks stand between the two words.
+ *
+ * @param {string} source
+ * @param {number} quote
+ */
+function opensStaticImport(source, quote) {
+  let start = quote;
+  while (start > 0 && CLAUSE_CHARACTER.test(source[start - 1])) start -= 1;
+  let end = quote;
+  while (end > start && /\s/.test(source[end - 1])) end -= 1;
+  if (end - 6 >= start && keywordAt(source, end - 6)) return true;
+  if (end - 4 < start || !source.startsWith('from', end - 4)) return false;
+  for (let index = start; index + 6 <= end - 4; index += 1) {
+    if (keywordAt(source, index)) return true;
+  }
+  return false;
+}
+
+/**
+ * Adds the strings of the static imports and exports of a file to `specifiers`.
+ *
+ * A regular expression which starts at every `import` and reads up to the string must read the
+ * same text again for every later `import`. With hostile input that takes quadratic time. This
+ * loop starts at the quotes instead and reads back. A quote is no character of the text between
+ * the two words, so every character is read a fixed number of times.
+ *
+ * @param {string} source
+ * @param {Set<string>} specifiers
+ */
+function addStaticImports(source, specifiers) {
+  QUOTE.lastIndex = 0;
+  let quote;
+  while ((quote = QUOTE.exec(source)) !== null) {
+    const open = quote.index;
+    let close = open + 1;
+    while (close < source.length && !'"\'\n'.includes(source[close])) close += 1;
+    if (close === open + 1 || close === source.length || source[close] === '\n') continue;
+    if (!opensStaticImport(source, open)) continue;
+    specifiers.add(source.slice(open + 1, close));
+    QUOTE.lastIndex = close + 1;
+  }
+}
 
 /**
  * Collects the module specifiers of static imports and of dynamic imports with a literal string.
@@ -70,7 +132,10 @@ const DYNAMIC_IMPORT = /(?:^|[^.\w$])import\s*\(\s*["']([^"'\n]+)["']\s*\)/g;
  * @returns {string[]}
  */
 export function importsOf(source) {
-  return [...new Set([STATIC_IMPORT, DYNAMIC_IMPORT].flatMap((pattern) => [...source.matchAll(pattern)].map(([, specifier]) => specifier)))];
+  const specifiers = new Set();
+  addStaticImports(source, specifiers);
+  for (const [, specifier] of source.matchAll(DYNAMIC_IMPORT)) specifiers.add(specifier);
+  return [...specifiers];
 }
 
 /** A manifest file reference without its query or fragment. */
