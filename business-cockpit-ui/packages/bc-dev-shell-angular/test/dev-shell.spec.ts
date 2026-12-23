@@ -62,6 +62,13 @@ test('DS-002 the component is drawn in a web component with a shadow root', asyn
   expect(await host.evaluate((element) => element.shadowRoot?.mode)).toBe('open');
 });
 
+test('DS-002 the styles of a component are written into its shadow root, not into the head of the page', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(heading(page)).toHaveCSS('text-decoration-line', 'underline');
+  const inHead = await page.evaluate(() => [...document.head.querySelectorAll('style')].some((style) => style.textContent!.includes('text-decoration-line')));
+  expect(inHead).toBe(false);
+});
+
 test.describe.serial('hot module replacement', () => {
   let original: string;
   test.beforeAll(() => {

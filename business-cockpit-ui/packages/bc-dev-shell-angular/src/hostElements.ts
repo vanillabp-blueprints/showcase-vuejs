@@ -1,4 +1,4 @@
-import { ApplicationRef, createComponent, provideZonelessChangeDetection, reflectComponentType, type ComponentRef, type Type } from '@angular/core';
+import { ApplicationRef, createComponent, reflectComponentType, type ComponentRef, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import { defineBcElement, type BcElementProps } from '@acme/bc-module-kit';
 import { answerRequests, type ShellActions } from '@acme/bc-module-host';
@@ -29,11 +29,12 @@ const defineHostElement = (name: string) =>
       const style = document.createElement('style');
       style.textContent = styleOfModule;
       // The host element is in the shadow root before the component is created, so Angular writes the component's styles into it.
+      // Angular does so from version 22 on; older versions write them into the head of the page, where they do not reach the part.
       const container = document.createElement('div');
       shadowRoot.append(style, container);
       const drawn: Drawn = { props, destroyed: false };
       drawnInShadowRoots.set(shadowRoot, drawn);
-      createApplication({ providers: [provideZonelessChangeDetection()] }).then((application) => {
+      createApplication().then((application) => {
         if (drawn.destroyed) return application.destroy();
         drawn.application = application;
         drawn.reference = createComponent(componentOfName.get(name)!, { environmentInjector: application.injector, hostElement: container });

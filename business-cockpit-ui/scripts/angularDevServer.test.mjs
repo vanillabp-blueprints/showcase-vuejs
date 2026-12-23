@@ -27,7 +27,7 @@ test('DS-029 the Angular dev shell and the compare app are served by ng serve, n
   }
   const shell = json('packages/bc-dev-shell-angular/package.json');
   assert.ok(shell.devDependencies['@angular/cli'], 'the Angular CLI is a dev dependency of the dev shell');
-  assert.match(shell.devDependencies['@angular/cli'], /^20\./, 'the dev shells stay on Angular 20');
+  assert.match(shell.devDependencies['@angular/cli'], /^22\./, 'the dev shell is built with Angular 22');
   for (const [file, project, port] of [['packages/bc-dev-shell-angular/angular.json', 'test-app', 5177], ['e2e/compare/angular.json', 'app-angular', 5179]]) {
     const config = json(file);
     const serve = config.projects[project].architect.serve;
@@ -50,7 +50,7 @@ test('DS-029 no file of the repository names the Analog plugin any more, apart f
   assert.deepEqual(found, []);
 });
 
-test('PKG-056 the Angular 22 test module has its own workspace beside the cockpit, which stays on Angular 20', () => {
+test('PKG-056 the Angular test module has its own workspace beside the cockpit, and both are on Angular 22', () => {
   const rootWorkspaces = json('package.json').workspaces;
   assert.ok(!rootWorkspaces.some((entry) => /modules|angular-module/.test(entry)), 'the test modules are no workspaces of the root');
   const module = json('e2e/modules/angular-module/package.json');
@@ -59,9 +59,9 @@ test('PKG-056 the Angular 22 test module has its own workspace beside the cockpi
   for (const path of ['packages/ui/package.json', 'packages/bc-dev-shell-angular/package.json', 'packages/bc-module-host/package.json']) {
     const pkg = json(path);
     const angular = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies }['@angular/core'];
-    if (angular) assert.match(angular, /^\^?20\./, path);
+    if (angular) assert.match(angular, /^\^?22\./, path);
   }
-  assert.match(json('node_modules/@angular/core/package.json').version, /^20\./);
+  assert.match(json('node_modules/@angular/core/package.json').version, /^22\./);
 });
 
 test('DS-030 a published dev shell holds built JavaScript and no .vue file', () => {
