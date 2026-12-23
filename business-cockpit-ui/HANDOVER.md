@@ -18,7 +18,7 @@ The plan of the work is in `business-cockpit-ui/plan/`: one file per story (S01 
 
 The full list is in `INTERVIEW.md`. These are the answers that shape the cockpit most.
 
-- Vue 3.5 with Vuetify 4.3 and Vite. Workflow modules may use Vue 3.5, React 19 and Angular 20 (zoneless). The theme is the one of the design system `vanillabp/design-system`; dark mode follows the system and the menu has a switch.
+- Vue 3.5 with Vuetify 4.3 and Vite. Workflow modules may use Vue 3.5, React 19 and Angular 22 (zoneless). The interview named Angular 20; the dev shell moved to 22 later, see `plan/DECISIONS.md`. The theme is the one of the design system `vanillabp/design-system`; dark mode follows the system and the menu has a switch.
 - Wording: `Case` (German `Vorgang`, French `Dossier`, Spanish `Caso`). Languages: English (default), German, French, Spanish, with a path for each language.
 - Screens: all tasks, my tasks, the case list, the page of a task, the page of a case, and a notifications screen. No dashboard, no sub-lists, no avatars (initials only).
 - Hard claiming. 20 rows per page, at most 100,000 entries in a list, live updates. Follow-up on, closed tasks shown. Notes on tasks and cases.
@@ -66,9 +66,9 @@ The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QU
 - The choice of the primary filter is kept once per list under `bc:<list>:primaryFilter` (`bc:all-tasks:primaryFilter`, `bc:my-tasks:primaryFilter`, `bc:cases:primaryFilter`); the theme is kept under `bc:theme` with `system`, `light` or `dark`. The cockpit is a snapshot and was never released, so no value under an older key needs to be moved.
 - The GUI API base path is a build-time setting, `VITE_GUI_API_BASE_PATH` (default `/gui/api/v1`); it is never read at run time. My tasks uses `/gui/api/v1/current-user` for its rows and its count.
 - The module kit and the types library are written in their own words from the description in the skill (types and contract). No file of `@vanillabp/bc-module-kit` is copied, so the package has a LICENSE (Apache-2.0) and no NOTICE. The kit meets the conformance test of the VanillaBP kit (EXT-040, EXT-058) and `sh plan/checks/S81.sh` compares it with the published package and the repository to prove that no long line is the same.
-- Angular 22.3 is used for the test modules (the newest release of each framework, PKG-056), while the Angular dev shell stays at Angular 20 as the interview says.
+- Angular 22.3 is used for the test module (the newest release of each framework, PKG-056) and for the Angular dev shell. The dev shell takes no older Angular as peer: only from 22 on does Angular write the styles of a component into the shadow root of the part.
 - The React and Angular dev shells draw plain toasts and a native `<dialog>`; only the Vue dev shell uses the Vuetify snackbar and dialog.
-- The Angular dev shell and the Angular compare app are served by `ng serve` of the Angular CLI 20 (component HMR), not by a Vite plugin.
+- The Angular dev shell and the Angular compare app are served by `ng serve` of the Angular CLI 22 (component HMR), not by a Vite plugin.
 - The row-state tokens (`--bc-row-*`) are own values, because the design system has none.
 
 ## Version of the Cockpit library

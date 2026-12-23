@@ -200,7 +200,12 @@ test('DS-011 current-user answers the user of the cookie with the groups, and ig
   assert.deepEqual(user.groups.map((group) => group.id), ['ADMIN', 'RISK_ASSESSMENT', 'CUSTOMER_SERVICE']);
   const forgedPayload = Buffer.from(JSON.stringify({ sub: 'mallory', groups: ['ADMIN'] })).toString('base64url');
   const forged = await call(guiApi + '/app/current-user', { headers: { cookie: `bc=e30.${forgedPayload}.bad` } });
+  assert.equal(forged.status, 401);
   assert.doesNotMatch(await forged.text(), /mallory/);
+});
+
+test('DS-011 current-user answers 401 when nobody is signed in', async () => {
+  assert.equal((await call(guiApi + '/app/current-user')).status, 401);
 });
 
 const reportedEvent = (more = {}) => ({
