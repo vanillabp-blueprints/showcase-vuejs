@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const json = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'));
@@ -58,5 +59,30 @@ test('DS-028 no call to the simulator is written by hand', () => {
     for (const file of own) {
       assert.doesNotMatch(readFileSync(file, 'utf8'), /\bfetch\(|XMLHttpRequest|axios/, file);
     }
+  }
+});
+
+test('DS-011 nobody is signed in when the simulator answers 401 or 200 without a body, any other refusal stays an error', async (context) => {
+  const answers = context.mock.method(globalThis, 'fetch');
+  const vite = await createServer({ root, configFile: false, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, ws: false, watch: null } });
+  try {
+    for (const framework of Object.keys(frameworks)) {
+      const { connectToSimulator, loadCurrentUser } = await vite.ssrLoadModule(join(root, `packages/bc-dev-shell-${framework}/src/devShellClients.ts`));
+      connectToSimulator('http://simulator');
+      answers.mock.mockImplementation(async () => new Response(null, { status: 401 }));
+      assert.equal(await loadCurrentUser(), undefined, framework);
+      answers.mock.mockImplementation(async () => new Response(null, { status: 200 }));
+      assert.equal(await loadCurrentUser(), undefined, framework);
+      answers.mock.mockImplementation(async () => Response.json({ id: 'jane' }));
+      assert.deepEqual(await loadCurrentUser(), { id: 'jane' }, framework);
+      for (const status of [403, 500]) {
+        answers.mock.mockImplementation(async () => new Response('refused', { status }));
+        await assert.rejects(loadCurrentUser(), { message: 'refused', status }, framework);
+      }
+      answers.mock.mockImplementation(async () => { throw new TypeError('no connection'); });
+      await assert.rejects(loadCurrentUser(), { message: 'no connection' }, framework);
+    }
+  } finally {
+    await vite.close();
   }
 });

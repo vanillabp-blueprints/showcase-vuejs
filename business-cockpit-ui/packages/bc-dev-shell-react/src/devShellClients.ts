@@ -14,6 +14,10 @@ const userApi = new DevShellUserApi({ client: simulatorClient });
 const currentUserApi = new OfficialCurrentUserApi();
 const workflowModulesApi = new OfficialWorkflowModulesApi();
 
+// A refused request throws an error which tells the status of the answer.
+officialClient.interceptors.error.use((error, response) =>
+  Object.assign(typeof error === 'object' && error ? error : { message: String(error ?? '') }, { status: response?.status }));
+
 export interface BlockOf<T> {
   entries: T[];
   hasMore: boolean;
@@ -58,7 +62,11 @@ export const chooseUser = (userId: string): Promise<unknown> => userApi.changeUs
 
 /** The user as the cockpit would hand it to a part, with the groups; `undefined` when nobody is chosen. */
 export const loadCurrentUser = async (): Promise<User | undefined> => {
-  const user = await currentUserApi.currentUser();
+  // Without a login the simulator 1.0.0 answers 200 without a body, later releases answer 401.
+  const user = await currentUserApi.currentUser().catch((error: { status?: number }) => {
+    if (error.status === 401) return undefined;
+    throw error;
+  });
   return typeof user?.id === 'string' ? user : undefined;
 };
 

@@ -236,6 +236,23 @@ test('DS-013 the header of the module is tried in the header of the dev shell', 
   await expect(page.locator('.dev-shell-toast', { hasText: 'Header button clicked' })).toBeVisible();
 });
 
+test('DS-011 a simulator which answers 200 without a body when nobody is signed in works too', async ({ page }) => {
+  // The simulator 1.0.0 answers like this; the simulator of the tests answers 401, as later releases do.
+  await page.route('**/official-api/gui/api/v1/app/current-user', async (route) => {
+    const response = await route.fetch();
+    return response.status() === 401 ? route.fulfill({ status: 200, body: '' }) : route.fulfill({ response });
+  });
+  await page.goto('/tasks/task-review');
+  const button = page.locator('header.dev-shell-bar test-module-header--button').getByTestId('header-button');
+  await expect(button).toHaveText('Hello nobody');
+  await expect(page.getByTestId('form-user')).toHaveText('User nobody');
+  await chooseUser(page, 'jane');
+  await expect(button).toHaveText('Hello jane');
+  await chooseUser(page, 'No user');
+  await expect(button).toHaveText('Hello nobody');
+  await expect(page.getByTestId('form-user')).toHaveText('User nobody');
+});
+
 test('DS-014 sendTo delivers a message to the part of another area, which gets it through receiveMessage', async ({ page }) => {
   await page.goto('/tasks/task-filler-20');
   await page.locator('test-module-review--areas--body').getByTestId('send').click();

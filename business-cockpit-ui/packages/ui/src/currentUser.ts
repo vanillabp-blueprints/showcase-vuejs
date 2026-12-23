@@ -9,8 +9,9 @@ const officialCurrentUserApi = new OfficialCurrentUserApi();
 
 const hasNoUser = (answer: Partial<User> | undefined): boolean => !answer?.id;
 
-// Without a login the backend answers 200 and no body. The request which logs in carries no cookie
-// yet either, so the answer is asked for a second time before the browser goes to the login.
+// Without a login the backend answers 401, and the client loads the address again, which leads to the
+// login (guiApiClients.ts). The request which logs in itself gets 200 and no body, because only its answer
+// carries the cookie. So an empty answer is asked for a second time before the browser goes to the login.
 export const loadCurrentUser = async (): Promise<User | undefined> => {
   let answer = await officialCurrentUserApi.currentUser();
   if (hasNoUser(answer)) {
