@@ -62,6 +62,13 @@ test('DS-002 the component is drawn in a web component with a shadow root', asyn
   expect(await host.evaluate((element) => element.shadowRoot?.mode)).toBe('open');
 });
 
+test('DS-002 the styles of a component are written into its shadow root, not into the head of the page', async ({ page }) => {
+  await page.goto('/tasks/task-review');
+  await expect(heading(page)).toHaveCSS('text-decoration-line', 'underline');
+  const inHead = await page.evaluate(() => [...document.head.querySelectorAll('style')].some((style) => style.textContent!.includes('text-decoration-line')));
+  expect(inHead).toBe(false);
+});
+
 test.describe.serial('hot module replacement', () => {
   let original: string;
   test.beforeAll(() => {
@@ -247,6 +254,23 @@ test('DS-013 the header of the module is tried in the header of the dev shell', 
   await expect(button.getByTestId('header-button')).toHaveText('Hello jane');
   await button.getByTestId('header-button').click();
   await expect(page.locator('.dev-shell-toast', { hasText: 'Header button clicked' })).toBeVisible();
+});
+
+test('DS-011 a simulator which answers 200 without a body when nobody is signed in works too', async ({ page }) => {
+  // The simulator 1.0.0 answers like this; the simulator of the tests answers 401, as later releases do.
+  await page.route('**/official-api/gui/api/v1/app/current-user', async (route) => {
+    const response = await route.fetch();
+    return response.status() === 401 ? route.fulfill({ status: 200, body: '' }) : route.fulfill({ response });
+  });
+  await page.goto('/tasks/task-review');
+  const button = page.locator('header.dev-shell-bar test-module-header--button').getByTestId('header-button');
+  await expect(button).toHaveText('Hello nobody');
+  await expect(page.getByTestId('form-user')).toHaveText('User nobody');
+  await chooseUser(page, 'jane');
+  await expect(button).toHaveText('Hello jane');
+  await chooseUser(page, 'No user');
+  await expect(button).toHaveText('Hello nobody');
+  await expect(page.getByTestId('form-user')).toHaveText('User nobody');
 });
 
 test('DS-014 sendTo delivers a message to the part of another area, which gets it through receiveMessage', async ({ page }) => {

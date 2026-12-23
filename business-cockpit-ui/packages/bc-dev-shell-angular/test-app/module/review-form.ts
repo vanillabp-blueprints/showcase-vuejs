@@ -4,6 +4,7 @@ import { confirmDialogName } from '../../../bc-dev-shell-vue/test-app/module/nam
 
 @Component({
   selector: 'review-form',
+  styles: `h2 { text-decoration-line: underline; }`,
   template: `
     <section>
       <h2 data-testid="form-heading">Review: {{ userTask().title['en'] }}</h2>

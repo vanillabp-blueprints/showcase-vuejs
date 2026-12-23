@@ -393,7 +393,8 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
 
   const answerOfCurrentUser = (request: IncomingMessage, response: ServerResponse) => {
     const user = userOf(request);
-    if (user === anonymousUser) return response.writeHead(200).end();
+    // As the cockpit does. The simulator 1.0.0 answers 200 without a body here, later releases answer 401.
+    if (user === anonymousUser) return response.writeHead(401).end();
     const known = users.find((one) => one.id === user.id);
     answerJson(response, 200, {
       id: user.id,

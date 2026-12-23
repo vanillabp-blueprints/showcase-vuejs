@@ -1,6 +1,7 @@
 {
   "extends": "../../../packages/bc-dev-shell-angular/tsconfig.json",
   "compilerOptions": {
+    "rootDir": "../../..",
     "outDir": "../dist-app-angular",
     "paths": { "@acme/bc-dev-shell-angular": ["../../../packages/bc-dev-shell-angular/src/index.ts"] }
   },
