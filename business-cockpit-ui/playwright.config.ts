@@ -12,23 +12,31 @@ const live = process.env.BC_LIVE === '1';
 const measuringSpecs = ['scrolling', 'measure', 'listCap', 'paging'];
 const measuringSpec = new RegExp(`(${measuringSpecs.join('|')})\\.spec\\.ts$`);
 
+// These tests change a source file of a dev shell and put it back, which every other test of that dev shell would see. So they
+// run after all of them.
+const hotReload = /hot module replacement/;
+
 const ordinaryProjects: Project[] = [
   { name: 'chromium', testIgnore: measuringSpec, use: { ...devices['Desktop Chrome'] } },
   // The dev shell of Vue, with a small module of its own, against the TypeScript simulator.
-  { name: 'dev-shell-vue', testDir: 'packages/bc-dev-shell-vue/test', use: { ...devices['Desktop Chrome'], baseURL: devShellVueAddress } },
+  { name: 'dev-shell-vue', testDir: 'packages/bc-dev-shell-vue/test', grepInvert: hotReload, use: { ...devices['Desktop Chrome'], baseURL: devShellVueAddress } },
   // The dev shell of React, with a small module of its own, against the same simulator.
-  { name: 'dev-shell-react', testDir: 'packages/bc-dev-shell-react/test', use: { ...devices['Desktop Chrome'], baseURL: devShellReactAddress } },
+  { name: 'dev-shell-react', testDir: 'packages/bc-dev-shell-react/test', grepInvert: hotReload, use: { ...devices['Desktop Chrome'], baseURL: devShellReactAddress } },
   // The dev shell of Angular (zoneless), with a small module of its own, against the same simulator.
-  { name: 'dev-shell-angular', testDir: 'packages/bc-dev-shell-angular/test', use: { ...devices['Desktop Chrome'], baseURL: devShellAngularAddress } },
+  { name: 'dev-shell-angular', testDir: 'packages/bc-dev-shell-angular/test', grepInvert: hotReload, use: { ...devices['Desktop Chrome'], baseURL: devShellAngularAddress } },
   // The cockpit and the dev shell show the same parts of the vue-module, the react-module and the angular-module, and their chains of elements and styles are compared.
   { name: 'compare', testDir: 'e2e/compare/test', use: { ...devices['Desktop Chrome'] } },
   // The conformance test of the VanillaBP module kit runs its React, Vue and Angular modules in the cockpit against the simulator.
   { name: 'conformance', testDir: 'e2e/conformance/test', use: { ...devices['Desktop Chrome'] } },
 ];
 
+const hotReloadProjects: Project[] = ordinaryProjects
+  .filter(({ name }) => name!.startsWith('dev-shell-'))
+  .map((project) => ({ ...project, name: `hot-reload-of-${project.name}`, grepInvert: undefined, grep: hotReload, dependencies: ordinaryProjects.map(({ name }) => name!) }));
+
 // A chain: each measuring spec waits for the project before it, so that one runs at a time.
 const measuringProjects = measuringSpecs.reduce<Project[]>((chain, spec) => {
-  const before = chain.length === 0 ? ordinaryProjects : [chain[chain.length - 1]];
+  const before = chain.length === 0 ? hotReloadProjects : [chain[chain.length - 1]];
   return [...chain, {
     name: `alone-${spec}`,
     testMatch: new RegExp(`${spec}\\.spec\\.ts$`),
@@ -51,7 +59,7 @@ export default defineConfig({
   testDir: 'packages/ui/e2e',
   fullyParallel: true,
   use: { baseURL: address },
-  projects: live ? [{ name: 'live', testDir: 'e2e/live/test', use: { ...devices['Desktop Chrome'] } }] : [...ordinaryProjects, ...measuringProjects, firefox],
+  projects: live ? [{ name: 'live', testDir: 'e2e/live/test', use: { ...devices['Desktop Chrome'] } }] : [...ordinaryProjects, ...hotReloadProjects, ...measuringProjects, firefox],
   // The tests answer every request of the GUI API themselves, so no backend is needed.
   webServer: live ? [] : [
     // The tests reach the dev server directly, not through the port forward of a dev container, so its hot reload socket must not move by HOST_PORTOFFSET.
