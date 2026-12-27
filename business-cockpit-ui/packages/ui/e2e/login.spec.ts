@@ -49,7 +49,8 @@ const theLogin = {
 const askForALaterRequest = (page: Page) =>
   page.evaluate(async () => {
     const { client } = await import('/src/generated/cockpit-gui-api/index.ts');
-    await client.get({ url: '/app/current-user/settings/columns' }).catch(() => undefined);
+    // Not waited for: the refusal makes the page load again, and the page which asked is gone then.
+    void client.get({ url: '/app/current-user/settings/columns' }).catch(() => undefined);
   });
 
 test('AUTH-004 AUTH-010 a 401 on a later request loads the current address again as a whole page', async ({ page }) => {

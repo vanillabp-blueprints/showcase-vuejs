@@ -15,6 +15,17 @@ const choose = async (page: import('@playwright/test').Page, label: string, entr
 };
 const heading = (page: import('@playwright/test').Page) => page.getByTestId('form-heading');
 
+// The list of Vuetify draws only the entries near its visible part, so this scrolls it and writes down what it has seen.
+const expectAllUsersInTheList = async (page: import('@playwright/test').Page) => {
+  const list = page.locator('.v-list');
+  const seen = new Set<string>();
+  await expect.poll(async () => {
+    for (const name of await list.getByRole('option').allInnerTexts()) seen.add(name.trim());
+    await list.evaluate((element) => { element.scrollTop += 200; });
+    return [...seen];
+  }).toEqual(['No user', ...defaultUsers.map((user) => user.id)]);
+};
+
 test('DS-003 the dev shell shows the user task the simulator reports, not sample data', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await expect(heading(page)).toHaveText('Review: Review the contract');
@@ -207,7 +218,7 @@ const subjectOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1],
 test('DS-012 the dev shell offers the users of the simulator', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await page.locator('.dev-shell-user').click();
-  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', ...defaultUsers.map((user) => user.id)]);
+  await expectAllUsersInTheList(page);
 });
 
 test('DS-012 picking a user sets a real JWT cookie, switching changes it, deselecting removes it', async ({ page }) => {
@@ -342,7 +353,7 @@ test('DS-022 the start page leads to each part and each extension point, and off
   await expect(startLink(page, 'Columns of the lists')).toHaveAttribute('href', '/columns');
   await expect(startLink(page, 'Header')).toBeVisible();
   await page.locator('.dev-shell-user').click();
-  await expect(page.locator('.v-list').getByRole('option')).toHaveText(['No user', ...defaultUsers.map((user) => user.id)]);
+  await expectAllUsersInTheList(page);
 });
 
 test('DS-022 the page of a part has the id of the user task or the case in its address', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
+import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick, hoverUntil } from './cockpitAnswers';
 
 test('TL-029 the tools stand in a toolbar above the rows, always shown, those on the selection disabled without one', async ({ page }) => {
   await answerTheCockpit(page, [task('t1')]);
@@ -45,18 +45,18 @@ test('TL-014 on mouse-over of the assignee cell a checkbox appears which claims 
   const free = rowOfTask(page, 'free').locator('[data-column="assignee"]');
   const claim = free.getByRole('checkbox');
   await expect(claim).toBeHidden();
-  await free.hover();
+  await hoverUntil(free, claim);
   await expect(claim).toBeVisible();
   // The box is checked when the server has accepted the claim, not at the click.
-  await claim.click();
+  await hoverAndClick(free, claim);
   await expect(claim).toBeChecked();
   await expect.poll(() => changes).toEqual([expect.objectContaining({ method: 'PATCH', path: '/usertask/free/claim', query: {} })]);
   await expect(free.getByTestId('assignee-name')).toHaveText('C. Clerk');
 
   const mine = rowOfTask(page, 'mine').locator('[data-column="assignee"]');
-  await mine.hover();
+  await hoverUntil(mine, mine.getByRole('checkbox'));
   await expect(mine.getByRole('checkbox')).toBeChecked();
-  await mine.getByRole('checkbox').click();
+  await hoverAndClick(mine, mine.getByRole('checkbox'));
   await expect.poll(() => changes.length).toBe(2);
   expect(changes[1]).toMatchObject({ path: '/usertask/mine/claim', query: { unclaim: 'true' } });
   await expect(mine.getByTestId('assignee-name')).toHaveCount(0);
@@ -70,7 +70,7 @@ test('TL-017 on mouse-over the candidate users column lists all persons, each wi
   const list = page.getByTestId('candidate-list');
   // A busy machine can close the hover list while the click still waits for it to hold still; then the mouse goes over the icon again.
   await expect(async () => {
-    await rowsOf(page).first().getByTestId('candidates-several').hover();
+    await hoverUntil(rowsOf(page).first().getByTestId('candidates-several'), list);
     await expect(list).toContainText('B. Boss');
     await expect(list).toContainText('C. Cook');
     await list.getByRole('button', { name: 'Remove C. Cook' }).click({ timeout: 3000 });

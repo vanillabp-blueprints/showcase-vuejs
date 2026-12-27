@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { answerTheCockpit, berta, clara, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
+import { answerTheCockpit, berta, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick, hoverUntil } from './cockpitAnswers';
 
 // The cockpit refuses every change of tasks with one status; later routes win over the shared answers.
 const refuseChanges = (page: Page, status: number) =>
@@ -43,9 +43,9 @@ test('ACT-009 the tools which change a task are disabled for an ended task, mark
   const row = rowOfTask(page, 'over');
 
   const cell = row.locator('[data-column="assignee"]');
-  await cell.hover();
+  await hoverUntil(cell, cell.getByRole('checkbox'));
   await expect(cell.getByRole('checkbox')).toBeDisabled();
-  await row.getByTestId('candidates-one').hover();
+  await hoverUntil(row.getByTestId('candidates-one'), page.getByTestId('candidate-list'));
   await expect(page.getByTestId('candidate-list').getByRole('button', { name: 'Remove B. Boss' })).toBeDisabled();
   await row.locator('[data-column="note"]').click();
   await expect(row.getByTestId('note-input')).toHaveCount(0);
@@ -71,8 +71,7 @@ test('ACT-010 a failed action says only that it failed, the same for a task whic
   for (const status of [404, 403, 500]) {
     await page.unroute('**/gui/api/v1/usertask/**');
     await refuseChanges(page, status);
-    await claimBox.hover();
-    await claimBox.getByRole('checkbox').click();
+    await hoverAndClick(claimBox, claimBox.getByRole('checkbox'));
     await expect(notice(page)).toContainText('The action failed.');
     texts.push(await notice(page).innerText());
     await expect(claimBox.getByTestId('assignee-name')).toHaveCount(0);
@@ -91,8 +90,7 @@ test('ACT-012 claiming a task another user holds asks first, every time, with no
   const cell = rowOfTask(page, 'theirs').locator('[data-column="assignee"]');
   const question = page.getByRole('dialog');
 
-  await cell.hover();
-  await cell.getByRole('checkbox').click();
+  await hoverAndClick(cell, cell.getByRole('checkbox'));
   await expect(question).toContainText('Another user holds the task');
   await expect(question.getByRole('checkbox')).toHaveCount(0);
   await expect(question).not.toContainText(/ask again|remember/i);
@@ -101,8 +99,7 @@ test('ACT-012 claiming a task another user holds asks first, every time, with no
   expect(changes).toEqual([]);
   await expect(cell.getByTestId('assignee-name')).toHaveText('B. Boss');
 
-  await cell.hover();
-  await cell.getByRole('checkbox').click();
+  await hoverAndClick(cell, cell.getByRole('checkbox'));
   await expect(question).toBeVisible();
   await question.getByRole('button', { name: 'Yes' }).click();
   await expect.poll(() => changes).toEqual([expect.objectContaining({ path: '/usertask/theirs/claim' })]);
@@ -133,8 +130,7 @@ test('ACT-013 a 409 reads the task again, redraws the row and says whether the t
   await answerReadOf(page, 'b', task('b', { suspendedAt: '2026-01-02T08:00:00Z' }), reads);
 
   const boxOfA = rowOfTask(page, 'a').locator('[data-column="assignee"]');
-  await boxOfA.hover();
-  await boxOfA.getByRole('checkbox').click();
+  await hoverAndClick(boxOfA, boxOfA.getByRole('checkbox'));
   await expect.poll(() => reads).toEqual(['a']);
   await expect(notice(page)).toContainText('The task has ended.');
   await expect(rowOfTask(page, 'a')).toHaveClass(/state-completed/);
@@ -142,8 +138,7 @@ test('ACT-013 a 409 reads the task again, redraws the row and says whether the t
   await expect(boxOfA.getByRole('checkbox')).toBeDisabled();
 
   const boxOfB = rowOfTask(page, 'b').locator('[data-column="assignee"]');
-  await boxOfB.hover();
-  await boxOfB.getByRole('checkbox').click();
+  await hoverAndClick(boxOfB, boxOfB.getByRole('checkbox'));
   await expect.poll(() => reads).toEqual(['a', 'b']);
   await expect(notice(page)).toContainText('The task was suspended.');
   await expect(rowOfTask(page, 'b')).toHaveClass(/state-suspended/);
@@ -158,8 +153,7 @@ test('ACT-015 a 400 of unclaim reads the task again, redraws the row and says an
   await answerReadOf(page, 't1', task('t1', { assignee: berta }), reads);
 
   const cell = rowsOf(page).first().locator('[data-column="assignee"]');
-  await cell.hover();
-  await cell.getByRole('checkbox').click();
+  await hoverAndClick(cell, cell.getByRole('checkbox'));
 
   await expect.poll(() => reads).toEqual(['t1']);
   await expect(notice(page)).toContainText('Another user holds the task.');

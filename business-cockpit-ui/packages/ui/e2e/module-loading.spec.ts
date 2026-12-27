@@ -45,12 +45,12 @@ test('EXT-019 a module which registered after the page loaded is added when the 
 
   await expect.poll(() => registryAsked.filter((one) => one === 'angular-module')).toHaveLength(1);
   expect(registryAsked.filter((one) => one === 'hidden-module')).toHaveLength(1);
-  // The module is in the registry now: the parts of its next Header ask reach it.
-  const modulesAsked = await page.evaluate(async () => {
+  // The module is in the registry once the answer has come: the parts of its next Header ask reach it.
+  const modulesAsked = () => page.evaluate(async () => {
     const { moduleHost } = await import(/* @vite-ignore */ '/src/moduleHost.ts');
-    return (await moduleHost.askAll('Header')).map(({ workflowModuleId }: { workflowModuleId: string }) => workflowModuleId);
+    return (await moduleHost.askAll('Header')).map(({ workflowModuleId }: { workflowModuleId: string }) => workflowModuleId).sort();
   });
-  expect(modulesAsked.sort()).toEqual(['angular-module', 'react-module']);
+  await expect.poll(modulesAsked).toEqual(['angular-module', 'react-module']);
 });
 
 test('EXT-021 a row with an unknown uiUriType is shown and says it cannot be opened here', async ({ page }) => {

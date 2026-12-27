@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
+import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick } from './cockpitAnswers';
 
 const isBold = (row: ReturnType<typeof rowsOf>) => row.evaluate((element) => Number(getComputedStyle(element).fontWeight) >= 600);
 
@@ -25,8 +25,7 @@ test('ACT-003 unclaim removes the user as assignee and the row shows it', async 
   await expect(rowsOf(page)).toHaveCount(1);
 
   const cell = rowsOf(page).first().locator('[data-column="assignee"]');
-  await cell.hover();
-  await cell.getByRole('checkbox').click();
+  await hoverAndClick(cell, cell.getByRole('checkbox'));
 
   await expect.poll(() => changes).toEqual([
     expect.objectContaining({ method: 'PATCH', path: '/usertask/mine/claim', query: { unclaim: 'true' } }),
@@ -57,8 +56,7 @@ test('ACT-005 removing a candidate user takes the person off the task', async ({
   await page.goto('/tasks');
   await expect(rowsOf(page)).toHaveCount(1);
 
-  await rowsOf(page).first().getByTestId('candidates-one').hover();
-  await page.getByTestId('candidate-list').getByRole('button', { name: 'Remove B. Boss' }).click();
+  await hoverAndClick(rowsOf(page).first().getByTestId('candidates-one'), page.getByTestId('candidate-list').getByRole('button', { name: 'Remove B. Boss' }));
 
   await expect.poll(() => changes).toEqual([
     expect.objectContaining({ method: 'PATCH', path: '/usertask/t1/assign', query: { unassign: 'true', userId: 'berta.boss' } }),

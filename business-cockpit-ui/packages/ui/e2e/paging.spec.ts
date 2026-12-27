@@ -8,8 +8,11 @@ test('SRCH-012 every request sets the page size and the primary filter', async (
   await expect(rowsOf(page).first()).toBeVisible();
   await page.getByTestId('status-line').getByRole('button', { name: /^Closed/ }).click();
   await expect.poll(() => listed.some((one) => one.mode === 'ClosedTasksOnly')).toBe(true);
-  await scrollToRow(page, 300);
-  await expect.poll(() => listed.some((one) => one.pageNumber >= 14)).toBe(true);
+  // With the answer to the new filter the list starts at its top again, so a scroll before it is lost.
+  await expect.poll(async () => {
+    await scrollToRow(page, 300);
+    return listed.some((one) => one.pageNumber >= 14);
+  }).toBe(true);
   expect(listed.every((one) => one.pageSize === pageSize)).toBe(true);
   expect(listed[0].mode).toBe('OpenTasksWithoutFollowUp');
   expect(listed.filter((one) => one.pageNumber >= 14).every((one) => one.mode === 'ClosedTasksOnly')).toBe(true);
