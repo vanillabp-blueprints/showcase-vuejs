@@ -56,7 +56,7 @@ import org.testcontainers.utility.MountableFile;
 @ActiveProfiles("local")
 class ALoginAtKeycloakTest {
 
-    private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.0.4").withReplicaSet();
+    private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.2.12").withReplicaSet();
 
     private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
         .withCopyFileToContainer(

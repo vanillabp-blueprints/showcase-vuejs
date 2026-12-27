@@ -59,6 +59,9 @@ test('EXT-055 the actions to open and to navigate lead to the user task and to t
 
   expect(await askFrom(page, 'userTask.open', { userTaskId: 't1' })).toEqual([{ requestId: 'r1', ok: true }]);
   await expect(page).toHaveURL(/\/tasks\/t1$/);
+  // The header of a task page shows no parts of modules, so the next request comes from a list again.
+  await page.goBack();
+  await expect(headerPart(page)).toBeVisible();
   expect(await askFrom(page, 'userTask.navigateToWorkflow', { userTaskId: 't1' })).toEqual([{ requestId: 'r1', ok: true }]);
   await expect(page).toHaveURL(/\/workflows\/w1$/);
   expect(await askFrom(page, 'workflow.navigateToWorkflow', { workflowId: 'w2' })).toEqual([{ requestId: 'r1', ok: true }]);

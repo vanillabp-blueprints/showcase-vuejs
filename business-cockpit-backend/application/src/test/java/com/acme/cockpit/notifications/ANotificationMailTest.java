@@ -6,6 +6,7 @@ import com.acme.cockpit.CockpitApplication;
 import io.vanillabp.cockpit.bpms.api.v1_1.RegisterWorkflowModuleEvent;
 import io.vanillabp.cockpit.bpms.api.v1_1.UserTaskCreatedEvent;
 import io.vanillabp.cockpit.bpms.api.v1_1.WorkflowCreatedEvent;
+import io.vanillabp.cockpit.users.model.User;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 import java.io.IOException;
 import java.net.CookieManager;
@@ -26,11 +27,16 @@ import org.bson.Document;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -43,8 +49,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Proves BE-016 against the whole application and a Mailpit: a clerk asks for mails in the settings
  * of the notifications and gets one in Mailpit when a task of their group is reported. The link
- * in the mail names the page of the task with the path of the interview (the configuration of the
- * paths belongs to TF-014).
+ * in the mail names the page of the task with the path of the interview, in the language of the reader
+ * (the configuration of the paths belongs to TF-014).
  */
 @ExtendWith(SuppressOutputExtension.class)
 @SuppressOutputExtension.SuppressBackgroundOutput
@@ -52,7 +58,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ActiveProfiles("local")
 class ANotificationMailTest {
 
-    private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.0.4").withReplicaSet();
+    private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.2.12").withReplicaSet();
 
     private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
         .withCopyFileToContainer(
@@ -102,6 +108,30 @@ class ANotificationMailTest {
 
     @Test
     void aClerkWhoAskedForMailsGetsOneInMailpitWithALinkToTheTask() throws Exception {
+        aClerkAsksForMails();
+        reportOneCaseAndOneTask("mail-task-1");
+
+        final var mail = waitForAMailAbout("mail-task-1");
+        assertThat(mail).contains("Check the order");
+        assertThat(mail).containsPattern("http://localhost:\\d+/tasks/mail-task-1");
+    }
+
+    // 'it' has no path of its own, so its reader gets the default one.
+    @ParameterizedTest
+    @CsvSource({"en,tasks", "de,aufgaben", "fr,taches", "es,tareas", "it,tasks"})
+    void theLinkInAMailHasThePathOfTheLanguageOfItsReader(final String language, final String path) throws Exception {
+        aClerkAsksForMails();
+        // The cockpit has no screen for this. It reads the language of a mail from the document of the user.
+        final var changed = application.getBean(MongoTemplate.class).updateFirst(
+            Query.query(Criteria.where("_id").is("clerk")), Update.update("locale", language), User.class);
+        assertThat(changed.getMatchedCount()).as("documents of the user clerk").isEqualTo(1);
+        final var taskId = "mail-task-in-" + language;
+        reportOneCaseAndOneTask(taskId);
+
+        assertThat(waitForAMailAbout(taskId)).containsPattern("http://localhost:\\d+/" + path + "/" + taskId);
+    }
+
+    private void aClerkAsksForMails() throws Exception {
         final var clerk = new Browser("clerk");
         // The cockpit knows a user as a recipient once the user interface has asked who is logged in.
         assertThat(clerk.get("/gui/api/v1/app/current-user").statusCode()).isEqualTo(200);
@@ -112,11 +142,6 @@ class ANotificationMailTest {
             "{\"globalAllViaMedium\":{\"email\":true}}").statusCode()).isBetween(200, 204);
 
         waitUntilThePollerHasItsFirstCycle();
-        reportOneCaseAndOneTask();
-
-        final var mail = waitForAMailTo("clara.clerk@acme.test");
-        assertThat(mail).contains("Check the order");
-        assertThat(mail).containsPattern("http://localhost:\\d+/tasks/mail-task-1");
     }
 
     // The first cycle of the poller only notes the time. A task reported before it counts as known already.
@@ -129,12 +154,12 @@ class ANotificationMailTest {
         }
     }
 
-    private String waitForAMailTo(final String address) throws Exception {
+    private String waitForAMailAbout(final String taskId) throws Exception {
         final var end = System.currentTimeMillis() + 60_000;
         while (System.currentTimeMillis() < end) {
             final var found = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI.create("http://" + MAILPIT.getHost() + ":" + MAILPIT.getMappedPort(8025)
-                    + "/api/v1/search?query=to:" + address)).build(),
+                    + "/api/v1/search?query=to:clara.clerk@acme.test%20" + taskId)).build(),
                 BodyHandlers.ofString()).body();
             final var id = Pattern.compile("\"ID\"\\s*:\\s*\"([^\"]+)\"").matcher(found);
             if (id.find()) {
@@ -145,10 +170,10 @@ class ANotificationMailTest {
             }
             Thread.sleep(1000);
         }
-        throw new AssertionError("no mail to " + address + " in Mailpit");
+        throw new AssertionError("no mail about " + taskId + " in Mailpit");
     }
 
-    private void reportOneCaseAndOneTask() throws Exception {
+    private void reportOneCaseAndOneTask(final String taskId) throws Exception {
         final var module = new RegisterWorkflowModuleEvent();
         module.setUri("http://localhost:9/orders");
         module.setTaskProviderApiUriPath("/task-api");
@@ -157,17 +182,17 @@ class ANotificationMailTest {
         reportToBpmsApi("/workflow-module/orders", "POST", module);
 
         final var now = OffsetDateTime.now();
-        final var workflow = new WorkflowCreatedEvent("mail-evt-1", "mail-case-1", now, "orders", "order", "/case", "ES_MODULES");
+        final var workflow = new WorkflowCreatedEvent("created-case-of-" + taskId, "case-of-" + taskId, now, "orders", "order", "/case", "ES_MODULES");
         workflow.setTitle(Map.of("en", "Order of goods"));
         workflow.setBusinessId("B-1");
         workflow.setAccessibleToGroups(List.of("clerks"));
         reportToBpmsApi("/workflow/created", "POST", workflow);
 
         final var reportedNow = OffsetDateTime.now();
-        final var task = new UserTaskCreatedEvent("mail-evt-2", "mail-task-1", reportedNow, "order",
+        final var task = new UserTaskCreatedEvent("created-" + taskId, taskId, reportedNow, "order",
             Map.of("en", "Check the order"), "check", "/task", "ES_MODULES");
         task.setWorkflowModuleId("orders");
-        task.setWorkflowId("mail-case-1");
+        task.setWorkflowId("case-of-" + taskId);
         task.setWorkflowTitle(Map.of("en", "Order of goods"));
         task.setBusinessId("B-1");
         task.setCandidateGroups(List.of("clerks"));

@@ -31,19 +31,31 @@ const answerTasks = async (page: Page, tasks: Held[]) => {
 const manyTasks = (count: number): Held[] => Array.from({ length: count }, (_, index) => task(`t${index}`));
 
 test('LIVE-013 after a lost connection the pause before connecting again grows up to 15 seconds', async ({ page }) => {
-  await page.clock.install();
+  await page.clock.install({ time: 0 });
   await answerTasks(page, manyTasks(1));
   const updates = await answerTheUpdates(page);
+  let lost = 0;
+  page.on('requestfailed', (request) => { if (request.url().endsWith('/gui/api/v1/updates')) lost += 1; });
+  // The page has noticed the loss, and has set the timer for the next connection.
+  const pageNoticedLoss = async (count: number) => {
+    await expect.poll(() => lost).toBe(count);
+    await page.evaluate(() => undefined);
+  };
   await page.goto('/tasks');
   await expect.poll(() => updates.connectedAt.length).toBe(1);
   // The requests of the page end a pause at once; the losses start when the page is quiet.
   await page.waitForTimeout(500);
+  // From here on the time of the page stands still, apart from the steps of this test. Without that, the time the test itself
+  // needs on a busy machine counts as part of a pause.
+  await page.clock.pauseAt(60_000);
   updates.refuseNext('lost', 'lost', 'lost', 'lost', 'lost', 'lost', 'lost');
   updates.deliverPing();
+  await page.waitForTimeout(100);
   await page.clock.fastForward(150);
   await expect.poll(() => updates.connectedAt.length).toBe(2);
   for (const [index, pause] of [1000, 2000, 4000, 8000, 15000, 15000].entries()) {
     const connections = index + 2;
+    await pageNoticedLoss(index + 1);
     await page.clock.fastForward(pause - 500);
     await page.waitForTimeout(100);
     expect(updates.connectedAt.length).toBe(connections);

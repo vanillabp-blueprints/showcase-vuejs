@@ -239,7 +239,10 @@ test('TF-022 a message sent before the area subscribed arrives once it subscribe
 
   await information.getByRole('button', { name: 'Stop listening' }).click();
   await send.click();
-  await header(page).getByRole('link', { name: /All tasks/ }).click();
+  // The header of a task page has no toggle of the lists (CUST-005), so the back button is the way out. The user is the
+  // assignee, so the cockpit asks first. No list is open elsewhere, so this tab shows the list itself.
+  await page.getByTestId('back-to-list').click();
+  await page.getByTestId('leave-button').click();
   await expect(page).toHaveURL(/\/tasks$/);
   await page.goBack();
   await expect(information.getByText('Area: information')).toBeVisible();

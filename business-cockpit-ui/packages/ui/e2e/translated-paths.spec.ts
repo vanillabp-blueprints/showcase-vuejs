@@ -43,6 +43,10 @@ test('NAV-014 every screen has the paths of Q-ROUTES in every language', () => {
   expect(pathsOf('notifications')).toEqual({ en: '/notifications', de: '/benachrichtigungen', fr: '/notifications', es: '/notificaciones' });
 });
 
+// The menu comes when the cockpit has asked who is logged in and in which language. Left earlier, the browser breaks these
+// requests off, and Vue reports the broken start of the page as an unhandled error.
+const pageIsReady = (page: Page) => expect(page.getByTestId('menu-button')).toBeVisible();
+
 for (const viewer of languages) {
   test(`NAV-014 the path of every language opens its screen for a viewer in ${viewer}`, async ({ page }) => {
     await answerTheCockpit(page, 'en,de,fr,es', { 'bc:language': viewer });
@@ -58,6 +62,7 @@ for (const viewer of languages) {
 test('NAV-015 the path of another language is replaced by the path of the viewer, without a new entry in the history', async ({ page }) => {
   await answerTheCockpit(page, 'en,de,fr,es', { 'bc:language': 'de' });
   await page.goto('/workflows');
+  await pageIsReady(page);
   await page.goto('/tasks/a1?tab=notes#top');
 
   await expect(page).toHaveURL(/\/aufgaben\/a1\?tab=notes#top$/);
@@ -86,6 +91,7 @@ test('CUST-007 the singular paths of the pages from before still open the page a
 test('NAV-016 switching the language replaces the address with the path of the new language, without a new entry in the history', async ({ page }) => {
   await answerTheCockpit(page);
   await page.goto('/tasks?filter=narrow');
+  await pageIsReady(page);
   await page.goto('/my-tasks?filter=narrow');
   await page.getByTestId('menu-button').click();
   await page.getByRole('button', { name: 'Español' }).click();
