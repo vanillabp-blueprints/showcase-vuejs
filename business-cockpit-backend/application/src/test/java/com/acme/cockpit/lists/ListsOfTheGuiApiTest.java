@@ -2,13 +2,13 @@ package com.acme.cockpit.lists;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.acme.cockpit.BrowserCookies;
 import com.acme.cockpit.CockpitApplication;
 import io.vanillabp.cockpit.bpms.api.v1_1.RegisterWorkflowModuleEvent;
 import io.vanillabp.cockpit.bpms.api.v1_1.UserTaskCreatedEvent;
 import io.vanillabp.cockpit.bpms.api.v1_1.WorkflowCreatedEvent;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 import java.io.IOException;
-import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -179,7 +179,7 @@ class ListsOfTheGuiApiTest {
     private final class Browser {
 
         private final HttpClient client = HttpClient.newBuilder()
-            .cookieHandler(new CookieManager())
+            .cookieHandler(new BrowserCookies())
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 

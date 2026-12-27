@@ -72,15 +72,10 @@ jobs:
       - run: npm ci
       # The checklist is compared with the reference of the skill which generated this cockpit,
       # at the commit which the file names.
-      - id: reference
-        name: Read which state of the skill the checklist is compared with
-        run: echo "commit=$(jq -r .skillCommit scripts/behindTheReference.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
-        with:
-          repository: vanillabp/skills
-          ref: "${{ steps.reference.outputs.commit }}"
-          path: skills
-          sparse-checkout: skills/business-cockpit-creator
+      - name: Fetch the reference the checklist is compared with
+        run: >-
+          curl -fsSL -o "${RUNNER_TEMP}/reference.md"
+          "$(jq -r '"https://raw.githubusercontent.com/\(.repository)/\(.skillCommit)/\(.reference)"' scripts/behindTheReference.json)"
       - name: Check the texts
         run: npm run check:texts
       - name: Build every package and the jars
@@ -88,7 +83,7 @@ jobs:
       # after the build, because a test looks into the packages which would be published
       - name: Run the unit tests
         env:
-          BC_SKILLS: "${{ github.workspace }}/skills"
+          BC_REFERENCE: "${{ runner.temp }}/reference.md"
         run: npm test
       - name: Build the modules which the browser tests load
         run: npm run prepare:browser-tests

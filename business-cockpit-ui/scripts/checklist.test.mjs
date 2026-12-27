@@ -3,12 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-// The reference is a file of the skill business-cockpit-creator, which lives in a repository of its own. BC_SKILLS names a
-// checkout of it, at the commit which behindTheReference.json names. The workflow of this repository makes one. Without it
+// The reference is a file of the skill business-cockpit-creator, which lives in a repository of its own. BC_REFERENCE names a
+// copy of it, from the commit which behindTheReference.json names. The workflow of this repository fetches one. Without it
 // the two tests which need the reference are skipped.
-const skills = process.env.BC_SKILLS;
-const referenceFile = skills && join(skills, 'skills/business-cockpit-creator/references/reference-1.0.0.md');
-const withoutReference = !referenceFile && 'BC_SKILLS names no checkout of vanillabp/skills';
+const referenceFile = process.env.BC_REFERENCE;
+const withoutReference = !referenceFile && 'BC_REFERENCE names no copy of the reference';
 const behind = JSON.parse(readFileSync(new URL('behindTheReference.json', import.meta.url), 'utf8'));
 const itemPattern = /^\| `([A-Z]+-\d{3})` \|(.*)\|([^|]*)\|\s*$/gm;
 

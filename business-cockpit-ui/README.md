@@ -30,9 +30,9 @@ They build this repository (`npm ci`, `npm run build`) and run [the nginx image]
 - `npm ci` installs the packages.
 - `npm run build` fetches the OpenAPI files, generates the clients, builds every package and the jars.
 - `npm test` runs the unit tests of the scripts, the user interface and the simulator. It needs the build. Two tests
-  compare `CHECKLIST.md` with the reference of the skill `business-cockpit-creator`. They run when `BC_SKILLS` names a
-  checkout of [vanillabp/skills](https://github.com/vanillabp/skills), at the commit in `scripts/behindTheReference.json`.
-  That file also lists what this cockpit is behind on.
+  compare `CHECKLIST.md` with the reference of the skill `business-cockpit-creator`. They run when `BC_REFERENCE` names
+  a copy of it. `scripts/behindTheReference.json` says from which commit of
+  [vanillabp/skills](https://github.com/vanillabp/skills), and lists what this cockpit is behind on.
 
 ## Publish
 

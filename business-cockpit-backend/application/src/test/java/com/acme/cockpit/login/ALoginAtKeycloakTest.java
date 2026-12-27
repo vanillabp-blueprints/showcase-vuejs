@@ -2,6 +2,7 @@ package com.acme.cockpit.login;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.acme.cockpit.BrowserCookies;
 import com.acme.cockpit.CockpitApplication;
 import io.vanillabp.cockpit.support.security.jwt.JwtUserDetailsProvider;
 import io.vanillabp.cockpit.support.security.usercontext.UserDirectoryService;
@@ -14,7 +15,6 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -113,7 +113,7 @@ class ALoginAtKeycloakTest {
     @Autowired
     private ApplicationContext application;
 
-    private final CookieManager cookies = new CookieManager();
+    private final BrowserCookies cookies = new BrowserCookies();
 
     private final HttpClient browser = HttpClient.newBuilder()
         .cookieHandler(cookies)
