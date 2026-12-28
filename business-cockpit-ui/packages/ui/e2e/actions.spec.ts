@@ -1,3 +1,4 @@
+import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick } from './cockpitAnswers';
 
@@ -63,6 +64,51 @@ test('ACT-005 removing a candidate user takes the person off the task', async ({
   ]);
   await expect(rowsOf(page).first().getByTestId('candidates-one')).toHaveCount(0);
   await expect(rowsOf(page).first().getByTestId('candidates-several')).toHaveCount(0);
+});
+
+// Resolves once nothing in the list moves any more: no request is open and the place kept its position for 30 frames.
+const waitUntilSettled = async (place: Locator, openRequests: Set<unknown>) => {
+  await expect.poll(async () => {
+    const stayed = await place.evaluate(async (element) => {
+      const position = () => JSON.stringify(element.getBoundingClientRect());
+      const before = position();
+      for (let frame = 0; frame < 30; frame++) {
+        await new Promise(requestAnimationFrame);
+        if (!element.isConnected || position() !== before) return false;
+      }
+      return true;
+    });
+    return stayed && openRequests.size === 0;
+  }).toBe(true);
+};
+const moveTheMouseOnceOnto = async (page: Page, place: Locator) => {
+  const box = (await place.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+};
+
+// The other tests move the mouse again when nothing opens. This one must not: a user moves it once.
+test('ACT-005 the candidates and the box to claim show when the mouse comes to them for the first time', async ({ page }) => {
+  const openRequests = new Set<unknown>();
+  page.on('request', (request) => {
+    // the stream of the updates stays open as long as the page
+    if (!request.url().endsWith('/gui/api/v1/updates')) openRequests.add(request);
+  });
+  page.on('requestfinished', (request) => openRequests.delete(request));
+  page.on('requestfailed', (request) => openRequests.delete(request));
+  await answerTheCockpit(page, [task('t1'), task('t2', { candidateUsers: [berta] })]);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(2);
+
+  const candidates = rowOfTask(page, 't2').getByTestId('candidates-one');
+  await waitUntilSettled(candidates, openRequests);
+  await expect(page.getByTestId('candidate-list')).toHaveCount(0);
+  await moveTheMouseOnceOnto(page, candidates);
+  await expect(page.getByTestId('candidate-list')).toBeVisible();
+
+  const assignee = rowOfTask(page, 't1').locator('[data-column="assignee"]');
+  await expect(assignee.getByRole('checkbox')).toBeHidden();
+  await moveTheMouseOnceOnto(page, assignee);
+  await expect(assignee.getByRole('checkbox')).toBeVisible();
 });
 
 test('ACT-006 mark as read and mark as unread change the bold state of the row', async ({ page }) => {
