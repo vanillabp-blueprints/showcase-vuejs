@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue';
+import { readonly, ref, shallowRef } from 'vue';
 import { columnsOfWindow, type ModuleColumn } from './moduleColumns';
 import type { createModuleColumns } from './moduleColumnsOfList';
 
@@ -19,6 +19,7 @@ export const createShownColumns = ({ answers, failures }: ReturnType<typeof crea
   return {
     columnsOfModules,
     failedModules,
+    isHeld: readonly(isHeld),
     // From here on the header stays as it is, until the columns of the new rows are known.
     hold: () => { isHeld.value = true; },
     // A new sort, filter or search starts with the columns of its own rows.

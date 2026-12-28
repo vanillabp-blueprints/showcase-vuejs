@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { answerTheCockpit, rowsOf, task } from './cockpitAnswers';
 import { moduleIds, serveTheModules } from './modulesServed';
@@ -58,6 +58,49 @@ test('COL-001 the columns grow as pages load, and none goes away while the user 
   await scrollToRow(page, 0);
   await expect(rowsOf(page).first()).toBeVisible();
   for (const heading of ['Pick-up', 'Employee', 'Amount']) await expect(headerOf(page).filter({ hasText: heading })).toHaveCount(1);
+});
+
+test('COL-001 the list keeps its columns when the user acknowledges the changes', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await page.goto('/tasks');
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toBeVisible();
+  await scrollToRow(page, 100);
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(1);
+  await scrollToRow(page, 0);
+  await expect(rowsOf(page).first()).toBeVisible();
+  const before = await headings(page);
+
+  const loadedAgain = page.waitForResponse((answer) => isPageOfTasks(answer.request()));
+  await page.getByTestId('acknowledge').click();
+  await loadedAgain;
+  await expect(rowsOf(page).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await headings(page)).toEqual(before);
+});
+
+const isPageOfTasks = (request: Request) => /\/gui\/api\/v1\/usertask(\?.*)?$/.test(request.url()) && request.method() === 'POST';
+
+test('SRCH-011 a list which is sorted and loaded again at once asks no page without the timestamp of its first answer', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page).first()).toBeVisible();
+  // the other pages of the first window are there as well, so nothing else is asked for
+  await expect(page.getByTestId('loading-sign')).toHaveCount(0);
+
+  const hasTimestamp: boolean[] = [];
+  await page.route(/\/gui\/api\/v1\/usertask(\?.*)?$/, async (route) => {
+    if (!isPageOfTasks(route.request())) return route.fallback();
+    hasTimestamp.push(new URL(route.request().url()).searchParams.has('initialTimestamp'));
+    // the answer to the sort comes while the reload still waits for its own
+    await new Promise((later) => setTimeout(later, hasTimestamp.length === 1 ? 800 : 1500));
+    return route.fallback();
+  });
+  await page.getByTestId('task-header').locator('.sort-button').first().click();
+  await expect.poll(() => hasTimestamp.length, { intervals: [20] }).toBe(1);
+  await page.getByTestId('acknowledge').click();
+  await expect.poll(() => hasTimestamp.length).toBeGreaterThan(2);
+  // one first request of the sort and one of the reload
+  expect(hasTimestamp.filter((has) => !has)).toHaveLength(2);
 });
 
 test('COL-001 a new sort starts with the columns of its own rows', async ({ page }) => {

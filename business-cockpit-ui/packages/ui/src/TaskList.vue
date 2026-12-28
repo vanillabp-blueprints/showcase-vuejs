@@ -202,7 +202,7 @@ const reload = ref(0);
 // The columns of the modules; a module whose list part failed gets a column for its note.
 const moduleColumns = createModuleColumns(() => (isCaseList.value ? WORKFLOW_LIST : USER_TASK_LIST));
 const shownColumns = createShownColumns(moduleColumns);
-const { columnsOfModules, failedModules } = shownColumns;
+const { columnsOfModules, failedModules, isHeld } = shownColumns;
 watch(tasks, (rows) => rows.forEach(moduleColumns.ask));
 watch([tasks, () => moduleColumns.answers.size, () => moduleColumns.failures.size], () => shownColumns.follow(tasks.value));
 
@@ -215,6 +215,9 @@ const columnsOfTheWindowKnown = async () => {
 const longestWaitForColumns = 1000;
 const withinTheWaitForColumns = (known: Promise<void>) =>
   Promise.race([known, new Promise((resolve) => setTimeout(resolve, longestWaitForColumns))]);
+
+// The other list has other columns, so it opens hidden as the first one did.
+watch(() => props.screen, () => { isHidden.value = true; }, { flush: 'sync' });
 
 // What the user searched and sorted by names fields of the kind of rows; the other kind has others.
 watch(() => isCaseScreen(props.screen), () => {
@@ -236,19 +239,21 @@ watch(
     }
     const current = startLook(screen, filter, queries, sorted, previous === undefined || previous[4] === reloaded);
     firstLoadRunning.value = true;
-    if (previous === undefined || previous[0] !== screen) isHidden.value = true;
-    shownColumns.hold();
+    // A reload keeps its columns, because the user looks at the same list as before.
+    const keepsColumns = previous !== undefined && previous[4] !== reloaded && !isHeld.value;
+    if (!keepsColumns) shownColumns.hold();
     let refusal: unknown;
     const firstPage = pageOfRow(visibleRows.value.first);
     await loader.load(firstPage).catch((failure) => { refusal = failure; });
-    if (!refusal) await withinTheWaitForColumns(columnsOfTheWindowKnown());
-    if (current === look) {
-      firstLoadRunning.value = false;
-      shownColumns.startWith(tasks.value);
-      isHidden.value = false;
-    }
     // The user may have gone to the other list or filter while the answer was on its way.
     if (current !== look) return;
+    if (!keepsColumns) {
+      if (!refusal) await withinTheWaitForColumns(columnsOfTheWindowKnown());
+      if (current !== look) return;
+      shownColumns.startWith(tasks.value);
+    }
+    firstLoadRunning.value = false;
+    isHidden.value = false;
     // A sort the server refuses is told as the server says it; the list goes back to its default order.
     if (sorted && statusOfRefusal(refusal) === badRequest) {
       notice.value = textOfRefusal(refusal);
@@ -515,7 +520,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @reset="resetSearches"
   />
   <v-progress-linear v-if="firstLoadRunning" data-testid="loading-sign" indeterminate :aria-label="texts().loading" />
-  <v-table class="task-list" :class="{ hidden: isHidden, 'rows-hidden': firstLoadRunning }" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
+  <v-table class="task-list" :class="{ hidden: isHidden, 'rows-hidden': isHeld }" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
         <th v-for="column in columns" :key="column.path" :data-column="column.path" :style="resizeablePaths.includes(column.path) ? widthOf(column.path) : undefined" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
