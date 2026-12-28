@@ -24,8 +24,9 @@ import { chunksOf, countOfMarked, fitToPages, mergeLiveWindow, type ReportedChan
 import { UI_URI_TYPE_EXTERNAL, USER_TASK_LIST, WORKFLOW_LIST } from '@acme/bc-module-host';
 import { prepareRow, rowLoadsEsModules } from './rowParts';
 import { addressOfTask } from './taskAddress';
-import { columnsOfWindow, headingOf, valueAt, type ModuleColumn } from './moduleColumns';
+import { headingOf, valueAt, type ModuleColumn } from './moduleColumns';
 import { createModuleColumns } from './moduleColumnsOfList';
+import { createShownColumns } from './shownColumns';
 import PartNote from './PartNote.vue';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
 import { createColumnWidths, widthStyleOf } from './columnWidths';
@@ -54,6 +55,8 @@ const marks = ref<Record<string, RowMark>>({});
 // The rows the list holds are never more than the limit, however many the server counts.
 const listedRows = computed(() => listedRowsOf(total.value));
 const firstLoadRunning = ref(true);
+// A list which opens stays hidden until its columns are known, so no column moves under the eyes of the user.
+const isHidden = ref(true);
 const tasks = computed<UserTask[]>(() => Object.values(pages.value).flat());
 const loadFailed = ref(false);
 const primaryFilter = ref<PrimaryFilter>(defaultPrimaryFilterOf(props.screen));
@@ -196,6 +199,23 @@ const startLook = (screen: ListScreen, filter: PrimaryFilter, queries: SearchQue
 
 const reload = ref(0);
 
+// The columns of the modules; a module whose list part failed gets a column for its note.
+const moduleColumns = createModuleColumns(() => (isCaseList.value ? WORKFLOW_LIST : USER_TASK_LIST));
+const shownColumns = createShownColumns(moduleColumns);
+const { columnsOfModules, failedModules } = shownColumns;
+watch(tasks, (rows) => rows.forEach(moduleColumns.ask));
+watch([tasks, () => moduleColumns.answers.size, () => moduleColumns.failures.size], () => shownColumns.follow(tasks.value));
+
+// Every page of the first window is asked for before the list shows, because each may bring a column.
+const columnsOfTheWindowKnown = async () => {
+  await Promise.allSettled(windowPages().map((number) => loader.load(number)));
+  await Promise.all(tasks.value.map(moduleColumns.ask));
+};
+// A slow module must not hold the list back. Its columns come later then.
+const longestWaitForColumns = 1000;
+const withinTheWaitForColumns = (known: Promise<void>) =>
+  Promise.race([known, new Promise((resolve) => setTimeout(resolve, longestWaitForColumns))]);
+
 // What the user searched and sorted by names fields of the kind of rows; the other kind has others.
 watch(() => isCaseScreen(props.screen), () => {
   searches.value = noSearches();
@@ -216,10 +236,17 @@ watch(
     }
     const current = startLook(screen, filter, queries, sorted, previous === undefined || previous[4] === reloaded);
     firstLoadRunning.value = true;
+    if (previous === undefined || previous[0] !== screen) isHidden.value = true;
+    shownColumns.hold();
     let refusal: unknown;
     const firstPage = pageOfRow(visibleRows.value.first);
     await loader.load(firstPage).catch((failure) => { refusal = failure; });
-    if (current === look) firstLoadRunning.value = false;
+    if (!refusal) await withinTheWaitForColumns(columnsOfTheWindowKnown());
+    if (current === look) {
+      firstLoadRunning.value = false;
+      shownColumns.startWith(tasks.value);
+      isHidden.value = false;
+    }
     // The user may have gone to the other list or filter while the answer was on its way.
     if (current !== look) return;
     // A sort the server refuses is told as the server says it; the list goes back to its default order.
@@ -245,11 +272,6 @@ watch(() => drawnRows.value.map(taskAtRow), (rows) => rows.forEach((row) => row 
 const spaceAbove = computed(() => (drawnRows.value[0] ?? 0) * rowHeight);
 const spaceBelow = computed(() => (listedRows.value - (drawnRows.value.at(-1) ?? -1) - 1) * rowHeight);
 
-// The columns of the modules follow the rows of the window; a module whose list part failed keeps a column for its note.
-const moduleColumns = createModuleColumns(() => (isCaseList.value ? WORKFLOW_LIST : USER_TASK_LIST));
-watch(tasks, (rows) => rows.forEach(moduleColumns.ask), { immediate: true });
-const columnsOfModules = computed(() => columnsOfWindow(tasks.value.map((task) => moduleColumns.answers.get(task.id))));
-const failedModules = computed(() => [...moduleColumns.failures].filter(([id]) => tasks.value.some((task) => task.workflowModuleId === id)));
 const columnCount = computed(() => columns.value.length + columnsOfModules.value.length + failedModules.value.length);
 const valueCellsOf = (column: ModuleColumn) => tasks.value.map((task) => valueCellOf(valueAt(task, column.path), language.value, texts(), column.type));
 const fractionWidthsOf = computed(() => Object.fromEntries(columnsOfModules.value.map((column) => [column.path, fractionWidthOf(valueCellsOf(column))])));
@@ -493,7 +515,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @reset="resetSearches"
   />
   <v-progress-linear v-if="firstLoadRunning" data-testid="loading-sign" indeterminate :aria-label="texts().loading" />
-  <v-table class="task-list" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
+  <v-table class="task-list" :class="{ hidden: isHidden, 'rows-hidden': firstLoadRunning }" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
         <th v-for="column in columns" :key="column.path" :data-column="column.path" :style="resizeablePaths.includes(column.path) ? widthOf(column.path) : undefined" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
@@ -637,6 +659,9 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 .assignee { display: inline-flex; align-items: center; }
 .task-list :deep(thead th) .column-edge { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
 .sort-button { text-transform: none; letter-spacing: normal; font-weight: inherit; padding-inline: 4px; }
+.task-list.hidden { visibility: hidden; }
+/* The rows of a new sort or search show together with their columns. The old header stays alone before that. */
+.task-list.rows-hidden :deep(tbody) { visibility: hidden; }
 .claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
 .claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
 /* Every row is as high as rowHeight in taskWindow.ts says, so the scroll bar matches the rows. */

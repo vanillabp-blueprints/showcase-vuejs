@@ -11,12 +11,16 @@ type Row = Pick<UserTask, 'id' | 'workflowModuleId' | 'uiUriType'>;
 export const createModuleColumns = (listPart: () => keyof typeof EXPORT_NAMES) => {
   const answers = reactive(new Map<string, ModuleColumn[] | undefined>());
   const failures = reactive(new Map<string, { failure: unknown; times: number }>());
-  const asked = new Set<string>();
+  const asked = new Map<string, Promise<void>>();
   const failedBefore = new Map<string, number>();
 
-  const ask = async (row: Row) => {
-    if (!rowLoadsEsModules(row) || asked.has(row.id) || failures.has(row.workflowModuleId)) return;
-    asked.add(row.id);
+  // Resolves once the module has answered for the row or its list part has failed. A row is asked once.
+  const ask = (row: Row): Promise<void> => {
+    if (!rowLoadsEsModules(row) || failures.has(row.workflowModuleId)) return Promise.resolve();
+    if (!asked.has(row.id)) asked.set(row.id, answerFor(row));
+    return asked.get(row.id)!;
+  };
+  const answerFor = async (row: Row) => {
     try {
       answers.set(row.id, (await askRow(row, listPart(), row)) as ModuleColumn[] | undefined);
     } catch (failure) {
