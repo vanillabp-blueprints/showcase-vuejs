@@ -72,9 +72,11 @@ jobs:
       - run: npm ci
       # The checklist is compared with the reference of the skill which generated this cockpit,
       # at the commit which the file names.
+      # raw.githubusercontent.com sometimes answers 503 for a moment. curl tries again after 503,
+      # 429 and timeouts, so such a moment does not turn the run red.
       - name: Fetch the reference the checklist is compared with
         run: >-
-          curl -fsSL -o "${RUNNER_TEMP}/reference.md"
+          curl -fsSL --retry 5 --retry-delay 10 -o "${RUNNER_TEMP}/reference.md"
           "$(jq -r '"https://raw.githubusercontent.com/\(.repository)/\(.skillCommit)/\(.reference)"' scripts/behindTheReference.json)"
       - name: Check the texts
         run: npm run check:texts
