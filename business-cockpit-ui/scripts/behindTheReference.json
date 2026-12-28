@@ -1,7 +1,7 @@
 {
   "comment": "The showcase was generated against an older state of the reference checklist. This file names the state it is compared with and every item it is behind on. Take an item out when the showcase follows it. When 'skillCommit' moves, add what is new.",
   "repository": "vanillabp/skills",
-  "skillCommit": "407cfe09b60da110a33aacef839c364431f8aa4b",
+  "skillCommit": "44ba1bbd9bc35d90ba74d94c0ba1fe84c20d88c7",
   "reference": "skills/business-cockpit-creator/references/reference-1.0.0.md",
   "missing": [
     "AUTH-011",

@@ -11,7 +11,7 @@ export type PageLoaderParts<Row> = {
 
 export const createPageLoader = <Row>(parts: PageLoaderParts<Row>) => {
   let held: Record<number, Row[]> = {};
-  const onItsWay = new Set<number>();
+  const onItsWay = new Map<number, Promise<void>>();
   const queue: number[] = [];
   let scrollPause: ReturnType<typeof setTimeout> | undefined;
 
@@ -25,14 +25,14 @@ export const createPageLoader = <Row>(parts: PageLoaderParts<Row>) => {
     parts.onChange(held);
   };
 
-  const load = async (number: number): Promise<void> => {
-    if (isHeld(number) || isOnItsWay(number)) return;
-    onItsWay.add(number);
-    try {
-      await parts.fetchPage(number);
-    } finally {
-      onItsWay.delete(number);
+  // Resolves once the page is there, also when it was on its way before.
+  const load = (number: number): Promise<void> => {
+    if (isHeld(number)) return Promise.resolve();
+    if (!isOnItsWay(number)) {
+      const request = parts.fetchPage(number).finally(() => { if (onItsWay.get(number) === request) onItsWay.delete(number); });
+      onItsWay.set(number, request);
     }
+    return onItsWay.get(number)!;
   };
 
   const drainQueue = () => {

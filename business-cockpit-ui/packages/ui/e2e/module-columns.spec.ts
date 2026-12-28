@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { answerTheCockpit, rowsOf, task } from './cockpitAnswers';
 import { moduleIds, serveTheModules } from './modulesServed';
@@ -29,17 +29,19 @@ const answerUserTaskListWith = (page: Page, moduleId: string, columns: string) =
 const answerTwoHundredRows = async (page: Page) => {
   await answerTheCockpit(page, []);
   await serveTheModules(page, moduleIds);
-  const rowAt = (index: number) => (index < 60 ? taxi(`t${index}`) : index >= 140 ? loan(`t${index}`) : onboarding(`t${index}`));
+  await answerRowsOf(page, 200, (index) => (index < 60 ? taxi(`t${index}`) : index >= 140 ? loan(`t${index}`) : onboarding(`t${index}`)));
+};
+const answerRowsOf = async (page: Page, total: number, rowAt: (index: number) => object) => {
   await page.route(/\/gui\/api\/v1\/usertask(\?.*)?$/, (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     const asked = route.request().postDataJSON() as { pageNumber: number; pageSize: number };
     const first = asked.pageNumber * asked.pageSize;
-    const userTasks = Array.from({ length: Math.max(0, Math.min(asked.pageSize, 200 - first)) }, (_, index) => rowAt(first + index));
-    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: { number: asked.pageNumber, size: asked.pageSize, totalElements: 200, totalPages: 10 }, userTasks } });
+    const userTasks = Array.from({ length: Math.max(0, Math.min(asked.pageSize, total - first)) }, (_, index) => rowAt(first + index));
+    return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: { number: asked.pageNumber, size: asked.pageSize, totalElements: total, totalPages: Math.ceil(total / asked.pageSize) }, userTasks } });
   });
 };
 
-test('COL-001 the columns follow the loaded window: they grow as pages load and shrink as far pages are dropped', async ({ page }) => {
+test('COL-001 the columns follow the loaded window: they come and go with the kinds of rows in it', async ({ page }) => {
   await answerTwoHundredRows(page);
   await page.goto('/tasks');
   await expect(rowsOf(page).first()).toBeVisible();
@@ -58,6 +60,163 @@ test('COL-001 the columns follow the loaded window: they grow as pages load and 
   await scrollToRow(page, 0);
   await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
   await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(0);
+});
+
+test('COL-001 a column whose last row is gone goes when the user acknowledges the changes', async ({ page }) => {
+  const tasks = [taxi('a'), loan('b')];
+  await openTheCockpit(page, tasks);
+  await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(1);
+  tasks.pop();
+  await page.getByTestId('acknowledge').click();
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(0);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+});
+
+const isPageOfTasks = (request: Request) => /\/gui\/api\/v1\/usertask(\?.*)?$/.test(request.url()) && request.method() === 'POST';
+
+test('SRCH-011 a list which is sorted and loaded again at once asks no page without the timestamp of its first answer', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page).first()).toBeVisible();
+  // the other pages of the first window are there as well, so nothing else is asked for
+  await expect(page.getByTestId('loading-sign')).toHaveCount(0);
+
+  const hasTimestamp: boolean[] = [];
+  await page.route(/\/gui\/api\/v1\/usertask(\?.*)?$/, async (route) => {
+    if (!isPageOfTasks(route.request())) return route.fallback();
+    hasTimestamp.push(new URL(route.request().url()).searchParams.has('initialTimestamp'));
+    // the answer to the sort comes while the reload still waits for its own
+    await new Promise((later) => setTimeout(later, hasTimestamp.length === 1 ? 800 : 1500));
+    return route.fallback();
+  });
+  await page.getByTestId('task-header').locator('.sort-button').first().click();
+  await expect.poll(() => hasTimestamp.length, { intervals: [20] }).toBe(1);
+  await page.getByTestId('acknowledge').click();
+  await expect.poll(() => hasTimestamp.length).toBeGreaterThan(2);
+  // one first request of the sort and one of the reload
+  expect(hasTimestamp.filter((has) => !has)).toHaveLength(2);
+});
+
+test('COL-001 a new sort starts with the columns of its own rows', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await page.goto('/tasks');
+  await scrollToRow(page, 100);
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(1);
+
+  await page.getByTestId('task-header').locator('.sort-button').first().click();
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(0);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+});
+
+// Every place a column had in a frame in which the user could see a row.
+const watchThePlacesOfTheColumns = (page: Page, now = false) => (now ? page.evaluate(collectThePlaces) : page.addInitScript(collectThePlaces));
+const collectThePlaces = () => {
+  const seen: string[] = [];
+  Object.assign(window, { placesSeen: seen });
+  const look = () => {
+    const row = document.querySelector('[data-testid="task-row"]');
+    if (row && getComputedStyle(row).visibility === 'visible') {
+      const places = [...document.querySelectorAll('[data-testid="task-header"] th')].map((cell) => Math.round(cell.getBoundingClientRect().x)).join(' ');
+      if (seen.at(-1) !== places) seen.push(places);
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+};
+const placesSeen = (page: Page) => page.evaluate(() => (window as unknown as { placesSeen: string[] }).placesSeen);
+const answerTheModulesAfter = (page: Page, milliseconds: number) => page.route('**/wm/**', async (route) => {
+  await new Promise((later) => setTimeout(later, milliseconds));
+  await route.fallback();
+});
+
+test('COL-024 no column moves after the first row shows, though the modules answer late and the second page brings another kind', async ({ page }) => {
+  await watchThePlacesOfTheColumns(page);
+  await answerTheCockpit(page, []);
+  await serveTheModules(page, moduleIds);
+  await answerTheModulesAfter(page, 100);
+  await answerRowsOf(page, 200, (index) => (index < 20 ? taxi(`t${index}`) : onboarding(`t${index}`)));
+  await page.goto('/tasks');
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await placesSeen(page)).toHaveLength(1);
+});
+
+test('COL-024 the rows of a new sort show together with their columns, and the old header stays before that', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await page.goto('/tasks');
+  await expect(rowsOf(page).first()).toBeVisible();
+  await answerRowsOf(page, 200, (index) => loan(`s${index}`));
+  await answerTheModulesAfter(page, 100);
+  await watchThePlacesOfTheColumns(page, true);
+  await page.getByTestId('task-header').locator('.sort-button').first().click();
+
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+  await expect(rowsOf(page).first()).toBeVisible();
+  await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(0);
+  await page.waitForTimeout(500);
+  // the places before the click and those of the new rows
+  expect(await placesSeen(page)).toHaveLength(2);
+});
+
+test('COL-026 a jump to another kind of rows changes the columns in one step, though pages and modules answer late', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await answerTheModulesAfter(page, 100);
+  await page.goto('/tasks');
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await watchThePlacesOfTheColumns(page, true);
+  await page.route(/\/gui\/api\/v1\/usertask(\?.*)?$/, async (route) => {
+    await new Promise((later) => setTimeout(later, 150));
+    await route.fallback();
+  });
+
+  await scrollToRow(page, 100);
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect(await placesSeen(page)).toHaveLength(2);
+});
+
+test('COL-025 no column changes its width while the user scrolls through rows with short and long texts', async ({ page }) => {
+  const names = ['Anna Li', 'Maximiliane Oberhuber-Schmidt', 'Jo Day'];
+  await answerTheCockpit(page, []);
+  await serveTheModules(page, moduleIds);
+  await answerRowsOf(page, 400, (index) => ({ ...taxi(`t${index}`, { pickUp: names[index % 3] }), title: { en: names[Math.floor(index / 5) % 3] } }));
+  await page.goto('/tasks');
+  await expect(rowsOf(page).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await watchThePlacesOfTheColumns(page, true);
+  for (const row of [100, 250, 30]) {
+    await scrollToRow(page, row);
+    await page.waitForTimeout(600);
+  }
+  expect(await placesSeen(page)).toHaveLength(1);
+});
+
+test('COL-024 no column moves when the module of the rows is not registered', async ({ page }) => {
+  await watchThePlacesOfTheColumns(page);
+  await answerTheCockpit(page, [task('t1'), task('t2')]);
+  await serveTheModules(page, moduleIds);
+  // the server says a moment after the rows are there that it does not know the module
+  await page.route('**/gui/api/v1/workflow-module/*', async (route) => {
+    await new Promise((later) => setTimeout(later, 100));
+    await route.fallback();
+  });
+  await page.goto('/tasks');
+  await expect(page.getByTestId('part-note').first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await placesSeen(page)).toHaveLength(1);
+});
+
+test('COL-024 a module which does not answer holds the list back for a second and no longer', async ({ page }) => {
+  await answerTheCockpit(page, [taxi('t1')]);
+  await serveTheModules(page, moduleIds);
+  await page.route('**/wm/**', () => undefined);
+  await page.goto('/tasks');
+  await expect(page.getByTestId('loading-sign')).toBeVisible();
+  await expect(rowsOf(page).first()).toBeVisible({ timeout: 3000 });
+  await expect(page.getByTestId('loading-sign')).toHaveCount(0);
 });
 
 test('COL-003 a path shared by rows and modules appears once, with the title of the first row of the window that has it', async ({ page }) => {
