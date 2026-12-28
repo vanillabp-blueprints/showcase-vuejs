@@ -1,6 +1,6 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick } from './cockpitAnswers';
+import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick, waitForTheLastColumn } from './cockpitAnswers';
 
 const isBold = (row: ReturnType<typeof rowsOf>) => row.evaluate((element) => Number(getComputedStyle(element).fontWeight) >= 600);
 
@@ -100,6 +100,7 @@ test('ACT-005 the candidates and the box to claim show when the mouse comes to t
   await expect(rowsOf(page)).toHaveCount(2);
 
   const candidates = rowOfTask(page, 't2').getByTestId('candidates-one');
+  await waitForTheLastColumn(page);
   await waitUntilSettled(candidates, openRequests);
   await expect(page.getByTestId('candidate-list')).toHaveCount(0);
   await moveTheMouseOnceOnto(page, candidates);

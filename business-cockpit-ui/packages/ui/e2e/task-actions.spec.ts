@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick, hoverUntil } from './cockpitAnswers';
+import { answerTheCockpit, berta, carl, clara, rowOfTask, rowsOf, task, toolbarOf, hoverAndClick, hoverUntil, waitForTheLastColumn } from './cockpitAnswers';
 
 test('TL-029 the tools stand in a toolbar above the rows, always shown, those on the selection disabled without one', async ({ page }) => {
   await answerTheCockpit(page, [task('t1')]);
@@ -88,6 +88,7 @@ test('TL-030 the details of propose lie over the list and do not move it', async
   await expect(rowsOf(page)).toHaveCount(2);
   await rowOfTask(page, 't1').getByRole('checkbox').first().check();
 
+  await waitForTheLastColumn(page);
   const before = (await rowsOf(page).first().boundingBox())!;
   await toolbarOf(page).getByRole('button', { name: 'Propose', exact: true }).click();
   const details = page.getByTestId('propose-details');

@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { waitForTheLastColumn } from './cockpitAnswers';
 
 const clara = { id: 'clara.clerk', display: 'Clara Clerk', displayShort: 'C. Clerk', email: 'clara@acme.test', groups: [] };
 const berta = { id: 'berta.boss', display: 'Berta Boss', displayShort: 'B. Boss', email: 'berta@acme.test' };
@@ -151,6 +152,7 @@ test('TL-015 a task the current user has claimed shows a bar before the name and
   const other = rowsOf(page).nth(1).locator('[data-column="assignee"]');
   await expect(mine.getByTestId('claimed-bar')).toBeVisible();
   await expect(other.getByTestId('claimed-bar')).toBeHidden();
+  await waitForTheLastColumn(page);
   const nameOf = async (cell: typeof mine) => (await cell.getByTestId('assignee-name').boundingBox())!.x;
   expect(await nameOf(mine)).toBe(await nameOf(other));
 });
@@ -224,6 +226,7 @@ test('COL-017 a list wider than the window scrolls horizontally and the header s
   expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   const headerCell = page.locator('[data-testid="task-header"] [data-column="note"]');
   const rowCell = rowsOf(page).first().locator('[data-column="note"]');
+  await waitForTheLastColumn(page);
   const before = [(await headerCell.boundingBox())!.x, (await rowCell.boundingBox())!.x];
   await scroller.evaluate((element) => { element.scrollLeft = 120; });
   const after = [(await headerCell.boundingBox())!.x, (await rowCell.boundingBox())!.x];

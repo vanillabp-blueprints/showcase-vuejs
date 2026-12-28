@@ -68,8 +68,13 @@ export const rowsOf = (page: Page) => page.getByTestId('task-row');
 export const rowOfTask = (page: Page, id: string) => rowsOf(page).filter({ has: page.getByRole('link', { name: `Check ${id}`, exact: true }) });
 export const toolbarOf = (page: Page) => page.getByTestId('task-toolbar');
 
-// Moves the mouse over a place of the list until what it opens is there. The columns of a list may still move a little after its
-// rows have come. A place moved away from under the mouse opens nothing, and the mouse has to enter it again.
+// The workflow module of the tasks above is not registered. The list learns this shortly after its rows have come and adds a column
+// which says so, and that moves all other columns aside. A test which measures places in the list waits for this column first.
+export const waitForTheLastColumn = (page: Page): Promise<void> =>
+  expect(page.locator('[data-testid="task-header"] [data-failed-module]')).toBeAttached();
+
+// Moves the mouse over a place of the list until what it opens is there. The last column may still come and move the others aside.
+// A place moved away from under the mouse opens nothing, and the mouse has to enter it again.
 export const hoverUntil = (place: Locator, opened: Locator): Promise<void> =>
   expect(async () => {
     await place.page().mouse.move(0, 0);
