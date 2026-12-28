@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Request } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, type Request } from '@playwright/test';
 
 export const clara = { id: 'clara.clerk', display: 'Clara Clerk', displayShort: 'C. Clerk', email: 'clara@acme.test' };
 export const berta = { id: 'berta.boss', display: 'Berta Boss', displayShort: 'B. Boss', email: 'berta@acme.test' };
@@ -67,3 +67,26 @@ export const answerTheCockpit = async (page: Page | BrowserContext, tasks: objec
 export const rowsOf = (page: Page) => page.getByTestId('task-row');
 export const rowOfTask = (page: Page, id: string) => rowsOf(page).filter({ has: page.getByRole('link', { name: `Check ${id}`, exact: true }) });
 export const toolbarOf = (page: Page) => page.getByTestId('task-toolbar');
+
+// The workflow module of the tasks above is not registered. The list learns this shortly after its rows have come and adds a column
+// which says so, and that moves all other columns aside. A test which measures places in the list waits for this column first.
+export const waitForTheLastColumn = (page: Page): Promise<void> =>
+  expect(page.locator('[data-testid="task-header"] [data-failed-module]')).toBeAttached();
+
+// Moves the mouse over a place of the list until what it opens is there. The last column may still come and move the others aside.
+// A place moved away from under the mouse opens nothing, and the mouse has to enter it again.
+export const hoverUntil = (place: Locator, opened: Locator): Promise<void> =>
+  expect(async () => {
+    await place.page().mouse.move(0, 0);
+    await place.hover();
+    await expect(opened).toBeVisible({ timeout: 1000 });
+  }).toPass();
+
+// The same for something in the place which shows only under the mouse and is then clicked. A click which did not get through is
+// tried again with the mouse entering anew.
+export const hoverAndClick = (place: Locator, shown: Locator): Promise<void> =>
+  expect(async () => {
+    await place.page().mouse.move(0, 0);
+    await place.hover();
+    await shown.click({ timeout: 1000 });
+  }).toPass();

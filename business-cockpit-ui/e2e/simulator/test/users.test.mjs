@@ -5,9 +5,13 @@ import { test } from 'node:test';
 import yaml from 'js-yaml';
 import { defaultUsers } from '../src/simulator.ts';
 
-// The realm of the local Keycloak of the backend: one set of test users with the simulator.
+// The realm of the local Keycloak of the backend. It holds every user of the simulator.
 const realm = JSON.parse(readFileSync(new URL('../../../../business-cockpit-backend/keycloak/realm.json', import.meta.url), 'utf8'));
 const realmUsers = realm.users.filter((user) => !user.serviceAccountClientId);
+// The loan service (showcase-package) logs in at Keycloak and has groups of its own, and `john` has none there on purpose. The
+// blueprints know the same names with other groups, and the simulator serves the blueprints. So these users differ.
+const usersOfTheLoanService = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'grace', 'john', 'lea'];
+const isOfTheCockpit = ({ id }) => !usersOfTheLoanService.includes(id);
 const blueprints = process.env.BC_BLUEPRINTS ?? join(import.meta.dirname, '../../live/blueprints');
 
 const describeSimulatorUser = ({ id, email, firstName, lastName, groups }) => ({ id, email, firstName, lastName, groups: [...groups].sort() });
@@ -29,12 +33,19 @@ function simulatorFilesOf(folder) {
   });
 }
 
-test('the simulator and keycloak/realm.json offer the same users with the same names, e-mail addresses and groups', () => {
-  assert.deepEqual(realmUsers.map(describeRealmUser).sort(byId), defaultUsers.map(describeSimulatorUser).sort(byId));
+test('the simulator and keycloak/realm.json offer the users of the cockpit with the same names, e-mail addresses and groups', () => {
+  const ofTheRealm = realmUsers.map(describeRealmUser).filter(isOfTheCockpit).sort(byId);
+  assert.ok(ofTheRealm.length > 0);
+  assert.deepEqual(ofTheRealm, defaultUsers.map(describeSimulatorUser).filter(isOfTheCockpit).sort(byId));
 });
 
-test('the realm defines every group a user is in, and no other', () => {
-  const inUse = new Set(defaultUsers.flatMap((user) => user.groups));
+test('every user of the simulator can log in at Keycloak as well', () => {
+  const known = new Set(realmUsers.map((user) => user.username));
+  assert.deepEqual(defaultUsers.filter((user) => !known.has(user.id)).map((user) => user.id), []);
+});
+
+test('the realm defines every group a user of the realm or of the simulator is in, and no other', () => {
+  const inUse = new Set([...defaultUsers.flatMap((user) => user.groups), ...realmUsers.flatMap((user) => describeRealmUser(user).groups)]);
   assert.deepEqual(realm.groups.map((group) => group.name).sort(), [...inUse].sort());
   for (const group of realm.groups) assert.equal(group.path, `/${group.name}`);
 });

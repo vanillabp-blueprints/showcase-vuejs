@@ -1,0 +1,125 @@
+name: Build
+# Builds the cockpit and runs its tests, for every pull request and for main. The loan service in
+# showcase-package is not built here. Its integration tests need a running cockpit and a BPMS.
+"on":
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: build-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    # about three minutes. The tests start MongoDB, Keycloak and Mailpit in containers
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: 25
+          distribution: temurin
+      # Maven 3.9 and not the Maven of the runner image, see the action
+      - uses: vanillabp/maven-release-parent/.github/actions/use-maven@main
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ hashFiles('business-cockpit-backend/**/pom.xml') }}
+          restore-keys: maven-
+      - uses: vanillabp/maven-release-parent/.github/actions/forget-cached-snapshots@main
+      # every file of the local repository newer than this mark was fetched by this job
+      - uses: vanillabp/maven-release-parent/.github/actions/count-fetched-artifacts@main
+        with:
+          step: mark
+      # The types library of the user interface is in no registry yet, so the build reads it from
+      # the folder, see business-cockpit-backend/README.md.
+      - name: Build the backend and run its tests
+        working-directory: business-cockpit-backend
+        run: >-
+          mvn --batch-mode --no-transfer-progress verify
+          -Dbc-types.local="${GITHUB_WORKSPACE}/business-cockpit-ui/packages/bc-types"
+      - name: Upload the test reports of a failed build
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-reports
+          path: business-cockpit-backend/**/target/surefire-reports/**
+          retention-days: 7
+          if-no-files-found: ignore
+      # also after a failed build: a 429 of Maven Central is the case to measure
+      - name: Count what Maven fetched past the cache
+        if: always()
+        uses: vanillabp/maven-release-parent/.github/actions/count-fetched-artifacts@main
+        with:
+          step: report
+  user-interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: business-cockpit-ui
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: business-cockpit-ui/**/package-lock.json
+      - run: npm ci
+      # The checklist is compared with the reference of the skill which generated this cockpit,
+      # at the commit which the file names.
+      - name: Fetch the reference the checklist is compared with
+        run: >-
+          curl -fsSL -o "${RUNNER_TEMP}/reference.md"
+          "$(jq -r '"https://raw.githubusercontent.com/\(.repository)/\(.skillCommit)/\(.reference)"' scripts/behindTheReference.json)"
+      - name: Check the texts
+        run: npm run check:texts
+      - name: Build every package and the jars
+        run: npm run build
+      # after the build, because a test looks into the packages which would be published
+      - name: Run the unit tests
+        env:
+          BC_REFERENCE: "${{ runner.temp }}/reference.md"
+        run: npm test
+      - name: Build the modules which the browser tests load
+        run: npm run prepare:browser-tests
+      - name: Check these modules
+        run: npm run test:modules
+      - name: Read the version of Playwright
+        id: playwright
+        run: echo "version=$(jq -r '.devDependencies["@playwright/test"]' package.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      # The last project of the chain in playwright.config.ts depends on all the others, so naming
+      # it runs everything except the one test for Firefox.
+      - name: Run the browser tests
+        run: npx playwright test --project alone-paging
+      - name: Upload the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: business-cockpit-ui/test-results/**
+          retention-days: 7
+          if-no-files-found: ignore
+  # One name which stays while the jobs above change, for the ruleset of main.
+  build-verified:
+    if: always()
+    needs: [backend, user-interface]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every build succeeded
+        env:
+          BACKEND: "${{ needs.backend.result }}"
+          USER_INTERFACE: "${{ needs.user-interface.result }}"
+        run: |
+          echo "backend: ${BACKEND}, user interface: ${USER_INTERFACE}"
+          [ "${BACKEND}" = success ] && [ "${USER_INTERFACE}" = success ]

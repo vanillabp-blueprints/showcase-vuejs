@@ -2,13 +2,13 @@ package com.acme.cockpit.modules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.acme.cockpit.BrowserCookies;
 import com.acme.cockpit.CockpitApplication;
 import com.sun.net.httpserver.HttpServer;
 import io.vanillabp.cockpit.bpms.api.v1_1.RegisterWorkflowModuleEvent;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.CookieManager;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -55,7 +55,7 @@ class WorkflowModulesProxyTest {
 
     private static final String MANIFEST = "{\"manifestVersion\":1,\"entries\":{}}";
 
-    private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.0.4").withReplicaSet();
+    private static final MongoDBContainer MONGODB = new MongoDBContainer("mongo:8.2.12").withReplicaSet();
 
     private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
         .withCopyFileToContainer(
@@ -189,7 +189,7 @@ class WorkflowModulesProxyTest {
     private final class Browser {
 
         private final HttpClient client = HttpClient.newBuilder()
-            .cookieHandler(new CookieManager())
+            .cookieHandler(new BrowserCookies())
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 

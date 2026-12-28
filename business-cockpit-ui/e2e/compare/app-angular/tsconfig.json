@@ -3,7 +3,13 @@
   "compilerOptions": {
     "rootDir": "../../..",
     "outDir": "../dist-app-angular",
-    "paths": { "@acme/bc-dev-shell-angular": ["../../../packages/bc-dev-shell-angular/src/index.ts"] }
+    // The test module has an Angular of its own in its node_modules. One app needs one Angular, or its parts stay empty.
+    "paths": {
+      "@acme/bc-dev-shell-angular": ["../../../packages/bc-dev-shell-angular/src/index.ts"],
+      "@angular/*": ["../../../node_modules/@angular/*"],
+      "rxjs": ["../../../node_modules/rxjs"],
+      "rxjs/*": ["../../../node_modules/rxjs/*"]
+    }
   },
   "files": ["main.ts"],
   "include": ["../../modules/angular-module/src/**/*.ts"],

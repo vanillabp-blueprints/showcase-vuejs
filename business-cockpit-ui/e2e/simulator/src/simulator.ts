@@ -52,9 +52,9 @@ const loginCookieName = 'bc';
 const secretOfToken = 'dev-shell-simulator-secret';
 
 /**
- * The users of the dev shell. keycloak/realm.json of the backend offers the same users, groups and passwords
- * (the password equals the id), and a test compares both. They include the users which the blueprints name in their
- * dev-shell-simulator.yaml files; a user of two blueprints has the groups of both.
+ * The users of the dev shell. They include the users which the blueprints name in their dev-shell-simulator.yaml files; a
+ * user of two blueprints has the groups of both. keycloak/realm.json of the backend has every one of them (the password
+ * equals the id), and a test compares both. The users of the loan service have other groups there, see that test.
  */
 export const defaultUsers: PretendUser[] = [
   { id: 'john', email: 'john@doe.com', firstName: 'John', lastName: 'Doe', groups: ['ADMIN', 'RISK_ASSESSMENT', 'CUSTOMER_SERVICE'] },

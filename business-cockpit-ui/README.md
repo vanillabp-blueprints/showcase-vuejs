@@ -29,7 +29,10 @@ They build this repository (`npm ci`, `npm run build`) and run [the nginx image]
 
 - `npm ci` installs the packages.
 - `npm run build` fetches the OpenAPI files, generates the clients, builds every package and the jars.
-- `npm test` runs the unit tests of the scripts, the user interface and the simulator.
+- `npm test` runs the unit tests of the scripts, the user interface and the simulator. It needs the build. Two tests
+  compare `CHECKLIST.md` with the reference of the skill `business-cockpit-creator`. They run when `BC_REFERENCE` names
+  a copy of it. `scripts/behindTheReference.json` says from which commit of
+  [vanillabp/skills](https://github.com/vanillabp/skills), and lists what this cockpit is behind on.
 
 ## Publish
 
@@ -93,11 +96,12 @@ Open the address of the backend, not the one of the image.
 
 ## End-to-end tests
 
+- `npm run prepare:browser-tests` builds the test modules the browser tests load, and the conformance test of the
+  module kit. Run it after `npm run build`, and again after a change of a test module.
 - `npx playwright test` runs the suite against the simulator in `e2e/simulator`; it starts the dev
   servers it needs. Install the browsers once with `npx playwright install`.
 - `BC_LIVE=1 npx playwright test --project live` runs the conformance test of the module kit against the real
   backend. It needs Docker, Java 25 and the built backend (`mvn verify` in `business-cockpit-backend`, with the
   `-Dbc-types.local` property its README names). The test starts `docker compose`, the backend with the profile
   `local`, the nginx image and `e2e/conformance/dist/serve.mjs`, registers the modules at the BPMS API, logs in
-  as `clerk` at Keycloak and stops everything afterwards. The conformance modules are built by the project
-  `conformance` once (`npx playwright test --project conformance`).
+  as `clerk` at Keycloak and stops everything afterwards.

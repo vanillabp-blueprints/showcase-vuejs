@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { answerTheCockpit, berta, rowOfTask, rowsOf, task, toolbarOf } from './cockpitAnswers';
+import { answerTheCockpit, berta, rowOfTask, rowsOf, task, toolbarOf, hoverUntil } from './cockpitAnswers';
 
 const suspendedAt = '2026-01-02T08:00:00Z';
 
@@ -24,9 +24,9 @@ test('ACT-016 a suspended task takes no claim, unclaim, propose or remove candid
   const row = rowOfTask(page, 'paused');
 
   const cell = row.locator('[data-column="assignee"]');
-  await cell.hover();
+  await hoverUntil(cell, cell.getByRole('checkbox'));
   await expect(cell.getByRole('checkbox')).toBeDisabled();
-  await row.getByTestId('candidates-one').hover();
+  await hoverUntil(row.getByTestId('candidates-one'), page.getByTestId('candidate-list'));
   await expect(page.getByTestId('candidate-list').getByRole('button', { name: 'Remove B. Boss' })).toBeDisabled();
   await row.locator('[data-column="note"]').click();
   await expect(row.getByTestId('note-input')).toBeVisible();
@@ -50,7 +50,7 @@ test('ACT-017 a suspended task activated again takes actions again, without a re
   await page.goto('/tasks');
   await expect(rowsOf(page)).toHaveCount(1);
   const cell = rowOfTask(page, 'paused').locator('[data-column="assignee"]');
-  await cell.hover();
+  await hoverUntil(cell, cell.getByRole('checkbox'));
   await expect(cell.getByRole('checkbox')).toBeDisabled();
 
   // The server holds the task activated again for the single read and for the list alike.
@@ -58,7 +58,7 @@ test('ACT-017 a suspended task activated again takes actions again, without a re
   deliver('paused');
 
   await expect(rowOfTask(page, 'paused')).toHaveClass(/state-active/);
-  await cell.hover();
+  await hoverUntil(cell, cell.getByRole('checkbox'));
   await expect(cell.getByRole('checkbox')).toBeEnabled();
   await rowOfTask(page, 'paused').getByRole('checkbox').first().check();
   await expect(toolbarOf(page).getByRole('button', { name: 'Claim', exact: true })).toBeEnabled();

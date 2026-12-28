@@ -1,6 +1,5 @@
 name: Checks
-# Checks which need a checkout and nothing else. The builds of this repository (Maven and npm)
-# run on the machines of the developers; see the README files.
+# Checks which need a checkout and nothing else. build.yaml builds the cockpit and runs its tests.
 "on":
   push:
     branches:

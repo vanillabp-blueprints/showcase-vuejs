@@ -250,7 +250,7 @@ test('WL-014 the case list is the list component of the tasks: one component, wi
     const request = route.request().postDataJSON() as (typeof asked)[number];
     asked.push(request);
     const first = request.pageNumber * request.pageSize;
-    const shown = Array.from({ length: Math.max(0, Math.min(request.pageSize, 500 - first)) }, (_, index) => aCase(`c${first + index}`));
+    const shown = Array.from({ length: Math.max(0, Math.min(request.pageSize, 500 - first)) }, (_, index) => aCase(`${request.sort === 'businessId' ? 'sorted' : 'c'}${first + index}`));
     return route.fulfill({ json: { serverTimestamp: '2026-01-01T00:00:00Z', page: { number: request.pageNumber, size: request.pageSize, totalElements: 500, totalPages: 25 }, workflows: shown } });
   });
   await page.goto('/workflows');
@@ -265,6 +265,8 @@ test('WL-014 the case list is the list component of the tasks: one component, wi
 
   await page.locator('th[data-column="businessId"]').getByRole('button', { name: 'Business ID', exact: true }).click();
   await expect.poll(() => asked.at(-1)?.sort).toBe('businessId');
+  // A sorted list starts at its top again, so the test scrolls only once the sorted rows are there.
+  await expect(rows(page).first()).toContainText('sorted0');
 
   await page.locator('.v-table__wrapper').evaluate((wrapper) => { wrapper.scrollTop = 400 * 48; });
   await expect.poll(() => asked.some((one) => one.pageNumber >= 19)).toBe(true);
