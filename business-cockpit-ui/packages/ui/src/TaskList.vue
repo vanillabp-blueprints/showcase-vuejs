@@ -27,6 +27,7 @@ import { addressOfTask } from './taskAddress';
 import { headingOf, valueAt, type ModuleColumn } from './moduleColumns';
 import { createModuleColumns } from './moduleColumnsOfList';
 import { createShownColumns } from './shownColumns';
+import { createSteadyWidths } from './steadyWidths';
 import PartNote from './PartNote.vue';
 import { canBeTriedAgain, needsReload, noteOfFailure } from './partFailure';
 import { createColumnWidths, widthStyleOf } from './columnWidths';
@@ -107,10 +108,12 @@ const pauseOfScrolling = 100;
 
 const scrollTop = ref(0);
 const areaHeight = ref(0);
+const areaWidth = ref(0);
 const area = (): HTMLElement | null => document.querySelector('.task-list .v-table__wrapper');
 const measureArea = () => {
   scrollTop.value = area()?.scrollTop ?? 0;
   areaHeight.value = area()?.clientHeight ?? 0;
+  areaWidth.value = area()?.clientWidth ?? 0;
 };
 const visibleRows = computed(() => visibleRowsOf(scrollTop.value, areaHeight.value, listedRows.value));
 const windowPages = () => windowOf(visibleRows.value, listedRows.value);
@@ -162,6 +165,7 @@ const whenScrolled = () => {
   measureArea();
   dropFarPages();
   loader.scrolled();
+  settleAfterPause();
 };
 
 let stopWatchingArea: (() => void) | undefined;
@@ -201,12 +205,13 @@ const reload = ref(0);
 
 // The columns of the modules; a module whose list part failed gets a column for its note.
 const moduleColumns = createModuleColumns(() => (isCaseList.value ? WORKFLOW_LIST : USER_TASK_LIST));
-const shownColumns = createShownColumns(moduleColumns);
-const { columnsOfModules, failedModules, isHeld } = shownColumns;
-watch(tasks, (rows) => rows.forEach(moduleColumns.ask));
-watch([tasks, () => moduleColumns.answers.size, () => moduleColumns.failures.size], () => shownColumns.follow(tasks.value));
+const { columnsOfModules, failedModules, waitsForRows, showColumnsOf } = createShownColumns(moduleColumns);
+const headerCells = (): HTMLElement[] => [...(area()?.querySelectorAll<HTMLElement>('thead th') ?? [])];
+const isResizeable = (path: string): boolean =>
+  resizeablePaths.includes(path) || columnsOfModules.value.some((column) => column.path === path && !!column.resizeable);
+const steadyWidths = createSteadyWidths(headerCells, (path) => (isResizeable(path) ? columnWidths.widthOf(path) : undefined));
 
-// Every page of the first window is asked for before the list shows, because each may bring a column.
+// Every page of the window is asked for, because each may bring a column.
 const columnsOfTheWindowKnown = async () => {
   await Promise.allSettled(windowPages().map((number) => loader.load(number)));
   await Promise.all(tasks.value.map(moduleColumns.ask));
@@ -215,6 +220,27 @@ const columnsOfTheWindowKnown = async () => {
 const longestWaitForColumns = 1000;
 const withinTheWaitForColumns = (known: Promise<void>) =>
   Promise.race([known, new Promise((resolve) => setTimeout(resolve, longestWaitForColumns))]);
+
+const settle = () => steadyWidths.settle(() => showColumnsOf(tasks.value));
+// While the user scrolls the header stays as it is. Once the scrolling pauses and the modules of the rows have answered,
+// the columns which are of no use any more go and the new ones come, in one step.
+let settling: ReturnType<typeof setTimeout> | undefined;
+const settleAfterPause = () => {
+  clearTimeout(settling);
+  if (waitsForRows.value) return;
+  const current = look;
+  const attempt = setTimeout(async () => {
+    await withinTheWaitForColumns(columnsOfTheWindowKnown());
+    // Without a row the list has nothing to say about its columns; the next page starts this again.
+    const hasRows = tasks.value.length > 0 || total.value === 0;
+    if (current === look && attempt === settling && !waitsForRows.value && hasRows) await settle();
+  }, pauseOfScrolling);
+  settling = attempt;
+};
+watch(tasks, (rows) => rows.forEach(moduleColumns.ask));
+watch([tasks, () => moduleColumns.answers.size, () => moduleColumns.failures.size, language], settleAfterPause);
+watch(areaWidth, () => { steadyWidths.forget(); settleAfterPause(); });
+onBeforeUnmount(() => clearTimeout(settling));
 
 // The other list has other columns, so it opens hidden as the first one did.
 watch(() => props.screen, () => { isHidden.value = true; }, { flush: 'sync' });
@@ -239,19 +265,17 @@ watch(
     }
     const current = startLook(screen, filter, queries, sorted, previous === undefined || previous[4] === reloaded);
     firstLoadRunning.value = true;
-    // A reload keeps its columns, because the user looks at the same list as before.
-    const keepsColumns = previous !== undefined && previous[4] !== reloaded && !isHeld.value;
-    if (!keepsColumns) shownColumns.hold();
+    waitsForRows.value = true;
     let refusal: unknown;
     const firstPage = pageOfRow(visibleRows.value.first);
     await loader.load(firstPage).catch((failure) => { refusal = failure; });
     // The user may have gone to the other list or filter while the answer was on its way.
     if (current !== look) return;
-    if (!keepsColumns) {
-      if (!refusal) await withinTheWaitForColumns(columnsOfTheWindowKnown());
-      if (current !== look) return;
-      shownColumns.startWith(tasks.value);
-    }
+    if (!refusal) await withinTheWaitForColumns(columnsOfTheWindowKnown());
+    if (current !== look) return;
+    await settle();
+    if (current !== look) return;
+    waitsForRows.value = false;
     firstLoadRunning.value = false;
     isHidden.value = false;
     // A sort the server refuses is told as the server says it; the list goes back to its default order.
@@ -520,21 +544,21 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
     @reset="resetSearches"
   />
   <v-progress-linear v-if="firstLoadRunning" data-testid="loading-sign" indeterminate :aria-label="texts().loading" />
-  <v-table class="task-list" :class="{ hidden: isHidden, 'rows-hidden': isHeld }" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
+  <v-table class="task-list" :class="{ hidden: isHidden, 'rows-hidden': waitsForRows, 'widths-kept': steadyWidths.isKept.value }" :style="{ '--table-width': steadyWidths.tableWidth.value }" density="compact" :aria-label="isCaseList ? texts().caseListLabel : texts().taskListLabel">
     <thead>
       <tr data-testid="task-header">
-        <th v-for="column in columns" :key="column.path" :data-column="column.path" :style="resizeablePaths.includes(column.path) ? widthOf(column.path) : undefined" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
+        <th v-for="column in columns" :key="column.path" :data-column="column.path" :style="[resizeablePaths.includes(column.path) ? widthOf(column.path) : undefined, steadyWidths.styleOf(column.path)]" :aria-sort="column.sortable ? sortMarkOf(column) : undefined">
           <v-icon v-if="column.path === 'candidateUsers'" :icon="mdiAccountMultiple" :aria-label="texts()[column.heading!]" />
           <v-btn v-else-if="column.sortable" class="sort-button" variant="text" size="small" :append-icon="sortIconOf(sortMarkOf(column))" @click="sortBy(column)">{{ texts()[column.heading!] }}</v-btn>
           <template v-else-if="column.heading">{{ texts()[column.heading] }}</template>
           <ColumnFilter v-if="column.filterable" :term="termOf(column)" @filter="filterBy(column, $event)" />
           <span v-if="resizeablePaths.includes(column.path)" class="column-edge" @pointerdown.prevent="startResize(column.path, $event)" />
         </th>
-        <th v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :style="column.resizeable ? widthOf(column.path, column.width) : widthStyleOf(undefined, column.width)">
+        <th v-for="column in columnsOfModules" :key="column.path" :data-module-column="column.path" :style="[column.resizeable ? widthOf(column.path, column.width) : widthStyleOf(undefined, column.width), steadyWidths.styleOf(column.path)]">
           {{ headingOf(column, language) }}
           <span v-if="column.resizeable" class="column-edge" @pointerdown.prevent="startResize(column.path, $event)" />
         </th>
-        <th v-for="[id] in failedModules" :key="id" :data-failed-module="id" />
+        <th v-for="[id] in failedModules" :key="id" :data-failed-module="id" :style="steadyWidths.styleOf(id)" />
       </tr>
     </thead>
     <tbody @mouseover="showFullValueIfCut">
@@ -667,6 +691,7 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 .task-list.hidden { visibility: hidden; }
 /* The rows of a new sort or search show together with their columns. The old header stays alone before that. */
 .task-list.rows-hidden :deep(tbody) { visibility: hidden; }
+.task-list.widths-kept :deep(table) { table-layout: fixed; width: var(--table-width); }
 .claimed-slot { display: inline-block; width: 6px; margin-right: 4px; align-self: stretch; }
 .claimed-bar { display: block; width: 3px; height: 100%; min-height: 1.2em; background: var(--accent-graphic); }
 /* Every row is as high as rowHeight in taskWindow.ts says, so the scroll bar matches the rows. */

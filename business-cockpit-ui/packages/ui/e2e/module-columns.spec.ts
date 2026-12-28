@@ -41,7 +41,7 @@ const answerRowsOf = async (page: Page, total: number, rowAt: (index: number) =>
   });
 };
 
-test('COL-001 the columns grow as pages load, and none goes away while the user scrolls', async ({ page }) => {
+test('COL-001 the columns follow the loaded window: they come and go with the kinds of rows in it', async ({ page }) => {
   await answerTwoHundredRows(page);
   await page.goto('/tasks');
   await expect(rowsOf(page).first()).toBeVisible();
@@ -51,31 +51,26 @@ test('COL-001 the columns grow as pages load, and none goes away while the user 
 
   await scrollToRow(page, 100);
   await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(1);
-  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(0);
 
   await scrollToRow(page, 190);
   await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(0);
+
   await scrollToRow(page, 0);
-  await expect(rowsOf(page).first()).toBeVisible();
-  for (const heading of ['Pick-up', 'Employee', 'Amount']) await expect(headerOf(page).filter({ hasText: heading })).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(0);
 });
 
-test('COL-001 the list keeps its columns when the user acknowledges the changes', async ({ page }) => {
-  await answerTwoHundredRows(page);
-  await page.goto('/tasks');
-  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toBeVisible();
-  await scrollToRow(page, 100);
-  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(1);
-  await scrollToRow(page, 0);
-  await expect(rowsOf(page).first()).toBeVisible();
-  const before = await headings(page);
-
-  const loadedAgain = page.waitForResponse((answer) => isPageOfTasks(answer.request()));
+test('COL-001 a column whose last row is gone goes when the user acknowledges the changes', async ({ page }) => {
+  const tasks = [taxi('a'), loan('b')];
+  await openTheCockpit(page, tasks);
+  await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(1);
+  tasks.pop();
   await page.getByTestId('acknowledge').click();
-  await loadedAgain;
-  await expect(rowsOf(page).first()).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(await headings(page)).toEqual(before);
+  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(headerOf(page).filter({ hasText: 'Amount' })).toHaveCount(0);
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toHaveCount(1);
 });
 
 const isPageOfTasks = (request: Request) => /\/gui\/api\/v1\/usertask(\?.*)?$/.test(request.url()) && request.method() === 'POST';
@@ -163,6 +158,40 @@ test('COL-024 the rows of a new sort show together with their columns, and the o
   await page.waitForTimeout(500);
   // the places before the click and those of the new rows
   expect(await placesSeen(page)).toHaveLength(2);
+});
+
+test('COL-025 a jump to another kind of rows changes the columns in one step, though pages and modules answer late', async ({ page }) => {
+  await answerTwoHundredRows(page);
+  await answerTheModulesAfter(page, 100);
+  await page.goto('/tasks');
+  await expect(headerOf(page).filter({ hasText: 'Pick-up' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await watchThePlacesOfTheColumns(page, true);
+  await page.route(/\/gui\/api\/v1\/usertask(\?.*)?$/, async (route) => {
+    await new Promise((later) => setTimeout(later, 150));
+    await route.fallback();
+  });
+
+  await scrollToRow(page, 100);
+  await expect(headerOf(page).filter({ hasText: 'Employee' })).toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect(await placesSeen(page)).toHaveLength(2);
+});
+
+test('COL-025 no column changes its width while the user scrolls through rows with short and long texts', async ({ page }) => {
+  const names = ['Anna Li', 'Maximiliane Oberhuber-Schmidt', 'Jo Day'];
+  await answerTheCockpit(page, []);
+  await serveTheModules(page, moduleIds);
+  await answerRowsOf(page, 400, (index) => ({ ...taxi(`t${index}`, { pickUp: names[index % 3] }), title: { en: names[Math.floor(index / 5) % 3] } }));
+  await page.goto('/tasks');
+  await expect(rowsOf(page).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  await watchThePlacesOfTheColumns(page, true);
+  for (const row of [100, 250, 30]) {
+    await scrollToRow(page, row);
+    await page.waitForTimeout(600);
+  }
+  expect(await placesSeen(page)).toHaveLength(1);
 });
 
 test('COL-024 no column moves when the module of the rows is not registered', async ({ page }) => {
