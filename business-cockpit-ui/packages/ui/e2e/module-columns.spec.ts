@@ -160,7 +160,7 @@ test('COL-024 the rows of a new sort show together with their columns, and the o
   expect(await placesSeen(page)).toHaveLength(2);
 });
 
-test('COL-025 a jump to another kind of rows changes the columns in one step, though pages and modules answer late', async ({ page }) => {
+test('COL-026 a jump to another kind of rows changes the columns in one step, though pages and modules answer late', async ({ page }) => {
   await answerTwoHundredRows(page);
   await answerTheModulesAfter(page, 100);
   await page.goto('/tasks');
