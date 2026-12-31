@@ -1,0 +1,19 @@
+# The local npm registry. Anybody may publish to it, so it is for a developer's machine only.
+storage: /verdaccio/storage
+uplinks:
+  npmjs:
+    url: https://registry.npmjs.org/
+packages:
+  # No proxy: a package of the same name on npmjs.com must never mix with ours. Without the line
+  # "unpublish", whoever may publish could also unpublish. The group nobody has no member.
+  '@acme/*':
+    access: $all
+    publish: $all
+    unpublish: nobody
+  '**':
+    access: $all
+    proxy: npmjs
+log:
+  type: stdout
+  format: pretty
+  level: warn

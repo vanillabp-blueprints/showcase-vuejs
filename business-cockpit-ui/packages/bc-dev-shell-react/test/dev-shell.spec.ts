@@ -113,11 +113,11 @@ test('DS-006 a toast of showNotification is shown in its level, and a sticky one
   await page.goto('/tasks/task-review');
   await page.getByTestId('notify').click();
   await page.getByTestId('notify-sticky').click();
-  const saved = page.locator('.dev-shell-toast', { hasText: 'Saved' });
-  const sticky = page.locator('.dev-shell-toast', { hasText: 'Look here' });
+  const saved = page.locator('.MuiAlert-root', { hasText: 'Saved' });
+  const sticky = page.locator('.MuiAlert-root', { hasText: 'Look here' });
   await expect(saved).toBeVisible();
-  await expect(saved).toHaveAttribute('data-level', 'success');
-  await expect(sticky).toHaveAttribute('data-level', 'warning');
+  await expect(saved).toHaveClass(/MuiAlert-colorSuccess/);
+  await expect(sticky).toHaveClass(/MuiAlert-colorWarning/);
   await page.clock.fastForward(10_000);
   await expect(saved).toHaveCount(0);
   await expect(sticky).toBeVisible();
@@ -130,13 +130,54 @@ test('DS-027 openDialog shows the component of its element in a modal dialog, cl
   await page.getByTestId('open-dialog').click();
   const dialog = page.getByTestId('part-dialog');
   await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate((element) => (element as HTMLDialogElement).matches(':modal'))).toBe(true);
+  await expect(dialog.locator('.MuiDialog-paper')).toHaveAttribute('aria-modal', 'true');
   await expect(dialog.locator('test-module-review--confirm--dialog')).toHaveCount(1);
   expect(await dialog.locator('test-module-review--confirm--dialog').evaluate((element) => element.shadowRoot?.textContent)).toContain('Sign it?');
+  // The dialog waits for the answer of the part, so the Escape key does not close it.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
   // A modal dialog takes the clicks away from the page below it.
   await expect(page.getByTestId('form-heading').click({ trial: true, timeout: 500 })).rejects.toThrow();
   await dialog.locator('test-module-review--confirm--dialog').getByTestId('dialog-yes').click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('outcome')).toHaveText('done yes');
+});
+
+test('DS-005 DS-027 in the dark look the controls of the browser are dark and the dialog has the surface of the theme, as in the cockpit', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('open-dialog').click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+  const surface = page.locator('.MuiDialog-paper');
+  await expect(surface).toHaveCSS('background-color', 'rgb(33, 22, 8)');
+  await expect(surface).toHaveCSS('background-image', 'none');
+});
+
+test('DS-027 a toast above an open dialog leaves its web component where it is, with what the user has typed', async ({ page }) => {
+  // A web component which is moved in the page is disconnected and connected again, and may lose what it holds.
+  await page.addInitScript(() => {
+    const counted = window as unknown as { connected: Record<string, number> };
+    counted.connected = {};
+    const define = customElements.define.bind(customElements);
+    customElements.define = (name, element, options) => {
+      const connectedCallback = element.prototype.connectedCallback;
+      element.prototype.connectedCallback = function () {
+        counted.connected[name] = (counted.connected[name] ?? 0) + 1;
+        connectedCallback?.call(this);
+      };
+      define(name, element, options);
+    };
+  });
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('open-dialog').click();
+  await page.getByTestId('dialog-remark').fill('half a sentence');
+
+  await page.getByTestId('dialog-notify').click();
+  await expect(page.locator('.MuiAlert-root', { hasText: 'Checked' })).toBeVisible();
+
+  await expect(page.getByTestId('dialog-remark')).toHaveValue('half a sentence');
+  expect(await page.evaluate(() => (window as unknown as { connected: Record<string, number> }).connected['test-module-review--confirm--dialog'])).toBe(1);
+  await page.getByTestId('dialog-yes').click();
   await expect(page.getByTestId('outcome')).toHaveText('done yes');
 });
 
@@ -151,7 +192,7 @@ test('DS-007 the developer chooses the language, and the part gets it', async ({
 test('DS-008 a function the simulator does not answer says so in a toast and still resolves', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await page.getByTestId('claim').click();
-  await expect(page.locator('.dev-shell-toast', { hasText: 'The simulator does not answer "userTask.claim"' })).toBeVisible();
+  await expect(page.locator('.MuiAlert-root', { hasText: 'The simulator does not answer "userTask.claim"' })).toBeVisible();
   await expect(page.getByTestId('outcome')).toHaveText('done undefined');
 });
 
@@ -159,7 +200,7 @@ test('DS-008 an action the dev shell does not know is refused with its name, and
   await page.goto('/tasks/task-review');
   await page.getByTestId('unknown').click();
   await expect(page.getByTestId('outcome')).toHaveText('The dev shell does not do the action "cockpit.somethingElse".');
-  await expect(page.locator('.dev-shell-toast', { hasText: 'cockpit.somethingElse' })).toBeVisible();
+  await expect(page.locator('.MuiAlert-root', { hasText: 'cockpit.somethingElse' })).toBeVisible();
 });
 
 test('DS-009 getUserTasks returns the user tasks of the case, from the simulator', async ({ page }) => {
@@ -233,7 +274,7 @@ test('DS-013 the header of the module is tried in the header of the dev shell', 
   await chooseUser(page, 'jane');
   await expect(button.getByTestId('header-button')).toHaveText('Hello jane');
   await button.getByTestId('header-button').click();
-  await expect(page.locator('.dev-shell-toast', { hasText: 'Header button clicked' })).toBeVisible();
+  await expect(page.locator('.MuiAlert-root', { hasText: 'Header button clicked' })).toBeVisible();
 });
 
 test('DS-011 a simulator which answers 200 without a body when nobody is signed in works too', async ({ page }) => {
@@ -377,28 +418,41 @@ test('DS-023 the settings service of the dev shell keeps the settings in memory 
 
 test('DS-024 the start page lists the workflow modules the chosen user sees, and asks again after every change of the user', async ({ page }) => {
   await page.goto('/');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
   await chooseUser(page, 'john');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'risk-module', 'test-module']);
   await chooseUser(page, 'jane');
   await expect(modulesOfStart(page)).toHaveText(['risk-module', 'test-module']);
   await chooseUser(page, 'joe');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
+  // A user in none of the groups sees no module, not even the one without groups.
+  await chooseUser(page, 'mary');
+  await expect(modulesOfStart(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await chooseUser(page, 'joe');
+  await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
   await chooseUser(page, 'No user');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
+  await expect(modulesOfStart(page)).toHaveCount(0);
 });
 
 test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {
   const askedForModules = page.waitForRequest((request) => new URL(request.url()).pathname === '/official-api/gui/api/v1/workflow-module');
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
   await askedForModules;
+  await chooseUser(page, 'jane');
+  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
 });
 
-test('DS-024 a user who sees no module is told so instead of an empty list', async ({ page }) => {
-  await page.route('**/official-api/gui/api/v1/workflow-module', (route) => route.fulfill({ json: { modules: [] } }));
+test('DS-024 without a user the start page asks for one, and a user who sees no module is told so, both without an empty drop-down', async ({ page }) => {
+  const choiceOfTheModule = page.getByRole('combobox', { name: 'Workflow module' });
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
+  await expect(choiceOfTheModule).toHaveCount(0);
+
+  await chooseUser(page, 'mary');
+  await expect(page.getByRole('status')).toHaveText('The chosen user sees no workflow module.');
+  await expect(choiceOfTheModule).toHaveCount(0);
   await expect(modulesOfStart(page)).toHaveCount(0);
 });
 

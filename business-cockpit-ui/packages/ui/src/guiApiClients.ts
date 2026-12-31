@@ -9,8 +9,13 @@ export const guiApiBasePath = guiApiBasePathOf(import.meta.env);
 
 export const updateStreamUrl = updateStreamUrlOf(guiApiBasePath);
 
-const loadTheCurrentAddressOnUnauthorized = (response: Response): Response => {
-  if (response.status === 401) {
+/** The question at the start whether anybody is logged in at all. */
+const isTheQuestionForTheUser = (request: Request): boolean => new URL(request.url, window.location.href).pathname.endsWith('/app/current-user');
+
+// The answer to that question leads to the login, see currentUser.ts. Loading the page again there could go round in circles,
+// when a dev server or an nginx gives the page to a browser without a login.
+const loadTheCurrentAddressOnUnauthorized = (response: Response, request: Request): Response => {
+  if (response.status === 401 && !isTheQuestionForTheUser(request)) {
     loadTheCurrentAddressAgain();
   }
   return response;

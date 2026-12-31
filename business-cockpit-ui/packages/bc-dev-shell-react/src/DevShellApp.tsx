@@ -260,7 +260,7 @@ function DevShell({ simulatorAddress = '', workflowModuleId, userTaskForm, workf
     // The pages ask the GUI API as they are drawn, so they wait for the clients to be set up.
     if (!isSetUp) return null;
     if (kind === 'start') {
-      return <StartPage workflowModuleId={chosenModuleId} moduleIds={moduleIds} language={language} devShellPages={devShellPages} goTo={goTo} onChooseModule={chooseModule} />;
+      return <StartPage workflowModuleId={chosenModuleId} isUserChosen={currentUser !== undefined} moduleIds={moduleIds} language={language} devShellPages={devShellPages} goTo={goTo} onChooseModule={chooseModule} />;
     }
     if (kind === 'columns') {
       return <div className="dev-shell-page"><ColumnsPage workflowModuleId={chosenModuleId} language={language} userTaskListColumns={userTaskListColumns} workflowListColumns={workflowListColumns} /></div>;

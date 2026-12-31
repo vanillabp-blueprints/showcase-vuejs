@@ -1,7 +1,6 @@
 # Business Cockpit backend
 
-The application of the Business Cockpit on the `business-cockpit` library, in two modules: `types`
-and `application`.
+The application of the Business Cockpit on the `business-cockpit` library, one Maven project.
 
 1. [Try it by hand](#try-it-by-hand)<br>
    Run the whole cockpit with its user interface and demo data, step by step.
@@ -9,14 +8,16 @@ and `application`.
    Start MongoDB, Mailpit and the application on a developer's machine.
 3. [Environment of a deployment](#environment-of-a-deployment)<br>
    The environment variables a deployment sets.
-4. [The types jar and the order of the builds](#the-types-jar-and-the-order-of-the-builds)<br>
-   What the types jar holds, and why the builds follow each other.
-5. [Developing the user interface](#developing-the-user-interface)<br>
+4. [Health and operations](#health-and-operations)<br>
+   What the platform asks, and what the user of operations may do.
+5. [Behind an ingress](#behind-an-ingress)<br>
+   Which forwarded headers the cockpit and the workflow modules may trust.
+6. [The order of the builds](#the-order-of-the-builds)<br>
+   What has to be there before this repository, and how a new user interface gets in.
+7. [Developing the user interface](#developing-the-user-interface)<br>
    Let the backend pass the user interface to the dev server.
-6. [Test users and groups](#test-users-and-groups)<br>
-   Where test users with their groups go, and how Keycloak reads them again.
-7. [A new user interface](#a-new-user-interface)<br>
-   How the application takes a new version of the user interface.
+8. [Test users and groups](#test-users-and-groups)<br>
+   Who can log in locally, and how Keycloak reads a changed user again.
 
 ## Try it by hand
 
@@ -35,11 +36,11 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
    npm run build
    ```
 
-2. Build the backend (once, and after every change of it). The property names the built types library of the user interface:
+2. Build the backend (once, and after every change of it):
 
    ```sh
    cd $WS/business-cockpit-backend
-   mvn -B install -DskipTests -Dbc-types.local=$WS/business-cockpit-ui/packages/bc-types
+   mvn -B package -DskipTests
    ```
 
 3. Start MongoDB, Mailpit and Keycloak. In a dev container the browser outside reaches a service at its port plus `$HOST_PORTOFFSET`; `local-ports.sh` sets the matching ports, so Keycloak also listens at 8180 + offset and the login works from outside. Source it in every terminal of the steps 3 and 5:
@@ -63,7 +64,7 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
    ```sh
    cd $WS/business-cockpit-backend
    . ./local-ports.sh
-   mvn -B spring-boot:run -pl application -Dspring-boot.run.profiles=local
+   mvn -B spring-boot:run -Dspring-boot.run.profiles=local
    ```
 
 6. Open http://localhost:8080 and log in. Outside the dev container, open `http://localhost:<8080 + HOST_PORTOFFSET>` instead (38080 with the offset 30000); the services listen on 0.0.0.0, and Keycloak is at `<8180 + offset>`, Mailpit at `<8025 + offset>`. Always use this address, never the one of the nginx image. The password of every user equals its name:
@@ -74,7 +75,7 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
    | `officer` | `LOAN_OFFICERS` | the same, and the button "Request a loan" of the header blueprint |
    | `visitor` | none | nothing |
 
-   The loan service of `showcase-package` has [users of its own](../showcase-package/README.md#log-in-to-the-cockpit).
+   [Test users and groups](#test-users-and-groups) lists every user, also the ones of the loan service.
 
    Mailpit shows the notification mails at http://localhost:8025. The Keycloak admin console is at http://localhost:8180 (`admin`, `admin`).
 
@@ -115,11 +116,11 @@ You need Docker, Java 25, Maven and Node.js 24. Each step tells you in which ter
    docker compose down
    ```
 
-   To start again with empty data, throw the database and Keycloak away: `docker compose down -v` instead of `docker compose down`, then start with step 3. A clean run of all checks is `sh business-cockpit-ui/plan/checks/S77.sh`; it starts and stops the whole stack itself.
+   To start again with empty data, throw the database and Keycloak away: `docker compose down -v` instead of `docker compose down`, then start with step 3.
 
 For hot reload of the user interface instead of the nginx image, see
 [Developing the user interface](#developing-the-user-interface). To publish the npm packages into a
-local registry, see [the `README.md` of the UI repository](../business-cockpit-ui/README.md#the-npm-packages-into-a-local-verdaccio).
+local registry, see [the `README.md` of the UI repository](../business-cockpit-ui/README.md#publish-a-snapshot-on-one-machine).
 The end-to-end tests have their own commands, see the same `README.md`; the overview of what was built
 is [`HANDOVER.md`](../business-cockpit-ui/HANDOVER.md).
 
@@ -128,48 +129,73 @@ is [`HANDOVER.md`](../business-cockpit-ui/HANDOVER.md).
 1. `docker compose up` starts MongoDB as a single-node replica set with the database and the user
    `business-cockpit`, and Mailpit (web interface on http://localhost:8025).
 2. Start the application with the profile `local`:
-   `mvn spring-boot:run -pl application -Dspring-boot.run.profiles=local`
+   `mvn spring-boot:run -Dspring-boot.run.profiles=local`
 
-Local users of the realm `business-cockpit` (password equals the name): `clerk` in the group `clerks`,
-and `visitor` in no group, who sees nothing. Stop the services with `docker compose down`; add `-v` to
-throw the database away.
+The local users are in [Test users and groups](#test-users-and-groups). Stop the services with
+`docker compose down`; add `-v` to throw the database away.
 
-The values in `application-local.yaml` (client secret, JWT key, BPMS API user) are for a developer's
-machine only.
+The values in `application-local.yaml` (client secrets, JWT key, BPMS API user, user of operations)
+are for a developer's machine only.
 
 ## Environment of a deployment
 
-`MONGODB_URI`, `COCKPIT_URI`, `COCKPIT_JWT_KEY` (`openssl rand -base64 32`), `BPMS_API_USERNAME`,
-`BPMS_API_PASSWORD`, `OIDC_ISSUER_URI`, `OIDC_CLIENT_SECRET`, `MAIL_HOST` (and `MAIL_PORT`,
-`MAIL_FROM`) and `USER_INTERFACE_URI`, the address of the nginx image of the user interface.
+| Variable | What it is |
+|---|---|
+| `MONGODB_URI` | the address of MongoDB, with its user |
+| `COCKPIT_URI` | the address of the cockpit, for the links in the mails |
+| `COCKPIT_JWT_KEY` | the key which signs the login cookie, `openssl rand -base64 32` |
+| `BPMS_API_USERNAME`, `BPMS_API_PASSWORD` | the user the workflow modules report with |
+| `ACTUATOR_USERNAME`, `ACTUATOR_PASSWORD` | the user of operations, see [Health and operations](#health-and-operations) |
+| `OIDC_ISSUER_URI`, `OIDC_CLIENT_SECRET` | the provider of the login |
+| `KEYCLOAK_URL`, `KEYCLOAK_DIRECTORY_SECRET` | the Keycloak the cockpit reads the users and groups from |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM` | the mail server; the port is 25 and the sender `cockpit@acme.example` when they are not set |
+| `USER_INTERFACE_URI` | the address of the nginx image of the user interface |
 
-## The types jar and the order of the builds
+## Health and operations
 
-The module `types` builds the types jar, `business-cockpit-ui-types`, with the class `UiUriTypes`:
-one constant for each entry of `ui-uri-types.json` of the types library `@acme/bc-types` of the user
-interface, in the version `ui.version` (`pom.xml`). A workflow module takes this jar so that it does
-not type `"ES_MODULES"` or `"EXTERNAL"`. `application` takes the UI jar of the same version.
+- `/actuator/health/liveness` and `/actuator/health/readiness` answer without a login. Give them to
+  the platform as its probes. Readiness is down while MongoDB does not answer. Liveness is not,
+  because a restart does not bring a database back.
+- `/actuator/health` is the sum of all checks and shows no details. The mail server is not part of
+  it: without it the notifications wait, and everything else works.
+- `DELETE /actuator/userdirectorycache` makes the cockpit read users and groups from Keycloak again,
+  for example after somebody lost a group. It asks for the user of operations with HTTP basic.
+  Without it a change counts from the next day on.
 
-The builds follow each other, and the reasons are these:
+Every other path below `/actuator/` is refused. A user of the cockpit gets none of these endpoints
+except the health.
 
-- The user interface needs the OpenAPI files from the jars of the cockpit.
-- The types jar needs the npm package of the user interface.
-- If the types were part of the build of the cockpit, the builds would form a circle: the cockpit
-  would need the user interface, which needs the jars of the cockpit. If they were part of the UI
-  build, the UI repository, which only needs npm, would need Java.
+## Behind an ingress
 
-So a release goes in this order: the cockpit release, then the user interface (npm, publishes the
-types library and uploads the UI jar), then this repository (`mvn verify`, the types jar and the
-application).
+`application.yaml` sets neither of these two keys, because both depend on the addresses of your
+ingress.
 
-Two ways give the types library to the build:
+- `server.forward-headers-strategy`, `native` or `framework`, makes the cockpit build its own
+  addresses, such as the redirect of the login, from the `X-Forwarded-*` headers of the ingress. On
+  Kubernetes Spring Boot chooses `native` by itself. With `native`, set
+  `server.tomcat.remoteip.internal-proxies` to the addresses of the ingress only. By default Tomcat
+  trusts every private network, on Kubernetes usually every pod.
+- `spring.cloud.gateway.server.webmvc.trusted-proxies` decides whether a workflow module below
+  `/wm/<id>/` gets these headers. Without it, it gets none. The value is a regular expression for the
+  addresses of the ingress only, for example `10\.0\.0\.5|10\.0\.0\.6`. Never set it to `.*`: then
+  any client could send `X-Forwarded-Prefix: /wm/other-module` and pass for another module. A
+  workflow module never derives its id from `X-Forwarded-Prefix`. It knows its own id.
 
-- A release takes it from the npm registry. `download-maven-plugin` downloads the tarball of
-  `ui.version`. Until that version is published the registry answers 404 (its warning
-  `Invalid cookie header` before is harmless).
-- A build on one machine reads a built checkout of the UI repository (build it first, so the folder
-  holds `ui-uri-types.json`): `mvn verify -Dbc-types.local=$(pwd)/../business-cockpit-ui/packages/bc-types`.
-  As long as the version is not in the registry, every build needs this property.
+The wiki page
+[Connecting a workflow module](https://github.com/vanillabp/business-cockpit/wiki/Connecting-a-workflow-module)
+says what a module receives in each case.
+
+## The order of the builds
+
+1. The cockpit release of VanillaBP. This application is built on its library, and the user interface
+   on the OpenAPI files in its jars.
+2. The user interface, with npm. It also publishes the types jar for the workflow modules, see
+   [the `README.md` of the UI repository](../business-cockpit-ui/README.md#the-order-of-a-release).
+3. This repository, with `mvn verify`. The tests need Docker.
+
+This build takes nothing from the user interface. The nginx image serves it, and the backend passes
+every path it does not know to the address in `USER_INTERFACE_URI`. So a new version of the user
+interface is a new version of that image, and this application stays as it is.
 
 ## Developing the user interface
 
@@ -177,20 +203,40 @@ The backend passes every path it does not answer itself to the user interface. I
 is the nginx image. For a developer of the user interface it is the dev server:
 
 1. Start the application with the profiles `local,ui-dev-server`:
-   `mvn spring-boot:run -pl application -Dspring-boot.run.profiles=local,ui-dev-server`
+   `mvn spring-boot:run -Dspring-boot.run.profiles=local,ui-dev-server`
 2. Run `npm run dev` in the UI repository. The dev server listens on `http://127.0.0.1:5173`, the
    address in `application-ui-dev-server.yaml`.
 3. Open the address of the backend, http://localhost:8080, not the one of the dev server.
 
 ## Test users and groups
 
-The groups of a user decide which user tasks and cases the user sees. Test users with different groups
-therefore belong into `keycloak/realm.json`: add the user with its `groups` and a password. Keycloak
-reads the file only when it imports the realm, on the first start with an empty volume. To import it
-again, run `docker compose down`, remove the Keycloak container, and start again with `docker compose up`
-(`start-dev --import-realm` skips a realm that exists already, so a changed file needs a fresh Keycloak).
+`keycloak/realm.json` holds the users for local use. The password of each is the name of the user.
+The simulator of the UI repository has the same users with the same groups, and a test there compares
+both.
 
-## A new user interface
+| User | Groups | Known to |
+|---|---|---|
+| `clerk` | `clerks` | the cockpit |
+| `officer` | `LOAN_OFFICERS` | the cockpit, for the header blueprint |
+| `visitor` | none | the cockpit |
+| `jane` | `RISK_ASSESSMENT`, `LOAN_OFFICERS`, `LOAN_APPROVAL` | the blueprints |
+| `joe` | `ADMIN` | the blueprints |
+| `mary` | `LOAN_APPROVAL_USERS` | the blueprints |
+| `john` | `ADMIN`, `RISK_ASSESSMENT`, `CUSTOMER_SERVICE` | the blueprints; the loan service, which gives him no group |
+| `alice`, `erin` | `LOAN_APPROVAL_REQUEST_LOAN`, `LOAN_APPROVAL_CALL_CUSTOMER`, `ADVISORS` | the blueprints and the loan service |
+| `lea` | `LOAN_APPROVAL_CHANGE_ADVISOR`, `TEAM_LEADS` | the blueprints and the loan service |
+| `bob` | `LOAN_APPROVAL_ASSESS_RISK`, `RISK_TEAM` | the blueprints and the loan service |
+| `carol` | `LOAN_APPROVAL_ASSESS_RISK`, `LOAN_APPROVAL_APPROVE_LOAN`, `RISK_TEAM`, `APPROVERS` | the blueprints and the loan service |
+| `dave` | `LOAN_APPROVAL_APPROVE_LOAN`, `APPROVERS` | the blueprints and the loan service |
+| `frank` | `BACK_OFFICE` | the loan service |
+| `grace` | `RISK_MANAGERS` | the loan service |
 
-A new version of the user interface is a new value of `ui.version` in `pom.xml`: build the user
-interface first, then this repository.
+A user whom several applications know has the groups of all of them, because all of them report to
+this one cockpit. What each user sees of the loan service is in
+[`showcase-package/README.md`](../showcase-package/README.md#log-in-to-the-cockpit).
+
+The groups of a user decide which user tasks and cases the user sees. So further test users with
+other groups belong there, too: add the user with its `groups` and a password, and add the same user
+to the simulator. Keycloak reads the file only when it imports the realm, on its first start. To
+import it again, run `docker compose down` and start again with `docker compose up`, because
+`start-dev --import-realm` skips a realm which exists already.

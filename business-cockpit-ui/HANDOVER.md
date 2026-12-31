@@ -9,10 +9,10 @@ Both repositories sit in the Git repository of the workspace `/workspaces/showca
 
 | Folder | What it is |
 |---|---|
-| `business-cockpit-ui` | One npm workspaces repository: the user interface (`packages/ui`, Vue 3.5, Vuetify 4.3, Vite), the types library, the module kit, the module host, the theme, three dev shells (Vue, React, Angular), the TypeScript simulator, the end-to-end tests (Playwright), the nginx image and the UI jars. It needs Node.js 24 and no Java. |
-| `business-cockpit-backend` | A Maven project (Java 25, Spring Boot) with the module `application` (the cockpit on the `business-cockpit` library: list controllers, login at Keycloak, the gateway route to the nginx image, notification mails) and the module `types` (the types jar). `docker-compose.yaml` starts MongoDB, Mailpit and Keycloak. |
+| `business-cockpit-ui` | One npm workspaces repository: the user interface (`packages/ui`, Vue 3.5, Vuetify 4.3, Vite), the types library, the module kit, the module host, the theme, three dev shells (Vue, React, Angular), the TypeScript simulator, the end-to-end tests (Playwright), the nginx image, the UI jar and the types jar. It needs Node.js 24 and no Java. |
+| `business-cockpit-backend` | One Maven project (Java 25, Spring Boot): the cockpit on the `business-cockpit` library with the list controllers, the login at Keycloak, the actuator for operations, the gateway route to the nginx image and the notification mails. `docker-compose.yaml` starts MongoDB, Mailpit and Keycloak. |
 
-The plan of the work is in `business-cockpit-ui/plan/`: one file per story (S01 to S77), `INDEX.md` for the status, `checks/` for one script per story.
+The plan of the work is in `business-cockpit-ui/plan/`: one file per story (S01 to S77), `INDEX.md` for the status, `checks/` for one script per story. It is the record of the generation and is not kept up to date. What the cockpit follows today is in `CHECKLIST.md`, and the tests in the CI prove it.
 
 ## The main answers of the interview
 
@@ -33,10 +33,9 @@ The full list is in `INTERVIEW.md`. These are the answers that shape the cockpit
 - 36 items are marked "not chosen" in `CHECKLIST.md`, because an interview answer rules them out: the avatars (PKG-058, BE-021, BE-022, BE-023, BE-029, NAV-023 to NAV-026), the dashboard (NAV-005, NAV-033, BE-030), the hosting `behind` (PKG-003, PKG-004, PKG-005 for `embedded`; PKG-012, PKG-013, PKG-060, AUTH-001 for `in-front`), the sub-lists (NAV-007, NAV-018), the page extension point (NAV-017, EXT-017), the live mode (ACT-014, LIVE-008, LIVE-009), the state markers (TL-027, WL-011), and PKG-038, BE-009, BE-015, BE-026, NAV-008, TL-026, TF-036, COL-014.
 - Two items are the wishes of the customer: CUST-001 (the theme switch in the menu) and CUST-002 (the primary filters of the task list).
 - Partial proofs, stated openly (the notes of `plan/S76.md` say more):
-  - PKG-036 and PKG-037: the build of the backend downloads the types library from no registry; it uses `-Dbc-types.local`. The package itself installs from the local Verdaccio (story S83).
   - PKG-011: the local Maven server writes no `maven-metadata.xml`.
   - BE-012: the compose file is validated by the check and was started by hand.
-  - BE-018, BE-019, PKG-061: proven by README and file checks, not by running behaviour.
+  - BE-019, BE-043, PKG-061: proven by README and file checks, not by running behaviour.
   - LIVE-021 and LIVE-025: no list sends `workflowModuleIds`, so the skipping of events by module has no test; the tests assert that no list sends them.
   - EXT-058 runs only with `BC_LIVE=1`, because it starts the whole stack itself.
 - Run against a running cockpit (story S77): see the next section.
@@ -67,7 +66,7 @@ The questions of the interview were all answered (`plan/DECISIONS.md`); `plan/QU
 - The GUI API base path is a build-time setting, `VITE_GUI_API_BASE_PATH` (default `/gui/api/v1`); it is never read at run time. My tasks uses `/gui/api/v1/current-user` for its rows and its count.
 - The module kit and the types library are written in their own words from the description in the skill (types and contract). No file of `@vanillabp/bc-module-kit` is copied, so the package has a LICENSE (Apache-2.0) and no NOTICE. The kit meets the conformance test of the VanillaBP kit (EXT-040, EXT-058) and `sh plan/checks/S81.sh` compares it with the published package and the repository to prove that no long line is the same.
 - Angular 22.3 is used for the test module (the newest release of each framework, PKG-056) and for the Angular dev shell. The dev shell takes no older Angular as peer: only from 22 on does Angular write the styles of a component into the shadow root of the part.
-- The React and Angular dev shells draw plain toasts and a native `<dialog>`; only the Vue dev shell uses the Vuetify snackbar and dialog.
+- The toasts and dialogs of the React dev shell come from Material UI, the ones of the Angular dev shell from Angular Material, and the ones of the Vue dev shell from Vuetify as in the cockpit.
 - The Angular dev shell and the Angular compare app are served by `ng serve` of the Angular CLI 22 (component HMR), not by a Vite plugin.
 - The row-state tokens (`--bc-row-*`) are own values, because the design system has none.
 
@@ -77,7 +76,7 @@ The cockpit library is `io.vanillabp.businesscockpit` in the release `1.0.0` fro
 
 ## What is not available yet, or could not be finished
 
-- The publishing of the jars to a company repository was not run, and nothing is published to npmjs.org. Repositories are local only: a local file repository for Maven (`Q-MAVEN-REPOSITORY`) and a local registry for npm, a Verdaccio from `docker-compose.yaml` in `business-cockpit-ui` (story S83; `npm run publish:npm`); no company repository is named.
+- The publishing of the jars to a company repository was not run, and nothing is published to npmjs.org. Repositories are local only: a local file repository for Maven (`Q-MAVEN-REPOSITORY`) and a local registry for npm, a Verdaccio from `docker-compose.yaml` in `business-cockpit-ui` (`npm run publish:snapshot`); no company repository is named.
 - The full end-to-end suite and the live test are slow and measure heap and frames; run them on a quiet machine.
 - Nothing else of the checklist was left out.
 
@@ -87,7 +86,7 @@ Tell me which of these you want; I did none of them.
 
 1. A build pipeline (CI pipeline) for both repositories, in the CI your organisation uses: build, unit tests, end-to-end tests, the nginx image and the jars.
 2. A coverage report over the unit tests and the end-to-end tests, with a limit the build checks.
-3. Publishing the UI jar, the types jar and the npm packages to the repositories of `Q-MAVEN-REPOSITORY` and `Q-NPM-SCOPE` (the scripts exist: `npm run publish:jars`; `npm run publish:npm` publishes into the local Verdaccio, and the same packages go to npmjs.org with `npm publish --workspace <package>` once you name the registry).
+3. Publishing the UI jar, the types jar and the npm packages to the repositories of `Q-MAVEN-REPOSITORY` and `Q-NPM-SCOPE` (the scripts exist: `npm run publish:jars` takes the address from the environment, and the npm scripts take the registry of the scope from `.npmrc`).
 4. Updating the dependencies automatically, with Renovate or Dependabot (`renovate.json` exists and is tested; it needs to be switched on in your repository host).
 5. Moving to the release version of the cockpit library once 1.0.0 is out (see "Version of the Cockpit library").
 

@@ -19,12 +19,6 @@ const headerStyle = `
 .dev-shell-columns-table th, .dev-shell-columns-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); text-align: left; }
 .dev-shell-empty-cell { color: #B00020; background: #FDECEA; }
 .dev-shell-refusal { padding: var(--space-4); color: #B00020; }
-.toasts { position: fixed; bottom: var(--space-4); left: 50%; transform: translateX(-50%); display: grid; gap: var(--space-2); z-index: 100; }
-.dev-shell-toast { padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); box-shadow: var(--shadow-2); cursor: pointer; color: #FFFFFF; background: #1976D2; }
-.dev-shell-toast[data-level="success"] { background: #4CAF50; }
-.dev-shell-toast[data-level="warning"] { background: #FB8C00; }
-.dev-shell-toast[data-level="error"] { background: #B00020; }
-.dev-shell-dialog { border: 0; border-radius: var(--radius-md); padding: var(--space-4); max-width: 640px; width: 100%; background: var(--bg); color: inherit; }
 `;
 
 /** Puts the layout rules into the page once. */

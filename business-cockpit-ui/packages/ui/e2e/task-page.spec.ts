@@ -83,6 +83,12 @@ test('TF-005 the header shows the information of the interview, which is none: n
   await expect(header(page)).not.toContainText('Check t1');
   await expect(header(page)).not.toContainText('B-t1');
   await expect(header(page)).not.toContainText('Order');
+
+  const heightOfTheHeader = async () => (await header(page).boundingBox())!.height;
+  const onTheTask = await heightOfTheHeader();
+  await page.goto('/tasks');
+  await expect(page.getByTestId('list-toggle')).toBeVisible();
+  expect(onTheTask).toBe(await heightOfTheHeader());
 });
 
 test('TF-006 the header offers claim and give back, propose, follow-up, note and mark as unread, and claiming a task of a colleague asks first', async ({ page }) => {

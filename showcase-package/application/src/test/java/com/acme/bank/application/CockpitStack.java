@@ -65,7 +65,7 @@ final class CockpitStack {
     final var log = Path.of("target", "cockpit.log").toFile();
     final Process cockpit;
     try {
-      cockpit = new ProcessBuilder("mvn", "-o", "-B", "-ntp", "spring-boot:run", "-pl", "application",
+      cockpit = new ProcessBuilder("mvn", "-o", "-B", "-ntp", "spring-boot:run",
           "-Dspring-boot.run.profiles=local")
               .directory(backend)
               .redirectErrorStream(true)

@@ -1,10 +1,11 @@
-import { addressOfDevShellPage, titleOfPage } from '@acme/bc-module-host';
+import { addressOfDevShellPage, titleOfPage, whyNoModulesAreShown } from '@acme/bc-module-host';
 import type { DevShellPage } from './devShellPages.js';
 
 const FIRST_LANGUAGE = 'en';
 
 export interface StartPageProps {
   workflowModuleId: string;
+  isUserChosen: boolean;
   /** The ids of the workflow modules the chosen user sees. */
   moduleIds: string[];
   language: string;
@@ -17,7 +18,8 @@ export interface StartPageProps {
  * The start page: the way to each part and each extension point, to the columns and to the pages of
  * the module, and the workflow modules the chosen user sees.
  */
-export function StartPage({ workflowModuleId, moduleIds, language, devShellPages, goTo, onChooseModule }: StartPageProps) {
+export function StartPage({ workflowModuleId, isUserChosen, moduleIds, language, devShellPages, goTo, onChooseModule }: StartPageProps) {
+  const whyNoModules = whyNoModulesAreShown(isUserChosen, moduleIds);
   const linkTo = (path: string, text: string) => (
     <a href={path} onClick={(event) => { event.preventDefault(); goTo(path); }}>{text}</a>
   );
@@ -39,12 +41,14 @@ export function StartPage({ workflowModuleId, moduleIds, language, devShellPages
         {devShellPages.map((page) => <li key={page.id}>{linkTo(addressOfDevShellPage(page.id), titleOfPage(page, language, FIRST_LANGUAGE))}</li>)}
       </ul>
       <h2>Workflow modules</h2>
-      <select aria-label="Workflow module" value={workflowModuleId} onChange={(event) => onChooseModule(event.target.value)}>
-        {moduleIds.map((id) => <option key={id} value={id}>{id}</option>)}
-      </select>
-      {moduleIds.length === 0
-        ? <p role="status">The chosen user sees no workflow module.</p>
-        : <ul className="dev-shell-modules">{moduleIds.map((id) => <li key={id}>{id}</li>)}</ul>}
+      {whyNoModules ? <p role="status">{whyNoModules}</p> : (
+        <>
+          <select aria-label="Workflow module" value={workflowModuleId} onChange={(event) => onChooseModule(event.target.value)}>
+            {moduleIds.map((id) => <option key={id} value={id}>{id}</option>)}
+          </select>
+          <ul className="dev-shell-modules">{moduleIds.map((id) => <li key={id}>{id}</li>)}</ul>
+        </>
+      )}
     </div>
   );
 }

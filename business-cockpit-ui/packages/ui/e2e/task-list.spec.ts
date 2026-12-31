@@ -70,12 +70,15 @@ test('NAV-001 /tasks shows the user tasks the server answers for all tasks', asy
   expect(requests.all).toEqual([expect.objectContaining({ pageNumber: 0, pageSize: 20, mode: 'OpenTasksWithoutFollowUp' })]);
 });
 
-test('NAV-002 /my-tasks shows the user tasks the server answers for the current user', async ({ page }) => {
-  const requests = await answerTheCockpit(page, [task('t1'), task('t2')], [task('t9', { assignee: clara })]);
+test('NAV-002 NAV-037 /my-tasks shows every task the server gives as the user\'s own, also one which names the user as a candidate, and asks without a filter', async ({ page }) => {
+  const requests = await answerTheCockpit(page, [task('t1'), task('t2')], [task('t9', { assignee: clara }), task('t10', { candidateUsers: [clara] })]);
+  const countedMine = page.waitForRequest('**/gui/api/v1/current-user/usertask/count');
   await page.goto('/my-tasks');
 
-  await expect(rowsOf(page)).toHaveCount(1);
+  await expect(rowsOf(page)).toHaveCount(2);
   await expect(rowsOf(page).first()).toContainText('Check t9');
+  await expect(rowsOf(page).last()).toContainText('Check t10');
+  expect(JSON.stringify([requests.mine[0], (await countedMine).postDataJSON()])).not.toContain('assignee');
   expect(requests.all).toEqual([]);
   expect(requests.mine).toHaveLength(1);
 });
@@ -205,6 +208,20 @@ test('TL-032 the list is white, frosted where the page is not', async ({ page })
   });
   expect(look.background).toMatch(/^rgba?\(255, 255, 255/);
   expect(look.blur).toContain('blur');
+});
+
+test('TL-032 in the dark look the list has the dark background of the theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await answerTheCockpit(page, [task('t1')], []);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(1);
+
+  const [list, surface] = await page.locator('.task-list').evaluate((element) => {
+    const channelsOf = (colour: string) => colour.match(/\d+/g)!.slice(0, 3).map(Number);
+    return [channelsOf(getComputedStyle(element).backgroundColor), channelsOf(getComputedStyle(element).getPropertyValue('--v-theme-surface'))];
+  });
+  expect(list).toEqual(surface);
+  expect(Math.max(...list)).toBeLessThan(64);
 });
 
 test('COL-015 a module column with the path of a fixed column does not replace it', async () => {

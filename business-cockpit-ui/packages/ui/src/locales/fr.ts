@@ -4,6 +4,8 @@ export const fr: Partial<Texts> = {
   myTasks: 'Mes tâches',
   allTasks: 'Toutes les tâches',
   cases: 'Dossiers',
+  task: 'Tâche',
+  case: 'Dossier',
   notifications: 'Notifications',
   language: 'Langue',
   theme: 'Apparence',

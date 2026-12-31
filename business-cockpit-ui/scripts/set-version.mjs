@@ -2,52 +2,37 @@
 // then lets npm bring the lock file along.
 //   node scripts/set-version.mjs 1.2.3
 import { execFileSync } from 'node:child_process';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import semver from 'semver';
+import { readManifest, repositoryRoot, workspaceFoldersOf } from './npm-packages.mjs';
 
-const semanticVersion = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const dependencySections = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
-const readManifest = async (file) => JSON.parse(await readFile(file, 'utf8'));
-const writeManifest = (file, manifest) => writeFile(file, JSON.stringify(manifest, null, 2) + '\n');
-
-// A workspace pattern is a folder, or a folder name with a trailing star such as packages/bc-dev-shell-*.
-const foldersOfPattern = async (folder, pattern) => {
-  if (!pattern.endsWith('*')) return [pattern];
-  const prefix = pattern.slice(0, -1);
-  const parent = prefix.slice(0, prefix.lastIndexOf('/') + 1);
-  const names = await readdir(join(folder, parent));
-  return names.filter((name) => `${parent}${name}`.startsWith(prefix)).map((name) => `${parent}${name}`);
-};
-
-const workspaceFolders = async (folder) => {
-  const root = await readManifest(join(folder, 'package.json'));
-  const folders = [];
-  for (const pattern of root.workspaces) folders.push(...(await foldersOfPattern(folder, pattern)));
-  return folders;
-};
+// The range takes every published snapshot of that version, such as 1.4.0-SNAPSHOT.7, and the release itself.
+const requirementOf = (version) =>
+  version.endsWith('-SNAPSHOT') ? `>=${version} <${semver.inc(version.replace(/-SNAPSHOT$/, ''), 'patch')}` : version;
 
 const withVersion = (manifest, version, workspaceNames) => {
   manifest.version = version;
   for (const section of dependencySections) {
     for (const name of Object.keys(manifest[section] ?? {})) {
-      if (workspaceNames.has(name)) manifest[section][name] = version;
+      if (workspaceNames.has(name)) manifest[section][name] = requirementOf(version);
     }
   }
   return manifest;
 };
 
-export const setVersion = async (version, { folder = join(import.meta.dirname, '..'), install = true } = {}) => {
-  if (!semanticVersion.test(version)) throw new Error(`"${version}" is not a semantic version`);
-  const files = ['package.json', ...(await workspaceFolders(folder)).map((workspace) => join(workspace, 'package.json'))];
-  const manifests = new Map();
-  for (const file of files) manifests.set(file, await readManifest(join(folder, file)));
-  const workspaceNames = new Set([...manifests.values()].map((manifest) => manifest.name));
+export const setVersion = (version, { folder = repositoryRoot, install = true } = {}) => {
+  if (semver.valid(version) !== version) throw new Error(`"${version}" is not a semantic version`);
+  const files = ['package.json', ...workspaceFoldersOf(folder).map((workspace) => join(workspace, 'package.json'))].map((file) => join(folder, file));
+  const manifests = files.map((file) => [file, readManifest(file)]);
+  const workspaceNames = new Set(manifests.map(([, manifest]) => manifest.name));
   for (const [file, manifest] of manifests) {
-    await writeManifest(join(folder, file), withVersion(manifest, version, workspaceNames));
+    writeFileSync(file, `${JSON.stringify(withVersion(manifest, version, workspaceNames), null, 2)}\n`);
   }
   if (install) execFileSync('npm', ['install', '--package-lock-only'], { cwd: folder, stdio: 'inherit' });
 };
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await setVersion(process.argv[2] ?? '');
+if (process.argv[1] === fileURLToPath(import.meta.url)) setVersion(process.argv[2] ?? '');

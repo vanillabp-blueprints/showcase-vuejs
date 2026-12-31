@@ -1,13 +1,15 @@
-// Builds the UI jar from packages/ui/dist. A jar is a zip file, and this one holds no class, so
-// no Java is needed. Spring Boot serves what lies below static/ at the root of the site.
+// Builds the UI jar from packages/ui/dist, and the types jar with its sources jar from packages/bc-types/ui-uri-types.json.
+// A jar is a zip file, so no Java is needed. Spring Boot serves what lies below static/ at the root of the site.
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
+import { filesOfTypesJar } from './types-jar.mjs';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const distFolder = resolve(repositoryRoot, 'packages/ui/dist');
 const targetFolder = resolve(repositoryRoot, 'build/jars');
+const readJson = (path) => JSON.parse(readFileSync(resolve(repositoryRoot, path), 'utf8'));
 
 function filesBelow(folder) {
   return readdirSync(folder).flatMap((name) => {
@@ -28,16 +30,25 @@ function pomOf({ group, artifact }, version) {
 `;
 }
 
-const { version } = JSON.parse(readFileSync(resolve(repositoryRoot, 'package.json'), 'utf8'));
-const { uiJar } = JSON.parse(readFileSync(resolve(repositoryRoot, 'cockpit.json'), 'utf8'));
+function filesOfUiJar() {
+  const files = { 'META-INF/MANIFEST.MF': new TextEncoder().encode('Manifest-Version: 1.0\r\n\r\n') };
+  for (const file of filesBelow(distFolder)) {
+    files[`static/${relative(distFolder, file).split('\\').join('/')}`] = readFileSync(file);
+  }
+  return files;
+}
 
-const entries = { 'META-INF/MANIFEST.MF': new TextEncoder().encode('Manifest-Version: 1.0\r\n\r\n') };
-for (const file of filesBelow(distFolder)) {
-  entries[`static/${relative(distFolder, file).split('\\').join('/')}`] = readFileSync(file);
+const { version } = readJson('package.json');
+const { uiJar, typesJar } = readJson('cockpit.json');
+
+function write(coordinates, jars) {
+  const baseName = `${coordinates.artifact}-${version}`;
+  for (const [ending, files] of Object.entries(jars)) writeFileSync(join(targetFolder, `${baseName}${ending}.jar`), zipSync(files));
+  writeFileSync(join(targetFolder, `${baseName}.pom`), pomOf(coordinates, version));
+  console.log(`built ${baseName}.jar`);
 }
 
 mkdirSync(targetFolder, { recursive: true });
-const baseName = `${uiJar.artifact}-${version}`;
-writeFileSync(join(targetFolder, `${baseName}.jar`), zipSync(entries));
-writeFileSync(join(targetFolder, `${baseName}.pom`), pomOf(uiJar, version));
-console.log(`built ${baseName}.jar`);
+write(uiJar, { '': filesOfUiJar() });
+const { jar, sourcesJar } = filesOfTypesJar({ javaPackage: typesJar.javaPackage, uiUriTypes: readJson('packages/bc-types/ui-uri-types.json') });
+write(typesJar, { '': jar, '-sources': sourcesJar });

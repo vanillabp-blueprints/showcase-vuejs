@@ -147,6 +147,34 @@ test('DS-027 openDialog shows the component of its element in a modal dialog, cl
   await expect(page.getByTestId('outcome')).toHaveText('done yes');
 });
 
+test('DS-027 a toast above an open dialog leaves its web component where it is, with what the user has typed', async ({ page }) => {
+  // A web component which is moved in the page is disconnected and connected again, and may lose what it holds.
+  await page.addInitScript(() => {
+    const counted = window as unknown as { connected: Record<string, number> };
+    counted.connected = {};
+    const define = customElements.define.bind(customElements);
+    customElements.define = (name, element, options) => {
+      const connectedCallback = element.prototype.connectedCallback;
+      element.prototype.connectedCallback = function () {
+        counted.connected[name] = (counted.connected[name] ?? 0) + 1;
+        connectedCallback?.call(this);
+      };
+      define(name, element, options);
+    };
+  });
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('open-dialog').click();
+  await page.getByTestId('dialog-remark').fill('half a sentence');
+
+  await page.getByTestId('dialog-notify').click();
+  await expect(page.locator('.v-snackbar', { hasText: 'Checked' })).toBeVisible();
+
+  await expect(page.getByTestId('dialog-remark')).toHaveValue('half a sentence');
+  expect(await page.evaluate(() => (window as unknown as { connected: Record<string, number> }).connected['test-module-review--confirm--dialog'])).toBe(1);
+  await page.getByTestId('dialog-yes').click();
+  await expect(page.getByTestId('outcome')).toHaveText('done yes');
+});
+
 test('DS-007 the developer chooses the language, and the part gets it', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await expect(page.getByTestId('form-language')).toHaveText('Language en');
@@ -387,28 +415,41 @@ test('DS-023 the settings service of the dev shell keeps the settings in memory 
 
 test('DS-024 the start page lists the workflow modules the chosen user sees, and asks again after every change of the user', async ({ page }) => {
   await page.goto('/');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
   await chooseUser(page, 'john');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'risk-module', 'test-module']);
   await chooseUser(page, 'jane');
   await expect(modulesOfStart(page)).toHaveText(['risk-module', 'test-module']);
   await chooseUser(page, 'joe');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
+  // A user in none of the groups sees no module, not even the one without groups.
+  await chooseUser(page, 'mary');
+  await expect(modulesOfStart(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await chooseUser(page, 'joe');
+  await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
   await chooseUser(page, 'No user');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
+  await expect(modulesOfStart(page)).toHaveCount(0);
 });
 
 test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {
   const askedForModules = page.waitForRequest((request) => new URL(request.url()).pathname === '/official-api/gui/api/v1/workflow-module');
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
   await askedForModules;
+  await chooseUser(page, 'jane');
+  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
 });
 
-test('DS-024 a user who sees no module is told so instead of an empty list', async ({ page }) => {
-  await page.route('**/official-api/gui/api/v1/workflow-module', (route) => route.fulfill({ json: { modules: [] } }));
+test('DS-024 without a user the start page asks for one, and a user who sees no module is told so, both without an empty drop-down', async ({ page }) => {
+  const choiceOfTheModule = page.getByRole('combobox', { name: 'Workflow module' });
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
+  await expect(choiceOfTheModule).toHaveCount(0);
+
+  await chooseUser(page, 'mary');
+  await expect(page.getByRole('status')).toHaveText('The chosen user sees no workflow module.');
+  await expect(choiceOfTheModule).toHaveCount(0);
   await expect(modulesOfStart(page)).toHaveCount(0);
 });
 

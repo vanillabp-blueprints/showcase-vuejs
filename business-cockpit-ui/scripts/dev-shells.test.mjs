@@ -62,7 +62,7 @@ test('DS-028 no call to the simulator is written by hand', () => {
   }
 });
 
-test('DS-011 nobody is signed in when the simulator answers 401 or 200 without a body, any other refusal stays an error', async (context) => {
+test('DS-012 nobody is signed in when the simulator answers 401 or 200 without a body, any other refusal stays an error', async (context) => {
   const answers = context.mock.method(globalThis, 'fetch');
   const vite = await createServer({ root, configFile: false, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, ws: false, watch: null } });
   try {

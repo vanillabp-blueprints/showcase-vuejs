@@ -6,6 +6,8 @@
     { "matchPackageNames": ["vue", "vue-router"], "groupName": "vue" },
     { "matchPackageNames": ["vuetify"], "groupName": "vuetify" },
     { "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"], "groupName": "react" },
-    { "matchPackageNames": ["/^@angular//"], "groupName": "angular" }
+    { "matchPackageNames": ["/^@mui//", "/^@emotion//"], "groupName": "material-ui" },
+    { "matchPackageNames": ["/^@angular//"], "groupName": "angular" },
+    { "description": "Verdaccio 7 refuses the token of .npmrc, so nothing could be published without a login.", "matchPackageNames": ["verdaccio/verdaccio"], "allowedVersions": "/^6\\./" }
   ]
 }

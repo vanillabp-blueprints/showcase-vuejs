@@ -1,5 +1,6 @@
-// Loads the three OpenAPI files of the pinned cockpit version from the Maven repository named in
-// cockpit.json. The jars hold the files, so nothing is written by hand and no Java is needed.
+// Loads the OpenAPI files of the pinned cockpit version, so nothing is written by hand and no Java is needed. Three of them
+// lie in jars of the Maven repository which cockpit.json names. No released jar holds the file of the BPMS API, which only
+// the simulator reads, so that one comes from the release tag on GitHub.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,11 @@ async function fetchOpenApiFile(cockpit, name, headers) {
   return content;
 }
 
+/** A snapshot has no tag, so its file is the one of the branch it is built from. */
+export function bpmsApiUrlOf(cockpit) {
+  return cockpit.bpmsApi.replace('{version}', cockpit.version.endsWith('-SNAPSHOT') ? 'main' : cockpit.version);
+}
+
 async function main() {
   const cockpit = JSON.parse(readFileSync(resolve(repositoryRoot, 'cockpit.json'), 'utf8'));
   const headers = authorizationHeaders(cockpit, process.env);
@@ -66,6 +72,9 @@ async function main() {
     writeFileSync(resolve(targetFolder, `${target}.yaml`), await fetchOpenApiFile(cockpit, name, headers));
     console.log(`loaded ${target}.yaml of cockpit ${cockpit.version}`);
   }
+  // Without the headers: a token of the Maven repository is not for GitHub.
+  writeFileSync(resolve(targetFolder, 'bpms-api.yaml'), await download(bpmsApiUrlOf(cockpit), {}));
+  console.log(`loaded bpms-api.yaml of cockpit ${cockpit.version}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

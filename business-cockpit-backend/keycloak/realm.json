@@ -283,6 +283,11 @@
           "value": "john",
           "temporary": false
         }
+      ],
+      "groups": [
+        "/ADMIN",
+        "/RISK_ASSESSMENT",
+        "/CUSTOMER_SERVICE"
       ]
     },
     {
@@ -356,6 +361,8 @@
         }
       ],
       "groups": [
+        "/LOAN_APPROVAL_REQUEST_LOAN",
+        "/LOAN_APPROVAL_CALL_CUSTOMER",
         "/ADVISORS"
       ]
     },
@@ -374,6 +381,8 @@
         }
       ],
       "groups": [
+        "/LOAN_APPROVAL_REQUEST_LOAN",
+        "/LOAN_APPROVAL_CALL_CUSTOMER",
         "/ADVISORS"
       ]
     },
@@ -392,6 +401,7 @@
         }
       ],
       "groups": [
+        "/LOAN_APPROVAL_CHANGE_ADVISOR",
         "/TEAM_LEADS"
       ]
     },
@@ -410,6 +420,7 @@
         }
       ],
       "groups": [
+        "/LOAN_APPROVAL_ASSESS_RISK",
         "/RISK_TEAM"
       ]
     },
@@ -428,6 +439,8 @@
         }
       ],
       "groups": [
+        "/LOAN_APPROVAL_ASSESS_RISK",
+        "/LOAN_APPROVAL_APPROVE_LOAN",
         "/RISK_TEAM",
         "/APPROVERS"
       ]
@@ -447,6 +460,7 @@
         }
       ],
       "groups": [
+        "/LOAN_APPROVAL_APPROVE_LOAN",
         "/APPROVERS"
       ]
     },

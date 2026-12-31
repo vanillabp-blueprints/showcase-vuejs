@@ -35,13 +35,9 @@ jobs:
       - uses: vanillabp/maven-release-parent/.github/actions/count-fetched-artifacts@main
         with:
           step: mark
-      # The types library of the user interface is in no registry yet, so the build reads it from
-      # the folder, see business-cockpit-backend/README.md.
       - name: Build the backend and run its tests
         working-directory: business-cockpit-backend
-        run: >-
-          mvn --batch-mode --no-transfer-progress verify
-          -Dbc-types.local="${GITHUB_WORKSPACE}/business-cockpit-ui/packages/bc-types"
+        run: mvn --batch-mode --no-transfer-progress verify
       - name: Upload the test reports of a failed build
         if: failure()
         uses: actions/upload-artifact@v7

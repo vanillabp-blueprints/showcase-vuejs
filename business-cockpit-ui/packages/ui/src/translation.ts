@@ -4,6 +4,8 @@ export type Texts = {
   myTasks: string;
   allTasks: string;
   cases: string;
+  task: string;
+  case: string;
   notifications: string;
   language: string;
   theme: string;

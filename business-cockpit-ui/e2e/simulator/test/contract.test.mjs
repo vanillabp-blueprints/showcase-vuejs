@@ -1,9 +1,12 @@
-// The contract of the simulator: for every operation of the two public OpenAPI files, one request which is fine and one which is not.
-// The operations come from the files in specs/, so an operation a newer copy adds has no entry below and fails the test until it has.
+// The contract of the simulator: for every operation of the BPMS API and of the dev shell simulator API one request which is
+// fine and one which is not, and one request for every operation of the GUI API. The operations come from the OpenAPI files,
+// so an operation of a newer cockpit has no entry below and fails the test until it has one.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createSimulator } from '../src/simulator.ts';
-import { bpmsOperations, devShellSpec, operationsOf, refusalOf, requiredFieldsOf } from '../src/specs.ts';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { bpmsOperations, devShellSpec, guiSpecs, operationsOf, refusalOf, requiredFieldsOf } from '../src/specs.ts';
 
 const simulator = createSimulator();
 let address;
@@ -41,11 +44,11 @@ const validBpmsRequests = {
 
 const pathOf = (operation, parameters = {}) => operation.path.replace(/\{([^}]+)\}/g, (_, name) => parameters[name]);
 
-test('PKG-054 every operation of the BPMS API has a valid request in this test', () => {
+test('PKG-070 every operation of the BPMS API has a valid request in this test', () => {
   assert.deepEqual(Object.keys(validBpmsRequests).sort(), bpmsOperations.map((operation) => operation.operationId).sort());
 });
 
-test('PKG-054 every operation of the BPMS API takes its valid request with 200', async () => {
+test('PKG-070 every operation of the BPMS API takes its valid request with 200', async () => {
   for (const operation of bpmsOperations) {
     const { parameters, body } = validBpmsRequests[operation.operationId];
     assert.equal(refusalOf(operation.bodySchema, body), undefined, `${operation.operationId}: the valid request breaks its own schema`);
@@ -54,7 +57,7 @@ test('PKG-054 every operation of the BPMS API takes its valid request with 200',
   }
 });
 
-test('PKG-054 every operation of the BPMS API refuses a request without any one of its required fields with 400 which names the field', async () => {
+test('PKG-070 every operation of the BPMS API refuses a request without any one of its required fields with 400 which names the field', async () => {
   for (const operation of bpmsOperations) {
     const { parameters, body } = validBpmsRequests[operation.operationId];
     const required = requiredFieldsOf(operation.bodySchema);
@@ -67,7 +70,7 @@ test('PKG-054 every operation of the BPMS API refuses a request without any one 
   }
 });
 
-test('PKG-054 every operation of the BPMS API refuses a body which is no JSON, and a field of the wrong type, with 400', async () => {
+test('PKG-070 every operation of the BPMS API refuses a body which is no JSON, and a field of the wrong type, with 400', async () => {
   for (const operation of bpmsOperations) {
     const { parameters, body } = validBpmsRequests[operation.operationId];
     const path = pathOf(operation, parameters);
@@ -79,7 +82,7 @@ test('PKG-054 every operation of the BPMS API refuses a body which is no JSON, a
   }
 });
 
-test('PKG-054 a report whose path and body name different records is refused with 400 and an empty body', async () => {
+test('PKG-070 a report whose path and body name different records is refused with 400 and an empty body', async () => {
   const idInPath = bpmsOperations.filter((operation) => operation.parameterNames.length > 0);
   for (const operation of idInPath) {
     const { body } = validBpmsRequests[operation.operationId];
@@ -130,4 +133,110 @@ test('PKG-054 every operation of the dev shell simulator API takes its valid req
 
 test('PKG-054 changeUser answers 400 for an empty id, as its file says', async () => {
   assert.equal((await send('/dev-shell/user/', { method: 'POST' })).status, 400);
+});
+
+// What the update stream makes unnecessary: the user interface reads the page of a list again instead.
+const neverAsked = ['getUserTasksUpdate', 'getWorkflowsUpdate', 'deleteSettingOfCurrentUser'];
+const json = (method, body) => ({ method, body });
+
+// One request per operation of the GUI API, with the status of its file. A list in the place of one request is asked in order.
+const guiRequests = {
+  appInformation: ['/app/info'],
+  currentUser: ['/app/current-user'],
+  putSettingOfCurrentUser: ['/app/current-user/settings/bc:theme', json('PUT', { chosen: 'dark' }), 204],
+  getSettingOfCurrentUser: ['/app/current-user/settings/bc:theme'],
+  getGroupHierarchyOfCurrentUser: ['/app/current-user/group-hierarchy'],
+  getUpdates: ['/updates'],
+  markTasksAsRead: ['/usertask/mark-as-read', json('PATCH', { userTaskIds: ['open-task'] })],
+  markTaskAsRead: ['/usertask/open-task/mark-as-read?unread=true', { method: 'PATCH' }],
+  assignTasks: ['/usertask/assign?userId=joe', json('PATCH', { userTaskIds: ['open-task'] })],
+  assignTask: ['/usertask/open-task/assign?userId=joe', { method: 'PATCH' }],
+  claimTasks: ['/usertask/claim', json('PATCH', { userTaskIds: ['open-task'] })],
+  claimTask: ['/usertask/open-task/claim', { method: 'PATCH' }],
+  setFollowUpDate: ['/usertask/open-task/follow-up-date', json('PATCH', { timestamp: at })],
+  setUserTasksNote: ['/usertask/note', json('PATCH', { userTaskIds: ['open-task'], text: 'for all' })],
+  setUserTaskNote: ['/usertask/open-task/note', json('PATCH', { text: 'for one' })],
+  countUserTasks: ['/usertask/count', json('POST', { filters: [{ key: 'a', mode: 'All' }] })],
+  getUserTask: ['/usertask/open-task'],
+  getUserTasks: ['/usertask', json('POST', { pageNumber: 0, pageSize: 20 })],
+  getUserTaskKwicResults: ['/usertask?query=op', json('OPTIONS', {})],
+  findUsers: ['/user?query=doe&limit=2', { method: 'POST' }],
+  getUserTasksOfWorkflow: ['/workflow/open-case/usertasks', json('POST', {})],
+  getWorkflows: ['/workflow', json('POST', { pageNumber: 0, pageSize: 20 })],
+  getKwicResults: ['/workflow?query=op', json('OPTIONS', {})],
+  setWorkflowsNote: ['/workflow/note', json('PATCH', { workflowIds: ['open-case'], text: 'for all' })],
+  setWorkflowNote: ['/workflow/open-case/note', json('PATCH', { text: 'for one' })],
+  countWorkflows: ['/workflow/count', json('POST', { filters: [{ key: 'a', mode: 'All' }] })],
+  getWorkflow: ['/workflow/open-case'],
+  getWorkflowModule: ['/workflow-module/m-of-jane'],
+  getWorkflowModules: ['/workflow-module'],
+  getNotificationMedia: ['/notifications/media'],
+  saveNotificationConfiguration: ['/notifications/config', json('PUT', { globalAllViaMedium: { email: true } })],
+  getNotificationConfiguration: ['/notifications/config'],
+  saveRecipientConfiguration: ['/notifications/recipient-config/email', json('PUT', { emailAddress: 'jane@example.com' })],
+  getRecipientConfiguration: ['/notifications/recipient-config'],
+  getNotificationWorkflows: ['/notifications/workflows'],
+};
+
+const operationIdsOfTheGuiApi = guiSpecs.flatMap((spec) => Object.values(spec.paths)).flatMap((methods) => Object.values(methods)).map((operation) => operation.operationId).filter(Boolean);
+
+test('PKG-070 every operation of the GUI API has a request in this test, apart from the ones no code of this repository asks', () => {
+  assert.deepEqual([...Object.keys(guiRequests), ...neverAsked].sort(), operationIdsOfTheGuiApi.sort());
+  const root = join(import.meta.dirname, '../../..');
+  const sources = ['packages/ui/src', 'packages/bc-module-host/src', 'packages/bc-dev-shell-vue/src', 'packages/bc-dev-shell-react/src', 'packages/bc-dev-shell-angular/src']
+    .flatMap((folder) => readdirSync(join(root, folder), { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile() && !entry.parentPath.includes('generated'));
+  assert.ok(sources.length > 50);
+  for (const { parentPath, name } of sources) {
+    const source = readFileSync(join(parentPath, name), 'utf8');
+    for (const operationId of neverAsked) assert.equal(source.includes(`.${operationId}(`), false, `${name} asks ${operationId}`);
+  }
+});
+
+const signedInAsJane = async () => (await send('/dev-shell/user/jane', { method: 'POST' })).headers.get('set-cookie').split(';')[0];
+
+const setUpOneOpenTask = async () => {
+  await send('/bpms/api/v1_1/workflow-module/m-of-jane', { method: 'POST', body: { id: 'm-of-jane', uri: '/wm/m-of-jane', accessibleToGroups: ['LOAN_OFFICERS'] } });
+  await send('/bpms/api/v1_1/workflow/created', { method: 'POST', body: { ...workflowBody, workflowId: 'open-case' } });
+  await send('/bpms/api/v1_1/usertask/created', { method: 'POST', body: { ...userTaskBody, title: { en: 'Open' }, userTaskId: 'open-task', workflowId: 'open-case' } });
+};
+
+test('PKG-070 every call of the GUI API is answered below the path of the cockpit and below the one of the dev shells', async () => {
+  await setUpOneOpenTask();
+  const cookie = await signedInAsJane();
+  const ofTheCockpitAlone = ['appInformation', 'getUpdates'];
+  for (const base of ['/gui/api/v1', '/official-api/gui/api/v1']) {
+    for (const [operationId, [path, options = {}, status = 200]] of Object.entries(guiRequests)) {
+      if (base !== '/gui/api/v1' && ofTheCockpitAlone.includes(operationId)) continue;
+      const answer = await send(base + path, { ...options, headers: { cookie } });
+      assert.equal(answer.status, status, `${base}: ${operationId}`);
+      await answer.body?.cancel();
+    }
+  }
+});
+
+test('PKG-070 the actions of a user change the task, and an ended or suspended one refuses them with 409', async () => {
+  await setUpOneOpenTask();
+  const cookie = await signedInAsJane();
+  const act = (path, body) => send(`/gui/api/v1/usertask${path}`, { method: 'PATCH', body, headers: { cookie } });
+  const read = async (id) => (await send(`/gui/api/v1/usertask/${id}`)).json();
+
+  await act('/open-task/claim');
+  await act('/open-task/assign?userId=joe');
+  await act('/open-task/note', { text: 'call back' });
+  const changed = await read('open-task');
+  assert.equal(changed.assignee.displayShort, 'Doe, J.');
+  assert.deepEqual(changed.candidateUsers.map(({ id }) => id), ['joe']);
+  assert.equal(changed.note, 'call back');
+  await act('/open-task/claim?unclaim=true');
+  assert.equal((await read('open-task')).assignee, undefined);
+
+  await send('/bpms/api/v1_1/usertask/open-task/suspended', { method: 'POST', body: { ...lifecycleOfTask, userTaskId: 'open-task' } });
+  assert.equal((await act('/open-task/claim')).status, 409);
+  assert.equal((await act('/open-task/note', { text: 'still possible' })).status, 200);
+  await send('/bpms/api/v1_1/usertask/open-task/completed', { method: 'POST', body: { ...userTaskBody, userTaskId: 'open-task' } });
+  assert.equal((await act('/open-task/note', { text: 'too late' })).status, 409);
+  assert.equal((await act('/claim', { userTaskIds: ['open-task', 'unknown'] })).status, 409);
+  assert.equal((await act('/claim', { userTaskIds: ['unknown'] })).status, 200);
+  assert.equal((await act('/unknown/claim')).status, 404);
 });

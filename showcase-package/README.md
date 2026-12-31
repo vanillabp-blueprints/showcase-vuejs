@@ -347,25 +347,27 @@ repository. In a dev container, the browser outside reaches a port at its number
    The realm `business-cockpit` is imported on the first start of an empty Keycloak. After a
    change of `keycloak/realm.json`, run `docker compose down` and start again.
 
-2. The local npm registry for the packages of the cockpit (`@acme/*`), once:
+2. The packages of the cockpit (`@acme/*`) for the user interfaces of the two modules, once:
 
    ```bash
-   cd business-cockpit-ui
-   cp -n .npmrc.example .npmrc
-   docker compose up -d --build
-   npm run build && npm run publish:npm
+   (cd ../business-cockpit-ui && docker compose up -d --wait && npm ci && npm run publish:snapshot)
+   (cd loan-approval/ui && npm install)
+   (cd loan-maintenance/ui && npm install)
    ```
 
-   Verdaccio 7 answers 401 to a token it did not issue. If your user `~/.npmrc` has the line
-   `//localhost:4873/:_authToken=fake`, get a token of the registry and hand the install a
-   configuration with it:
+   The first line starts a local npm registry and publishes the packages into it, see
+   [the `README.md` of the user interface](../business-cockpit-ui/README.md#publish-a-snapshot-on-one-machine).
+
+   The lock files name the first snapshot, `0.1.0-SNAPSHOT.0`, which every new registry has. So after
+   a second `npm run publish:snapshot`, `npm install` and `npm ci` still install the first one. This
+   takes the newest one, in the folder `ui` of each module:
 
    ```bash
-   curl -s -X PUT -H 'content-type: application/json' -d '{"name":"admin","password":"admin"}' \
-     http://localhost:4873/-/user/org.couchdb.user:admin
-   # write the token as //localhost:4873/:_authToken=<token> into a file, then:
-   npm install --userconfig <that file>
+   npm update @acme/bc-types @acme/bc-module-kit @acme/bc-module-host @acme/bc-theme @acme/bc-dev-shell-vue
    ```
+
+   It writes the newer snapshot into `package-lock.json`. Do not commit that, because nobody else has
+   this snapshot. `git checkout package-lock.json` takes it back.
 
 ## Build
 
@@ -376,7 +378,7 @@ mvn -B -ntp verify -Pcamunda7
 This builds every module, runs all tests (unit, integration with the simulated systems, the
 browser login against a real cockpit stack which the tests start themselves) and the coverage gate
 of 85 percent instructions in the workflow modules. It builds the parts for the cockpit with npm,
-so the `@acme/*` packages must be in `node_modules` (see the Verdaccio step above). Without npm:
+so the `@acme/*` packages must be in `node_modules` (see the step above). Without npm:
 add `-Dui.skip=true`; the application then serves no parts. The result is
 `application/target/showcase-application.jar` and
 `simulator/application/target/simulator-application-0.1.0-SNAPSHOT-runnable.jar`.
@@ -535,7 +537,7 @@ module the page "Process driver" does the same with a click (next section).
 Open `http://localhost:8080` (from outside `http://localhost:<8080 + $HOST_PORTOFFSET>`). The
 password of every user is the name of the user.
 
-| User    | Groups                   | Sees the modules                |
+| User    | Groups of this service   | Sees the modules                |
 |---------|--------------------------|---------------------------------|
 | `alice` | `ADVISORS`               | `loan-approval`                 |
 | `erin`  | `ADVISORS`               | `loan-approval`                 |
@@ -545,10 +547,11 @@ password of every user is the name of the user.
 | `carol` | `RISK_TEAM`, `APPROVERS` | `loan-approval`, `loan-maintenance` |
 | `dave`  | `APPROVERS`              | `loan-approval`                 |
 | `grace` | `RISK_MANAGERS`          | `loan-approval`, `loan-maintenance` |
-| `john`  | none                     | nothing                         |
+| `john`  | none                     | nothing of this service         |
 
-The realm has more users of the cockpit itself (`jane`, `joe`, `mary`, `clerk`, `officer`,
-`visitor`) which this service does not use. `alice` requests loans and calls customers, `lea`
+Some of them have more groups in Keycloak, for the VanillaBP blueprints which report to the same
+cockpit. The realm also has users this service does not know, see
+[the list of all test users](../business-cockpit-backend/README.md#test-users-and-groups). `alice` requests loans and calls customers, `lea`
 hands a case to another advisor, `frank` checks documents and contracts, `bob` rates and assesses
 risk, `carol` assesses and approves (but never the loan she assessed), `dave` approves, `grace`
 starts portfolio reviews.
@@ -557,7 +560,7 @@ starts portfolio reviews.
 
 Each workflow module has the parts for the cockpit in an npm project, with the dev shell which
 stands in for the cockpit while somebody works on them. Start the simulator and the application with
-the process driver (see "Demo scenarios and the process driver"), after the packages of the cockpit are installed (the Verdaccio steps above, `npm install --userconfig ...`), then:
+the process driver (see "Demo scenarios and the process driver"), after the packages of the cockpit are installed (the step above), then:
 
 ```bash
 cd loan-approval/ui && npm run start          # http://127.0.0.1:5175

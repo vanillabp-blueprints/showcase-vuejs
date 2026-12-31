@@ -6,7 +6,7 @@ const backend = new URL('../../business-cockpit-backend/', import.meta.url);
 const image = /quay\.io\/keycloak\/keycloak:([^"'\s]+)/;
 const tagIn = (file) => readFileSync(new URL(file, backend), 'utf8').match(image)?.[1];
 const compose = tagIn('docker-compose.yaml');
-const testsFolder = 'application/src/test/java/com/acme/cockpit/';
+const testsFolder = 'src/test/java/com/acme/cockpit/';
 const tagsOfTests = readdirSync(new URL(testsFolder, backend), { recursive: true })
   .filter((name) => name.endsWith('.java'))
   .map((name) => ({ name, tag: tagIn(testsFolder + name) }))

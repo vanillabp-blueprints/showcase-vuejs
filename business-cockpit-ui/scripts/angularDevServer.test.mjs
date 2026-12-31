@@ -75,17 +75,15 @@ test('DS-030 a published dev shell holds built JavaScript and no .vue file', () 
   }
 });
 
-test('DS-031 the dev shells of React and Angular draw toasts as plain elements and the dialog as a native modal dialog, styled with theme tokens', () => {
-  for (const framework of ['react', 'angular']) {
-    const folder = join(root, `packages/bc-dev-shell-${framework}/src`);
-    const sources = filesBelow(folder).filter((file) => !file.includes('generated') && /\.(ts|tsx)$/.test(file));
-    const all = sources.map((file) => readFileSync(file, 'utf8')).join('\n');
-    assert.match(all, /<dialog\b|createElement\('dialog'\)|createElement\("dialog"\)/, `${framework} uses the native dialog`);
-    assert.match(all, /showModal\(\)/, `${framework} opens it modal`);
-    const style = readFileSync(join(folder, 'shellStyle.ts'), 'utf8');
-    const dialogRule = style.split('\n').filter((line) => /dev-shell-dialog/.test(line)).join('\n');
-    assert.match(dialogRule, /var\(--/, `${framework} styles with tokens`);
-    assert.doesNotMatch(dialogRule, /#[0-9a-fA-F]{3,8}\b|rgb\(/, `${framework} has no fixed colour in the dialog rule`);
+test('DS-027 a dev shell takes its toasts and its dialog from the design library named for its framework, which is a peer dependency', () => {
+  const libraries = { vue: 'vuetify', react: '@mui/material', angular: '@angular/material' };
+  for (const [framework, library] of Object.entries(libraries)) {
+    const folder = `packages/bc-dev-shell-${framework}`;
+    assert.ok(json(`${folder}/package.json`).peerDependencies[library], `${framework} names ${library}`);
+    const overlays = readdirSync(join(root, folder, 'src')).find((name) => name.startsWith('DevShellOverlays.'));
+    const source = text(`${folder}/src/${overlays}`);
+    assert.ok(source.includes(`from '${library}/`), `the overlays of ${framework} come from ${library}`);
+    assert.doesNotMatch(source, /<dialog|showModal/, `${framework} draws no dialog of its own`);
   }
 });
 
