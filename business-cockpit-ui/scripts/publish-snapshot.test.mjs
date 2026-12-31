@@ -1,4 +1,4 @@
-// PKG-066, PKG-067, PKG-076: what is published, with which version and into which registry.
+// PKG-066, PKG-067, PKG-076, PKG-077: what is published, with which version and into which registry.
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,7 +64,7 @@ test('PKG-066 every public package gets the counter after the highest one of all
   assert.deepEqual(callsOf('unpublish'), []);
 });
 
-test('PKG-066 latest stays on a release, and moves with the snapshots of a package which has no release', () => {
+test('PKG-077 latest stays on a release, and moves with the snapshots of a package which has no release', () => {
   const { npm, callsOf } = npmWith({ '@acme/bc-types': ['1.3.0', '1.4.0-SNAPSHOT.0'], '@acme/bc-theme': ['1.4.0-SNAPSHOT.0'] });
   publishSnapshot({ folder, npm });
   const moved = callsOf('dist-tag').map(([, , version, tag]) => `${version} ${tag}`);
@@ -73,7 +73,7 @@ test('PKG-066 latest stays on a release, and moves with the snapshots of a packa
   assert.ok(!moved.some((call) => call.startsWith('@acme/bc-types@')));
 });
 
-test('PKG-066 latest never moves on npmjs.com, which is also the registry of a scope without one', () => {
+test('PKG-077 latest never moves on npmjs.com, which is also the registry of a scope without one', () => {
   for (const registry of ['https://registry.npmjs.org/', 'undefined']) {
     const { npm, callsOf } = npmWith({}, { registry });
     publishSnapshot({ folder, npm });

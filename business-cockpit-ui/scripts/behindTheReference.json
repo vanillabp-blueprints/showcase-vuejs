@@ -1,13 +1,9 @@
 {
   "comment": "The state of the reference checklist this cockpit is compared with, and every item it does not follow. Each item left in 'missing' or 'changed' has a reason. When 'skillCommit' moves, add what is new.",
   "repository": "vanillabp/skills",
-  "skillCommit": "d80626955c55c3b46e636232db4b5caaaf7cc73d",
+  "skillCommit": "c65a92de0b3fe7ffb6688d856a57cd90cb0e8cf4",
   "reference": "skills/business-cockpit-creator/references/reference-1.0.0.md",
-  "missing": [
-    "BE-044"
-  ],
+  "missing": [],
   "changed": [],
-  "reasons": {
-    "BE-044": "The backend runs on Spring Boot 4.2, newer than the 4.1 the cockpit 1.0.0 is built with. So it imports spring-cloud-dependencies as well, as the section 'A newer Spring Boot' of references/backend.md describes. The item allows only the Spring Boot of the cockpit and no spring-cloud-dependencies. The rest of the item holds."
-  }
+  "reasons": {}
 }

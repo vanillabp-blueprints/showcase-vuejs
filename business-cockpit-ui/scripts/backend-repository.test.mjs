@@ -1,4 +1,4 @@
-// BE-019, BE-037, BE-043, BE-045: what can be read off the files of the backend repository.
+// BE-019, BE-025, BE-043, BE-045, BE-047: what can be read off the files of the backend repository.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -16,6 +16,11 @@ test('BE-045 the backend repository is one project which builds no types jar and
 
 test('BE-025 the login takes the starter which is not deprecated, without a version', () => {
   assert.match(read('pom.xml'), /<artifactId>spring-boot-starter-security-oauth2-client<\/artifactId>\s*<\/dependency>/);
+});
+
+test('BE-047 the BOMs of Spring Boot and of the cockpit are imported once, and the one of Spring Cloud directly after the one of Spring Boot', () => {
+  const imported = [...read('pom.xml').matchAll(/<artifactId>([^<]+)<\/artifactId>\s*<version>[^<]+<\/version>\s*<type>pom<\/type>\s*<scope>import<\/scope>/g)].map((match) => match[1]);
+  assert.deepEqual(imported, ['spring-boot-dependencies', 'spring-cloud-dependencies', 'business-cockpit-bom']);
 });
 
 test('BE-019 the README names every test user with the groups', () => {
