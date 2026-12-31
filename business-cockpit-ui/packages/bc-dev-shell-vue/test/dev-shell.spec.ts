@@ -147,6 +147,34 @@ test('DS-027 openDialog shows the component of its element in a modal dialog, cl
   await expect(page.getByTestId('outcome')).toHaveText('done yes');
 });
 
+test('DS-027 a toast above an open dialog leaves its web component where it is, with what the user has typed', async ({ page }) => {
+  // A web component which is moved in the page is disconnected and connected again, and may lose what it holds.
+  await page.addInitScript(() => {
+    const counted = window as unknown as { connected: Record<string, number> };
+    counted.connected = {};
+    const define = customElements.define.bind(customElements);
+    customElements.define = (name, element, options) => {
+      const connectedCallback = element.prototype.connectedCallback;
+      element.prototype.connectedCallback = function () {
+        counted.connected[name] = (counted.connected[name] ?? 0) + 1;
+        connectedCallback?.call(this);
+      };
+      define(name, element, options);
+    };
+  });
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('open-dialog').click();
+  await page.getByTestId('dialog-remark').fill('half a sentence');
+
+  await page.getByTestId('dialog-notify').click();
+  await expect(page.locator('.v-snackbar', { hasText: 'Checked' })).toBeVisible();
+
+  await expect(page.getByTestId('dialog-remark')).toHaveValue('half a sentence');
+  expect(await page.evaluate(() => (window as unknown as { connected: Record<string, number> }).connected['test-module-review--confirm--dialog'])).toBe(1);
+  await page.getByTestId('dialog-yes').click();
+  await expect(page.getByTestId('outcome')).toHaveText('done yes');
+});
+
 test('DS-007 the developer chooses the language, and the part gets it', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await expect(page.getByTestId('form-language')).toHaveText('Language en');

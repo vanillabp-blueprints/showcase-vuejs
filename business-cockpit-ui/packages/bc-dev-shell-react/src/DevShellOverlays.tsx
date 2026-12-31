@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import Alert from '@mui/material/Alert';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
@@ -26,13 +27,15 @@ const ToastOfPart = ({ id, level, text, sticky, index }: Toast & { index: number
 /** The toasts and the modal dialog of the dev shell, built from components of Material UI. */
 export const DevShellOverlays = () => {
   const { toasts, dialog } = useOverlays();
+  // The web component belongs to the dialog while it is open. The function stays the same until another dialog opens. React
+  // would call a new one after every toast, and the web component would be moved and lose what the user has typed.
+  const placeWebComponent = useCallback((place: HTMLDivElement | null) => { if (dialog) place?.append(dialog.element); }, [dialog]);
   return (
     <ThemeProvider theme={devShellTheme}>
       {/* It has no onClose, so only the part closes its dialog, never the Escape key. In the dark look Material UI lays a light
           image over the surface of the theme, and the cockpit has none. */}
       <Dialog open={dialog !== undefined} maxWidth="sm" fullWidth data-testid="part-dialog" slotProps={{ paper: { sx: { backgroundImage: 'none' } } }}>
-        {/* The web component belongs to the dialog while it is open. */}
-        <DialogContent ref={(place: HTMLDivElement | null) => { if (dialog) place?.append(dialog.element); }} />
+        <DialogContent ref={placeWebComponent} />
       </Dialog>
       {toasts.map((toast, index) => <ToastOfPart key={toast.id} {...toast} index={index} />)}
     </ThemeProvider>
