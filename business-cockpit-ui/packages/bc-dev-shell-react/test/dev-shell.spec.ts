@@ -390,34 +390,41 @@ test('DS-023 the settings service of the dev shell keeps the settings in memory 
 
 test('DS-024 the start page lists the workflow modules the chosen user sees, and asks again after every change of the user', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
   await chooseUser(page, 'john');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'risk-module', 'test-module']);
   await chooseUser(page, 'jane');
   await expect(modulesOfStart(page)).toHaveText(['risk-module', 'test-module']);
   await chooseUser(page, 'joe');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
-  // A user in none of the groups sees no module, not even the one without groups, and so does nobody.
+  // A user in none of the groups sees no module, not even the one without groups.
   await chooseUser(page, 'mary');
   await expect(modulesOfStart(page)).toHaveCount(0);
   await expect(page.getByRole('status')).toContainText('sees no workflow module');
   await chooseUser(page, 'joe');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
   await chooseUser(page, 'No user');
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
   await expect(modulesOfStart(page)).toHaveCount(0);
 });
 
 test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {
   const askedForModules = page.waitForRequest((request) => new URL(request.url()).pathname === '/official-api/gui/api/v1/workflow-module');
   await page.goto('/');
-  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
   await askedForModules;
+  await chooseUser(page, 'jane');
+  await expect(page.getByRole('combobox', { name: 'Workflow module' })).toBeVisible();
 });
 
-test('DS-024 a user who sees no module is told so instead of an empty list', async ({ page }) => {
-  await page.route('**/official-api/gui/api/v1/workflow-module', (route) => route.fulfill({ json: { modules: [] } }));
+test('DS-024 without a user the start page asks for one, and a user who sees no module is told so, both without an empty drop-down', async ({ page }) => {
+  const choiceOfTheModule = page.getByRole('combobox', { name: 'Workflow module' });
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await expect(page.getByRole('status')).toHaveText('Choose a user to see workflow modules.');
+  await expect(choiceOfTheModule).toHaveCount(0);
+
+  await chooseUser(page, 'mary');
+  await expect(page.getByRole('status')).toHaveText('The chosen user sees no workflow module.');
+  await expect(choiceOfTheModule).toHaveCount(0);
   await expect(modulesOfStart(page)).toHaveCount(0);
 });
 

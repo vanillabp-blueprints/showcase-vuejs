@@ -269,7 +269,7 @@ export const DevShellApp = defineComponent({
     const pageOfDevShell = () => {
       const { kind: shown, id } = address.value;
       if (shown === 'start') {
-        return h(StartPage, { workflowModuleId: chosenModuleId.value, moduleIds: moduleIds.value, language: language.value, devShellPages: props.devShellPages, goTo, onChooseModule: chooseModule });
+        return h(StartPage, { workflowModuleId: chosenModuleId.value, isUserChosen: currentUser.value !== undefined, moduleIds: moduleIds.value, language: language.value, devShellPages: props.devShellPages, goTo, onChooseModule: chooseModule });
       }
       if (shown === 'columns') {
         return h(ColumnsPage, { workflowModuleId: chosenModuleId.value, language: language.value, userTaskListColumns: props.userTaskListColumns, workflowListColumns: props.workflowListColumns });

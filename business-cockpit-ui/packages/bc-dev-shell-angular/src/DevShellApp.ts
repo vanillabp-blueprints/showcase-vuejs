@@ -107,6 +107,7 @@ const settingOfModule = 'bc:workflowModule';
           @case ('start') {
             <dev-shell-start-page
               [workflowModuleId]="chosenModuleId()"
+              [isUserChosen]="currentUser() !== undefined"
               [moduleIds]="moduleIds()"
               [language]="language()"
               [devShellPages]="devShellPages()"

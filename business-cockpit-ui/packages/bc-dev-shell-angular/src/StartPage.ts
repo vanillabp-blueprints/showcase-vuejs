@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { addressOfDevShellPage, titleOfPage } from '@acme/bc-module-host';
+import { addressOfDevShellPage, titleOfPage, whyNoModulesAreShown } from '@acme/bc-module-host';
 import type { DevShellPage } from './devShellPages.js';
 
 const FIRST_LANGUAGE = 'en';
@@ -33,14 +33,14 @@ const FIRST_LANGUAGE = 'en';
         }
       </ul>
       <h2>Workflow modules</h2>
-      <select aria-label="Workflow module" (change)="chooseModule.emit($any($event.target).value)">
-        @for (id of moduleIds(); track id) {
-          <option [value]="id" [selected]="id === workflowModuleId()">{{ id }}</option>
-        }
-      </select>
-      @if (moduleIds().length === 0) {
-        <p role="status">The chosen user sees no workflow module.</p>
+      @if (whyNoModules(); as why) {
+        <p role="status">{{ why }}</p>
       } @else {
+        <select aria-label="Workflow module" (change)="chooseModule.emit($any($event.target).value)">
+          @for (id of moduleIds(); track id) {
+            <option [value]="id" [selected]="id === workflowModuleId()">{{ id }}</option>
+          }
+        </select>
         <ul class="dev-shell-modules">
           @for (id of moduleIds(); track id) {
             <li>{{ id }}</li>
@@ -52,12 +52,15 @@ const FIRST_LANGUAGE = 'en';
 })
 export class StartPage {
   readonly workflowModuleId = input.required<string>();
+  readonly isUserChosen = input.required<boolean>();
   /** The ids of the workflow modules the chosen user sees. */
   readonly moduleIds = input.required<string[]>();
   readonly language = input.required<string>();
   readonly devShellPages = input.required<DevShellPage[]>();
   readonly goTo = output<string>();
   readonly chooseModule = output<string>();
+
+  protected readonly whyNoModules = computed(() => whyNoModulesAreShown(this.isUserChosen(), this.moduleIds()));
 
   protected readonly links = computed(() =>
     this.devShellPages().map((page) => ({ id: page.id, path: addressOfDevShellPage(page.id), title: titleOfPage(page, this.language(), FIRST_LANGUAGE) })));
