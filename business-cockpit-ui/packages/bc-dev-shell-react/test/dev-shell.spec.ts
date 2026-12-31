@@ -143,6 +143,16 @@ test('DS-027 openDialog shows the component of its element in a modal dialog, cl
   await expect(page.getByTestId('outcome')).toHaveText('done yes');
 });
 
+test('DS-005 DS-027 in the dark look the controls of the browser are dark and the dialog has the surface of the theme, as in the cockpit', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/tasks/task-review');
+  await page.getByTestId('open-dialog').click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+  const surface = page.locator('.MuiDialog-paper');
+  await expect(surface).toHaveCSS('background-color', 'rgb(33, 22, 8)');
+  await expect(surface).toHaveCSS('background-image', 'none');
+});
+
 test('DS-007 the developer chooses the language, and the part gets it', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await expect(page.getByTestId('form-language')).toHaveText('Language en');

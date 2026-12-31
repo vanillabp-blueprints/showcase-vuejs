@@ -28,8 +28,9 @@ export const DevShellOverlays = () => {
   const { toasts, dialog } = useOverlays();
   return (
     <ThemeProvider theme={devShellTheme}>
-      {/* It has no onClose, so only the part closes its dialog, never the Escape key. */}
-      <Dialog open={dialog !== undefined} maxWidth="sm" fullWidth data-testid="part-dialog">
+      {/* It has no onClose, so only the part closes its dialog, never the Escape key. In the dark look Material UI lays a light
+          image over the surface of the theme, and the cockpit has none. */}
+      <Dialog open={dialog !== undefined} maxWidth="sm" fullWidth data-testid="part-dialog" slotProps={{ paper: { sx: { backgroundImage: 'none' } } }}>
         {/* The web component belongs to the dialog while it is open. */}
         <DialogContent ref={(place: HTMLDivElement | null) => { if (dialog) place?.append(dialog.element); }} />
       </Dialog>

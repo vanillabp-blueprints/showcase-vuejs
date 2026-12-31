@@ -22,6 +22,7 @@ const headerStyle = `
 .dev-shell-snack-bar { --mat-snack-bar-container-color: transparent; }
 .dev-shell-snack-bar .mdc-snackbar__surface { box-shadow: none; }
 .mat-mdc-dialog-container { --mat-dialog-container-color: var(--bg); --mat-dialog-supporting-text-color: var(--text-color); --mat-dialog-container-shape: var(--radius-md); color: inherit; }
+@media (prefers-color-scheme: dark) { .mat-mdc-dialog-container { --mat-dialog-container-color: var(--bg-subtle); } }
 .dev-shell-toast { margin-top: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); box-shadow: var(--shadow-2); cursor: pointer; color: #FFFFFF; background: #1976D2; }
 .dev-shell-toast[data-level="success"] { background: #4CAF50; }
 .dev-shell-toast[data-level="warning"] { background: #FB8C00; }

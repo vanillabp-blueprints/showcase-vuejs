@@ -16,6 +16,9 @@ export const pageStyle = `
 // The Vue dev shell has them from the same design library; the other dev shells write them.
 export const plainPageStyle = `
 html { overflow-x: hidden; }
+/* The controls of the browser follow the look too, as in the cockpit. */
+:root { color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }
 body { margin: 0; background: var(--bg); color: color-mix(in srgb, var(--text-color) 87%, transparent); font-family: Roboto, sans-serif; font-size: 1rem; line-height: 1.5; }
 .dev-shell-app { display: flex; }
 .dev-shell-wrap { display: flex; flex-direction: column; flex: 1 1 auto; position: relative; max-width: 100%; }

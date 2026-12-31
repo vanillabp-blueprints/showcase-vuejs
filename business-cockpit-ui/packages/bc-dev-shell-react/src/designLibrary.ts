@@ -1,12 +1,14 @@
 import { createTheme, type PaletteOptions } from '@mui/material/styles';
 import { vuetifyThemes } from '@acme/bc-theme';
 
-// The colours of a toast are the ones of the cockpit's toasts.
+// Material UI takes `dark` in the dark look, and a toast has one colour in both, as in the other dev shells.
+const colourOf = (main: string) => ({ main, dark: main, contrastText: '#FFFFFF' });
+
 const levels: PaletteOptions = {
-  success: { main: '#4CAF50', contrastText: '#FFFFFF' },
-  info: { main: '#2196F3', contrastText: '#FFFFFF' },
-  warning: { main: '#FB8C00', contrastText: '#FFFFFF' },
-  error: { main: '#B00020', contrastText: '#FFFFFF' },
+  success: colourOf('#4CAF50'),
+  info: colourOf('#2196F3'),
+  warning: colourOf('#FB8C00'),
+  error: colourOf('#B00020'),
 };
 
 const paletteOf = ({ colors }: (typeof vuetifyThemes)['light']): PaletteOptions => ({
