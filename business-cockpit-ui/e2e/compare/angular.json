@@ -34,6 +34,7 @@
           "builder": "@angular/build:dev-server",
           "options": {
             "buildTarget": "app-angular:build",
+            "prebundle": false,
             "host": "127.0.0.1",
             "port": 5179,
             "proxyConfig": "app-angular/proxy.conf.json",

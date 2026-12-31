@@ -4,6 +4,7 @@
     "rootDir": "../../..",
     "outDir": "../dist-app-angular",
     // The test module has an Angular of its own in its node_modules. One app needs one Angular, or its parts stay empty.
+    // Prebundling would bring one more, so angular.json turns it off.
     "paths": {
       "@acme/bc-dev-shell-angular": ["../../../packages/bc-dev-shell-angular/src/index.ts"],
       "@angular/*": ["../../../node_modules/@angular/*"],

@@ -123,8 +123,8 @@ test('DS-006 a toast of showNotification is shown in its level, and a sticky one
   await page.goto('/tasks/task-review');
   await page.getByTestId('notify').click();
   await page.getByTestId('notify-sticky').click();
-  const saved = page.locator('.dev-shell-toast', { hasText: 'Saved' });
-  const sticky = page.locator('.dev-shell-toast', { hasText: 'Look here' });
+  const saved = page.locator('mat-snack-bar-container .dev-shell-toast', { hasText: 'Saved' });
+  const sticky = page.locator('mat-snack-bar-container .dev-shell-toast', { hasText: 'Look here' });
   await expect(saved).toBeVisible();
   await expect(saved).toHaveAttribute('data-level', 'success');
   await expect(sticky).toHaveAttribute('data-level', 'warning');
@@ -140,9 +140,12 @@ test('DS-027 openDialog shows the component of its element in a modal dialog, cl
   await page.getByTestId('open-dialog').click();
   const dialog = page.getByTestId('part-dialog');
   await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate((element) => (element as HTMLDialogElement).matches(':modal'))).toBe(true);
+  await expect(page.locator('mat-dialog-container', { has: dialog })).toHaveAttribute('aria-modal', 'true');
   await expect(dialog.locator('test-module-review--confirm--dialog')).toHaveCount(1);
   expect(await dialog.locator('test-module-review--confirm--dialog').evaluate((element) => element.shadowRoot?.textContent)).toContain('Sign it?');
+  // The dialog waits for the answer of the part, so the Escape key does not close it.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
   // A modal dialog takes the clicks away from the page below it.
   await expect(page.getByTestId('form-heading').click({ trial: true, timeout: 500 })).rejects.toThrow();
   await dialog.locator('test-module-review--confirm--dialog').getByTestId('dialog-yes').click();
@@ -161,7 +164,7 @@ test('DS-007 the developer chooses the language, and the part gets it', async ({
 test('DS-008 a function the simulator does not answer says so in a toast and still resolves', async ({ page }) => {
   await page.goto('/tasks/task-review');
   await page.getByTestId('claim').click();
-  await expect(page.locator('.dev-shell-toast', { hasText: 'The simulator does not answer "userTask.claim"' })).toBeVisible();
+  await expect(page.locator('mat-snack-bar-container .dev-shell-toast', { hasText: 'The simulator does not answer "userTask.claim"' })).toBeVisible();
   await expect(page.getByTestId('outcome')).toHaveText('done undefined');
 });
 
@@ -169,7 +172,7 @@ test('DS-008 an action the dev shell does not know is refused with its name, and
   await page.goto('/tasks/task-review');
   await page.getByTestId('unknown').click();
   await expect(page.getByTestId('outcome')).toHaveText('The dev shell does not do the action "cockpit.somethingElse".');
-  await expect(page.locator('.dev-shell-toast', { hasText: 'cockpit.somethingElse' })).toBeVisible();
+  await expect(page.locator('mat-snack-bar-container .dev-shell-toast', { hasText: 'cockpit.somethingElse' })).toBeVisible();
 });
 
 test('DS-009 getUserTasks returns the user tasks of the case, from the simulator', async ({ page }) => {
@@ -253,7 +256,7 @@ test('DS-013 the header of the module is tried in the header of the dev shell', 
   await chooseUser(page, 'jane');
   await expect(button.getByTestId('header-button')).toHaveText('Hello jane');
   await button.getByTestId('header-button').click();
-  await expect(page.locator('.dev-shell-toast', { hasText: 'Header button clicked' })).toBeVisible();
+  await expect(page.locator('mat-snack-bar-container .dev-shell-toast', { hasText: 'Header button clicked' })).toBeVisible();
 });
 
 test('DS-011 a simulator which answers 200 without a body when nobody is signed in works too', async ({ page }) => {
@@ -397,15 +400,21 @@ test('DS-023 the settings service of the dev shell keeps the settings in memory 
 
 test('DS-024 the start page lists the workflow modules the chosen user sees, and asks again after every change of the user', async ({ page }) => {
   await page.goto('/');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
   await chooseUser(page, 'john');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'risk-module', 'test-module']);
   await chooseUser(page, 'jane');
   await expect(modulesOfStart(page)).toHaveText(['risk-module', 'test-module']);
   await chooseUser(page, 'joe');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
+  // A user in none of the groups sees no module, not even the one without groups, and so does nobody.
+  await chooseUser(page, 'mary');
+  await expect(modulesOfStart(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await chooseUser(page, 'joe');
+  await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
   await chooseUser(page, 'No user');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(modulesOfStart(page)).toHaveCount(0);
 });
 
 test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {

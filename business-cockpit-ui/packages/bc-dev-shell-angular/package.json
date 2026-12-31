@@ -23,15 +23,19 @@
   "peerDependencies": {
     "@angular/common": "^22.0.0",
     "@angular/core": "^22.0.0",
+    "@angular/material": "^22.3.0",
     "@angular/platform-browser": "^22.0.0"
   },
   "devDependencies": {
     "@angular/build": "22.3.2",
+    "@angular/cdk": "22.3.5",
     "@angular/cli": "22.3.2",
     "@angular/common": "22.3.4",
     "@angular/compiler": "22.3.4",
     "@angular/compiler-cli": "22.3.4",
     "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/material": "22.3.5",
     "@angular/platform-browser": "22.3.4",
     "rxjs": "7.8.2",
     "tslib": "2.8.1"

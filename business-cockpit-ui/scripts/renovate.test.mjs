@@ -28,7 +28,8 @@ test('PKG-032 each framework and the design library has one group', () => {
     vue: ['vue', 'vue-router'],
     vuetify: ['vuetify'],
     react: ['react', 'react-dom', '@types/react', '@types/react-dom'],
-    angular: ['@angular/core', '@angular/common', '@angular/compiler', '@angular/compiler-cli', '@angular/platform-browser', '@angular/build'],
+    angular: ['@angular/core', '@angular/common', '@angular/compiler', '@angular/compiler-cli', '@angular/platform-browser', '@angular/build', '@angular/material'],
+    'material-ui': ['@mui/material', '@emotion/react', '@emotion/styled'],
   };
   for (const [group, names] of Object.entries(expected)) {
     for (const name of names) {
@@ -36,6 +37,13 @@ test('PKG-032 each framework and the design library has one group', () => {
       assert.equal(groupOf(name), group, `${name} belongs to the group ${group}`);
     }
   }
+});
+
+test('PKG-076 the local registry stays on the major version which takes the token of .npmrc', () => {
+  const { allowedVersions } = configuration.packageRules.find((rule) => rule.matchPackageNames.includes('verdaccio/verdaccio'));
+  const allowed = new RegExp(allowedVersions.slice(1, -1));
+  assert.match('6.12.0', allowed);
+  assert.doesNotMatch('7.1.0', allowed);
 });
 
 test('PKG-032 the packages between the workspaces are in no group and are not updated', () => {
