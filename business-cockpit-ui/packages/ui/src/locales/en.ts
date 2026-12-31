@@ -4,6 +4,8 @@ export const en: Texts = {
   myTasks: 'My tasks',
   allTasks: 'All tasks',
   cases: 'Cases',
+  task: 'Task',
+  case: 'Case',
   notifications: 'Notifications',
   language: 'Language',
   theme: 'Appearance',

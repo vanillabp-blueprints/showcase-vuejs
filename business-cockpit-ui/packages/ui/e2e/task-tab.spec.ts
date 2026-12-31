@@ -1,4 +1,4 @@
-import { type BrowserContext, type Page } from '@playwright/test';
+import { type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { answerTheCockpit, clara, berta, rowsOf, task } from './cockpitAnswers';
 import { serveTheModules } from './modulesServed';
@@ -24,8 +24,9 @@ const openFromList = async (page: Page, title: string) => {
 
 const backButton = (page: Page) => page.getByTestId('back-to-list');
 // The tab closes while the click is still being finished, which Playwright reports as an error of the click.
-const clickBackAndWaitForClose = (page: Page) =>
-  Promise.all([page.waitForEvent('close'), backButton(page).click().catch((error) => { if (!page.isClosed()) throw error; })]);
+const clickAndWaitForClose = (page: Page, button: Locator) =>
+  Promise.all([page.waitForEvent('close'), button.click().catch((error) => { if (!page.isClosed()) throw error; })]);
+const clickBackAndWaitForClose = (page: Page) => clickAndWaitForClose(page, backButton(page));
 
 test('TF-007 a click on the title opens the task in a tab of its own, the list stays and keeps its name', async ({ page, context }) => {
   await answerForAllTabs(context, [loanTask('t1', { assignee: berta })]);
@@ -61,7 +62,7 @@ test('TF-017 back to the list asks in a dialog of the cockpit only for the task 
   expect(nativeDialogs).toBe(0);
 
   await backButton(mine).click();
-  await Promise.all([mine.waitForEvent('close'), mine.getByTestId('leave-button').click()]);
+  await clickAndWaitForClose(mine, mine.getByTestId('leave-button'));
   // The user is asked once: the cockpit removed its beforeunload handler before it left.
   expect(nativeDialogs).toBe(0);
 
@@ -89,6 +90,38 @@ test('TF-017 closing the task tab warns with beforeunload only for the task of t
   const theirs = await openFromList(page, 'Check theirs');
   await expect(backButton(theirs)).toBeVisible();
   expect(await warned(theirs)).toBeUndefined();
+});
+
+test('TF-017 a task which ended or left the user after its tab was opened is left without a question and without a warning', async ({ page, context }) => {
+  const changes = { completed: { endedAt: '2026-01-02T08:00:00Z', endReason: 'COMPLETED' }, 'given-away': { assignee: berta } };
+  const tasks = Object.keys(changes).map((id) => loanTask(id, { assignee: clara }));
+  await answerForAllTabs(context, tasks);
+  await page.goto('/tasks');
+  await expect(rowsOf(page)).toHaveCount(2);
+
+  for (const [id, change] of Object.entries(changes)) {
+    let deliver: (body: string) => void = () => undefined;
+    const delivered = new Promise<string>((resolve) => { deliver = resolve; });
+    let connections = 0;
+    await context.route('**/gui/api/v1/updates', async (route) => {
+      if (connections++ === 0) await route.fulfill({ contentType: 'text/event-stream', body: await delivered });
+    });
+    const opened = await openFromList(page, `Check ${id}`);
+    await expect(backButton(opened)).toBeVisible();
+    await expect(opened.getByTestId('task-page').locator('[data-area] > *').first()).toBeAttached();
+    let dialogs = 0;
+    opened.on('dialog', (dialog) => { dialogs++; void dialog.accept(); });
+
+    const readAgain = opened.waitForResponse((response) => new URL(response.url()).pathname.endsWith(`/usertask/${id}`));
+    Object.assign(tasks.find((one) => one.id === id)!, change);
+    deliver(`event: UserTask\ndata: ${JSON.stringify([{ event: { id, name: 'UserTask', type: 'UPDATE' }, source: 'UserTask', timestamp: 1, workflowModuleId: 'vue-module' }])}\n\n`);
+    await readAgain;
+
+    // A click in the page is what lets a browser show its own question at all.
+    await opened.locator('body').click();
+    await clickBackAndWaitForClose(opened);
+    expect(dialogs, id).toBe(0);
+  }
 });
 
 test('TF-018 back to the list focuses the list by its reference inside the click and closes the task tab', async ({ page, context }) => {
@@ -193,7 +226,7 @@ test('TF-045 a list page answers the question on the channel with its visibility
   expect(policies.size).toBe(1);
 });
 
-test('CUST-005 a completed or cancelled task of the user is left without a question and the header of a task has no list toggle', async ({ page, context }) => {
+test('NAV-006 CUST-005 a completed or cancelled task of the user is left without a question and the header of a task has no list toggle', async ({ page, context }) => {
   await answerForAllTabs(context, [
     loanTask('done', { assignee: clara, endedAt: '2026-01-02T08:00:00Z', endReason: 'COMPLETED' }),
     loanTask('gone', { assignee: clara, endedAt: '2026-01-02T08:00:00Z', endReason: 'CANCELLED' }),

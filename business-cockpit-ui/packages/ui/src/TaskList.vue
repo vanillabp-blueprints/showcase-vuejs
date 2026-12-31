@@ -680,9 +680,9 @@ const personsOf = (task: UserTask): Person[] => task.candidateUsers ?? [];
 .task-list :deep(table) { min-width: 900px; }
 /* One table, so the header scrolls sideways with the rows and stays on top when they scroll down. */
 .task-list :deep(thead th) { position: sticky; top: 0; z-index: 1; background: rgb(var(--v-theme-surface)); }
-/* White, so the rows read well; frosted where the page behind is not white. */
+/* The surface of the theme, white in the light look, so the rows read well; frosted where the page behind has another colour. */
 .task-list {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(var(--v-theme-surface), 0.85);
   backdrop-filter: blur(8px);
 }
 .assignee { display: inline-flex; align-items: center; }

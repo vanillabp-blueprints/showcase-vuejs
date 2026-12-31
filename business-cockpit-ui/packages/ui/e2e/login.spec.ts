@@ -31,6 +31,17 @@ test('AUTH-002 an answer without a body sends the browser to the login of the ba
   await expect(page).toHaveURL(new RegExp(`${loginOfTheBackend}$`));
 });
 
+test('AUTH-002 a 401 to the question for the current user sends the browser to the login of the backend', async ({ page }) => {
+  await answerTheApp(page, () => ({ status: 401 }));
+  let pageRequests = 0;
+  await page.route('**/some/screen', (route) => { pageRequests++; return route.fallback(); });
+
+  await page.goto('/some/screen');
+
+  await expect(page).toHaveURL(new RegExp(`${loginOfTheBackend}$`));
+  expect(pageRequests, 'the page is not loaded again and again').toBe(1);
+});
+
 test('AUTH-003 after the login the user interface shows the user of the backend', async ({ page }) => {
   await answerTheApp(page, () => ({ status: 200, body: clerk }));
 

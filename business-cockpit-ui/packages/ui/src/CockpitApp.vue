@@ -10,6 +10,7 @@ import { listenToOtherTabs } from './openTask';
 import { LoginApi } from './generated/cockpit-gui-api';
 import { router } from './router';
 import { screens } from './screens';
+import { keepTheTitleOfTheTab } from './tabTitle';
 import { useTheThemeOfTheUser } from './theme';
 import { keepThePathOfTheLanguage } from './translatedPaths';
 import { listenToUpdates } from './updates';
@@ -35,6 +36,7 @@ onMounted(async () => {
   await useTheLanguageOfTheUser();
   await useTheThemeOfTheUser();
   void keepThePathOfTheLanguage();
+  keepTheTitleOfTheTab(information.titleShort);
   // The requests go out before the header shows the user, so a page which is quiet after it
   // has nothing more to ask.
   askForAllCounts();
