@@ -7,6 +7,7 @@
   "officialGuiApi": { "artifact": "official-gui-api-server", "fileInJar": "v1.yaml" },
   "cockpitGuiApi": { "artifact": "business-cockpit", "fileInJar": "api/gui/v1.yaml" },
   "devShellSimulatorApi": { "artifact": "dev-shell-simulator-api-server", "fileInJar": "dev-shell-simulator-api.yaml" },
+  "bpmsApi": "https://raw.githubusercontent.com/vanillabp/business-cockpit/{version}/apis/bpms-api/openapi/v1_1.yaml",
   "uiJar": { "group": "com.acme", "artifact": "business-cockpit-ui" },
   "typesJar": { "group": "com.acme", "artifact": "business-cockpit-ui-types", "javaPackage": "com.acme.cockpit.ui" }
 }

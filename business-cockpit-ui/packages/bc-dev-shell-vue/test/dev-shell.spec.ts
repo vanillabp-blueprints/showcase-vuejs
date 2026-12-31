@@ -387,15 +387,21 @@ test('DS-023 the settings service of the dev shell keeps the settings in memory 
 
 test('DS-024 the start page lists the workflow modules the chosen user sees, and asks again after every change of the user', async ({ page }) => {
   await page.goto('/');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
   await chooseUser(page, 'john');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'risk-module', 'test-module']);
   await chooseUser(page, 'jane');
   await expect(modulesOfStart(page)).toHaveText(['risk-module', 'test-module']);
   await chooseUser(page, 'joe');
   await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
+  // A user in none of the groups sees no module, not even the one without groups, and so does nobody.
+  await chooseUser(page, 'mary');
+  await expect(modulesOfStart(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('sees no workflow module');
+  await chooseUser(page, 'joe');
+  await expect(modulesOfStart(page)).toHaveText(['admin-module', 'test-module']);
   await chooseUser(page, 'No user');
-  await expect(modulesOfStart(page)).toHaveText(['test-module']);
+  await expect(modulesOfStart(page)).toHaveCount(0);
 });
 
 test('DS-024 the start page offers the choice of the workflow module and asks the GUI API through its client', async ({ page }) => {

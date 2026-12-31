@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, normalize, sep } from 'node:path';
 import type { AppInformation } from '../../../packages/ui/src/generated/cockpit-gui-api/types.gen.ts';
 import type { UserTask, WorkflowModules, Workflow } from '../../../packages/ui/src/generated/official-gui-api/types.gen.ts';
+import { createGuiActions, type Answer, type Person } from './gui-actions.ts';
 import { bpmsOperations, refusalOf } from './specs.ts';
 
 const guiApiPath = '/gui/api/v1';
@@ -52,24 +53,27 @@ const loginCookieName = 'bc';
 const secretOfToken = 'dev-shell-simulator-secret';
 
 /**
- * The users of the dev shell. They include the users which the blueprints name in their dev-shell-simulator.yaml files; a
- * user of two blueprints has the groups of both. keycloak/realm.json of the backend has every one of them (the password
- * equals the id), and a test compares both. The users of the loan service have other groups there, see that test.
+ * The users of the dev shell: the ones of the blueprints, as their dev-shell-simulator.yaml files name them, the ones of the
+ * loan service in showcase-package, and two of the cockpit alone. Several applications know the same user with other
+ * groups, and all of them report to this one cockpit, so such a user has the groups of all of them together.
+ * keycloak/realm.json of the backend holds the same users, and a test compares both.
  */
 export const defaultUsers: PretendUser[] = [
-  { id: 'john', email: 'john@doe.com', firstName: 'John', lastName: 'Doe', groups: ['ADMIN', 'RISK_ASSESSMENT', 'CUSTOMER_SERVICE'] },
+  { id: 'john', email: 'john@example.com', firstName: 'John', lastName: 'Jaeger', groups: ['ADMIN', 'RISK_ASSESSMENT', 'CUSTOMER_SERVICE'] },
   { id: 'jane', email: 'jane@doe.com', firstName: 'Jane', lastName: 'Doe', groups: ['RISK_ASSESSMENT', 'LOAN_OFFICERS', 'LOAN_APPROVAL'] },
   { id: 'joe', email: 'joe@doe.com', firstName: 'Joe', lastName: 'Doe', groups: ['ADMIN'] },
   { id: 'mary', email: 'mary@doe.com', firstName: 'Mary', lastName: 'Doe', groups: ['LOAN_APPROVAL_USERS'] },
-  { id: 'alice', email: 'alice@example.com', firstName: 'Alice', lastName: 'Advisor', groups: ['LOAN_APPROVAL_REQUEST_LOAN', 'LOAN_APPROVAL_CALL_CUSTOMER'] },
-  { id: 'erin', email: 'erin@example.com', firstName: 'Erin', lastName: 'Advisor', groups: ['LOAN_APPROVAL_REQUEST_LOAN', 'LOAN_APPROVAL_CALL_CUSTOMER'] },
-  { id: 'lea', email: 'lea@example.com', firstName: 'Lea', lastName: 'Lead', groups: ['LOAN_APPROVAL_CHANGE_ADVISOR'] },
-  { id: 'bob', email: 'bob@example.com', firstName: 'Bob', lastName: 'Risk', groups: ['LOAN_APPROVAL_ASSESS_RISK'] },
-  { id: 'carol', email: 'carol@example.com', firstName: 'Carol', lastName: 'Risk', groups: ['LOAN_APPROVAL_ASSESS_RISK', 'LOAN_APPROVAL_APPROVE_LOAN'] },
-  { id: 'dave', email: 'dave@example.com', firstName: 'Dave', lastName: 'Approver', groups: ['LOAN_APPROVAL_APPROVE_LOAN'] },
+  { id: 'alice', email: 'alice@example.com', firstName: 'Alice', lastName: 'Adler', groups: ['LOAN_APPROVAL_REQUEST_LOAN', 'LOAN_APPROVAL_CALL_CUSTOMER', 'ADVISORS'] },
+  { id: 'erin', email: 'erin@example.com', firstName: 'Erin', lastName: 'Engel', groups: ['LOAN_APPROVAL_REQUEST_LOAN', 'LOAN_APPROVAL_CALL_CUSTOMER', 'ADVISORS'] },
+  { id: 'lea', email: 'lea@example.com', firstName: 'Lea', lastName: 'Lang', groups: ['LOAN_APPROVAL_CHANGE_ADVISOR', 'TEAM_LEADS'] },
+  { id: 'bob', email: 'bob@example.com', firstName: 'Bob', lastName: 'Berger', groups: ['LOAN_APPROVAL_ASSESS_RISK', 'RISK_TEAM'] },
+  { id: 'carol', email: 'carol@example.com', firstName: 'Carol', lastName: 'Cerny', groups: ['LOAN_APPROVAL_ASSESS_RISK', 'LOAN_APPROVAL_APPROVE_LOAN', 'RISK_TEAM', 'APPROVERS'] },
+  { id: 'dave', email: 'dave@example.com', firstName: 'Dave', lastName: 'Doppler', groups: ['LOAN_APPROVAL_APPROVE_LOAN', 'APPROVERS'] },
   { id: 'clerk', email: 'clerk@acme.example', firstName: 'Clara', lastName: 'Clerk', groups: ['clerks'] },
   { id: 'officer', email: 'officer@acme.example', firstName: 'Olga', lastName: 'Officer', groups: ['LOAN_OFFICERS'] },
   { id: 'visitor', email: 'visitor@acme.example', firstName: 'Victor', lastName: 'Visitor', groups: [] },
+  { id: 'frank', email: 'frank@example.com', firstName: 'Frank', lastName: 'Fink', groups: ['BACK_OFFICE'] },
+  { id: 'grace', email: 'grace@example.com', firstName: 'Grace', lastName: 'Gruber', groups: ['RISK_MANAGERS'] },
 ];
 
 const base64Url = (value: string) => Buffer.from(value).toString('base64url');
@@ -91,10 +95,12 @@ const userOfToken = (token: string): ChosenUser | undefined => {
 const cookieValueOf = (request: IncomingMessage, name: string): string | undefined =>
   (request.headers.cookie ?? '').split(';').map((pair) => pair.trim().split('=')).find(([key]) => key === name)?.[1];
 
+// The titles of application.yaml of the backend, so a test which names one passes there as well.
 const appInformation: AppInformation = {
-  titleShort: 'acme',
-  titleLong: 'Business Cockpit of acme',
+  titleShort: 'Cockpit',
+  titleLong: 'Business Cockpit',
   version: 'simulator',
+  additionalProperties: { languages: 'en,de,fr,es' },
 };
 
 const anonymousUser: ChosenUser = { id: 'anonymous', groups: [] };
@@ -169,7 +175,11 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     });
   };
 
-  const personOf = (id: string) => ({ id, display: id });
+  // The names as the user directory of the cockpit gives them.
+  const personOf = (id: string): Person => {
+    const { firstName, lastName, email } = users.find((user) => user.id === id) ?? {};
+    return { id, display: firstName && lastName ? `${lastName}, ${firstName}` : id, displayShort: firstName && lastName ? `${lastName}, ${firstName[0]}.` : id, email };
+  };
   const strings = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
   const wmUriOf = (workflowModuleId: string) => (workflowModuleId === '' ? '' : `/wm/${workflowModuleId}`);
 
@@ -292,11 +302,11 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     answerJson(response, 200, {});
   };
 
-  const claim = (response: ServerResponse, userTaskId: string, user: ChosenUser) => {
-    const userTask = userTasks.get(userTaskId);
-    if (!userTask) return answerJson(response, 404, { error: 'unknown id ' + userTaskId });
-    userTasks.set(userTaskId, { ...userTask, assignee: personOf(user.id) });
-    answerJson(response, 200, {});
+  // As in the cockpit, an answer without a body says so with a length of 0.
+  const answerWith = (response: ServerResponse, { status, json, text }: Answer) => {
+    if (text !== undefined) return answerText(response, status, text);
+    if (json !== undefined) return answerJson(response, status, json);
+    response.writeHead(status, status === 204 ? {} : { 'content-length': '0' }).end();
   };
 
   // A module is served only to a request with the login of the cockpit, like the gateway of the cockpit does.
@@ -324,12 +334,32 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     return completed;
   };
 
-  // A module without groups is for everybody, one with groups only for a user in one of them.
+  const groupHierarchyOf = (userId: string) => {
+    const own = users.find((user) => user.id === userId)?.groups ?? [];
+    const all = groupsWithHierarchies(own);
+    return {
+      givenByOrganisation: [...own].sort(),
+      modules: [...workflowModules.values()]
+        .filter((module) => module.groupHierarchy.length > 0)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map(({ id, groupHierarchy }) => ({
+          workflowModuleId: id,
+          entries: groupHierarchy
+            .filter(({ group }) => all.has(group))
+            .sort((a, b) => a.group.localeCompare(b.group))
+            .map(({ group, targets }) => ({ group, givenByOrganisation: own.includes(group), targets: [...targets].sort() })),
+        })),
+    };
+  };
+
+  const answerOfTheUsersActions = createGuiActions({ userTasks, workflows, persons: users.map((user) => personOf(user.id)), personOf, groupHierarchyOf });
+
+  // As the cockpit does: a module is for a user in one of its groups, and one which registered no groups is for nobody.
   const workflowModulesOfUser = (user: ChosenUser): WorkflowModules => {
     const groups = groupsWithHierarchies(user.groups);
     return {
       modules: [...workflowModules.values()]
-        .filter((module) => module.accessibleToGroups.length === 0 || module.accessibleToGroups.some((group) => groups.has(group)))
+        .filter((module) => module.accessibleToGroups.some((group) => groups.has(group)))
         .sort((a, b) => a.id.localeCompare(b.id))
         .map((module) => ({ id: module.id, version: module.version, uri: module.uri ? wmUriOf(module.id) : (null as unknown as string) })),
     };
@@ -395,11 +425,8 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     const user = userOf(request);
     // As the cockpit does. The simulator 1.0.0 answers 200 without a body here, later releases answer 401.
     if (user === anonymousUser) return response.writeHead(401).end();
-    const known = users.find((one) => one.id === user.id);
     answerJson(response, 200, {
-      id: user.id,
-      display: known ? `${known.firstName} ${known.lastName}` : user.id,
-      email: known?.email,
+      ...personOf(user.id),
       groups: user.groups.map((group) => ({ id: group })),
     });
   };
@@ -449,14 +476,17 @@ export function createSimulator(users: PretendUser[] = defaultUsers, { modulesFo
     // The cockpit user interface asks the official calls at the path of the cockpit, the dev shells below the prefix of the official API.
     const officialPrefix = [officialGuiApiPath, guiApiPath + '/current-user', guiApiPath].find((prefix) => path.startsWith(prefix + '/'));
     const officialPath = officialPrefix ? path.slice(officialPrefix.length) : undefined;
-    const claimMatch = officialPath?.match(/^\/usertask\/([^/]+)\/claim$/);
     if (method === 'GET' && modulesFolder && path.startsWith('/wm/')) return serveModuleFile(request, response, path);
     if (method === 'GET' && path.startsWith(simulatorApiPath + '/')) return answerOfSimulatorApi(url, response);
     for (const operation of bpmsOperations) {
       const match = method === operation.method ? path.match(operation.pattern) : null;
       if (match) return takeBpmsReport(request, response, operation, match.slice(1));
     }
-    if (method === 'PATCH' && claimMatch) return claim(response, decodeURIComponent(claimMatch[1]), userOf(request));
+    if (officialPath) {
+      const user = userOf(request);
+      const answerOfAction = await answerOfTheUsersActions({ method: method ?? 'GET', path: officialPath, query: url.searchParams, userId: user === anonymousUser ? undefined : user.id, body: () => readJsonBody(request) });
+      if (answerOfAction) return answerWith(response, answerOfAction);
+    }
     const userTasksOfWorkflowMatch = officialPath?.match(/^\/workflow\/([^/]+)\/usertasks$/);
     if (method === 'POST' && officialPath === '/usertask/count') return answerOfCount(request, response, userTasks);
     if (method === 'POST' && officialPath === '/workflow/count') return answerOfCount(request, response, workflows);

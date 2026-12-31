@@ -29,19 +29,20 @@ const idsOfVisibleModules = async (cookie) =>
 
 test('PKG-054 the simulator answers the GUI API under /gui/api/v1', async () => {
   const information = await (await call('/gui/api/v1/app/info')).json();
-  assert.equal(information.titleShort, 'acme');
+  assert.equal(information.titleShort, 'Cockpit');
 });
 
 test('PKG-054 the simulator answers an unknown path with 404', async () => {
   assert.equal((await call('/gui/api/v1/nothing')).status, 404);
 });
 
-test('PKG-054 a module of the BPMS API shows in the official GUI API only for a user in its groups', async () => {
-  await registerModule('open-module', []);
-  await registerModule('closed-module', ['clerks']);
-  assert.deepEqual(await idsOfVisibleModules(), ['open-module']);
-  assert.deepEqual(await idsOfVisibleModules(await signIn('anna')), ['closed-module', 'open-module']);
-  assert.deepEqual(await idsOfVisibleModules(await signIn('ben')), ['open-module']);
+test('PKG-054 a module of the BPMS API shows in the official GUI API only for a user in its groups, and one without groups for nobody', async () => {
+  await registerModule('module-of-nobody', []);
+  await registerModule('module-without-the-field', undefined);
+  await registerModule('module-of-the-clerks', ['clerks']);
+  assert.deepEqual(await idsOfVisibleModules(), []);
+  assert.deepEqual(await idsOfVisibleModules(await signIn('anna')), ['module-of-the-clerks']);
+  assert.deepEqual(await idsOfVisibleModules(await signIn('ben')), []);
 });
 
 test('PKG-054 the update stream delivers an event when a test sends one', async () => {
@@ -193,6 +194,12 @@ test('DS-012 the id --- signs out and removes the cookie', async () => {
   assert.match(answer.headers.get('set-cookie'), /^bc=; .*Max-Age=0/);
 });
 
+test('PKG-071 a person has the names the user directory of the cockpit gives', async () => {
+  const user = await (await call(guiApi + '/app/current-user', { headers: { cookie: await signIn('jane') } })).json();
+  assert.equal(user.display, 'Doe, Jane');
+  assert.equal(user.displayShort, 'Doe, J.');
+});
+
 test('DS-011 current-user answers the user of the cookie with the groups, and ignores a token it did not sign', async () => {
   const cookie = cookieOf(await call('/dev-shell/user/john', { method: 'POST' }));
   const user = await (await call(guiApi + '/app/current-user', { headers: { cookie } })).json();
@@ -242,9 +249,9 @@ test('EXT-058 the official GUI API answers one module by its id, and refuses it 
 });
 
 test('PKG-054 a module which registers again gets the next version', async () => {
-  await registerModule('again-module', []);
-  await registerModule('again-module', []);
-  const modules = (await (await call(guiApi + '/workflow-module')).json()).modules;
+  await registerModule('again-module', ['clerks']);
+  await registerModule('again-module', ['clerks']);
+  const modules = (await (await call(guiApi + '/workflow-module', { headers: { cookie: await signIn('anna') } })).json()).modules;
   assert.equal(modules.find((module) => module.id === 'again-module').version, 1);
 });
 

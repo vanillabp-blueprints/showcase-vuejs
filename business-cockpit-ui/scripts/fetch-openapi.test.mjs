@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   authorizationHeaders,
+  bpmsApiUrlOf,
   jarFileUrl,
   newestJarFileName,
   repositoryFor,
@@ -33,6 +34,12 @@ test('PKG-019 a snapshot takes the newest jar its metadata lists', () => {
     <snapshotVersion><extension>jar</extension><value>1.0.0-20261127.111134-11</value></snapshotVersion>
   </snapshotVersions></versioning></metadata>`;
   assert.equal(newestJarFileName('business-cockpit', metadata), 'business-cockpit-1.0.0-20261127.111134-11.jar');
+});
+
+test('PKG-070 the file of the BPMS API comes from the release tag of the cockpit version', () => {
+  const bpmsApi = 'https://git.example/{version}/v1_1.yaml';
+  assert.equal(bpmsApiUrlOf({ bpmsApi, version: '1.0.0' }), 'https://git.example/1.0.0/v1_1.yaml');
+  assert.equal(bpmsApiUrlOf({ bpmsApi, version: '1.1.0-SNAPSHOT' }), 'https://git.example/main/v1_1.yaml');
 });
 
 test('PKG-019 no token is sent unless the interview names a variable and the variable is set', () => {

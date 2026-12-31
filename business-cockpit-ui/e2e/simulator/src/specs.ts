@@ -1,12 +1,13 @@
-// The two public interfaces the simulator plays, read from their OpenAPI files in `specs/`. The simulator checks every request
-// against these files, and the contract test walks their operations, so a new operation in a newer copy cannot go unnoticed.
+// The public interfaces the simulator plays, read from their OpenAPI files, which `npm run fetch:openapi` loads in the version
+// of the cockpit. The simulator checks the reports against its file, and the contract test walks the operations of all of
+// them, so a new operation of a newer cockpit cannot go unnoticed.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { JSON_SCHEMA, load } from 'js-yaml';
 
-const specsFolder = join(import.meta.dirname, '..', 'specs');
+const specsFolder = join(import.meta.dirname, '../../../build/openapi');
 
 interface Schema {
   required?: string[];
@@ -24,8 +25,9 @@ export interface OpenApiSpec {
 // The JSON schema of YAML keeps dates as text, which is what a request carries.
 export const readSpec = (fileName: string): OpenApiSpec => load(readFileSync(join(specsFolder, fileName), 'utf8'), { schema: JSON_SCHEMA }) as OpenApiSpec;
 
-export const bpmsSpec = readSpec('v1_1.yaml');
+export const bpmsSpec = readSpec('bpms-api.yaml');
 export const devShellSpec = readSpec('dev-shell-simulator-api.yaml');
+export const guiSpecs = [readSpec('official-gui-api.yaml'), readSpec('cockpit-gui-api.yaml')];
 
 export interface Operation {
   operationId: string;
@@ -64,23 +66,27 @@ const ajv = new Ajv({ allErrors: true, strict: false });
 addFormats(ajv);
 ajv.addSchema({ components: bpmsSpec.components }, 'bpms');
 
-/** The fields a schema demands, with the ones of the schemas it is built from. */
+// The cockpit 1.0.0 demands these too, although its file does not mark them as required.
+const alsoRequired: Record<string, string[]> = { RegisterWorkflowModuleEvent: ['uri'] };
+
+/** The fields the cockpit demands for a schema, with the ones of the schemas it is built from. */
 export const requiredFieldsOf = (schemaName: string): string[] => {
   const collect = (schema: Schema): string[] => [
     ...(schema.required ?? []),
     ...(schema.allOf ?? []).flatMap(collect),
     ...(schema.$ref ? collect(bpmsSpec.components.schemas[schemaNameOf(schema.$ref)]) : []),
   ];
-  return [...new Set(collect(bpmsSpec.components.schemas[schemaNameOf(schemaName)]))];
+  return [...new Set([...collect(bpmsSpec.components.schemas[schemaNameOf(schemaName)]), ...(alsoRequired[schemaName] ?? [])])];
 };
 
 /** What the cockpit answers to a request which breaks the rules of its schema: one line which names each field. `undefined` if the body is fine. */
 export const refusalOf = (schemaName: string, body: unknown): string | undefined => {
   const validate = ajv.getSchema(`bpms#/components/schemas/${schemaName}`)!;
-  if (validate(body)) return undefined;
-  const complaints = [...new Set((validate.errors ?? []).map((error) =>
+  const missing = (alsoRequired[schemaName] ?? []).filter((field) => !(body as Record<string, unknown> | null)?.[field]).map((field) => `'${field}' is missing`);
+  if (validate(body) && missing.length === 0) return undefined;
+  const complaints = [...new Set([...(validate.errors ?? []).map((error) =>
     error.keyword === 'required'
       ? `'${[...error.instancePath.split('/').filter(Boolean), error.params.missingProperty].join('.')}' is missing`
-      : `'${error.instancePath.split('/').filter(Boolean).join('.') || 'the body'}' is not valid`))];
+      : `'${error.instancePath.split('/').filter(Boolean).join('.') || 'the body'}' is not valid`), ...missing])];
   return `The request is not valid: ${complaints.join(', ')}.`;
 };

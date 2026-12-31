@@ -8,10 +8,6 @@ import { defaultUsers } from '../src/simulator.ts';
 // The realm of the local Keycloak of the backend. It holds every user of the simulator.
 const realm = JSON.parse(readFileSync(new URL('../../../../business-cockpit-backend/keycloak/realm.json', import.meta.url), 'utf8'));
 const realmUsers = realm.users.filter((user) => !user.serviceAccountClientId);
-// The loan service (showcase-package) logs in at Keycloak and has groups of its own, and `john` has none there on purpose. The
-// blueprints know the same names with other groups, and the simulator serves the blueprints. So these users differ.
-const usersOfTheLoanService = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank', 'grace', 'john', 'lea'];
-const isOfTheCockpit = ({ id }) => !usersOfTheLoanService.includes(id);
 const blueprints = process.env.BC_BLUEPRINTS ?? join(import.meta.dirname, '../../live/blueprints');
 
 const describeSimulatorUser = ({ id, email, firstName, lastName, groups }) => ({ id, email, firstName, lastName, groups: [...groups].sort() });
@@ -33,35 +29,39 @@ function simulatorFilesOf(folder) {
   });
 }
 
-test('the simulator and keycloak/realm.json offer the users of the cockpit with the same names, e-mail addresses and groups', () => {
-  const ofTheRealm = realmUsers.map(describeRealmUser).filter(isOfTheCockpit).sort(byId);
-  assert.ok(ofTheRealm.length > 0);
-  assert.deepEqual(ofTheRealm, defaultUsers.map(describeSimulatorUser).filter(isOfTheCockpit).sort(byId));
+test('PKG-071 BE-036 the simulator and keycloak/realm.json have the same users with the same names, e-mail addresses and groups', () => {
+  assert.deepEqual(realmUsers.map(describeRealmUser).sort(byId), defaultUsers.map(describeSimulatorUser).sort(byId));
 });
 
-test('every user of the simulator can log in at Keycloak as well', () => {
-  const known = new Set(realmUsers.map((user) => user.username));
-  assert.deepEqual(defaultUsers.filter((user) => !known.has(user.id)).map((user) => user.id), []);
-});
-
-test('the realm defines every group a user of the realm or of the simulator is in, and no other', () => {
+test('BE-036 the realm defines every group a user of the realm or of the simulator is in, and no other', () => {
   const inUse = new Set([...defaultUsers.flatMap((user) => user.groups), ...realmUsers.flatMap((user) => describeRealmUser(user).groups)]);
   assert.deepEqual(realm.groups.map((group) => group.name).sort(), [...inUse].sort());
   for (const group of realm.groups) assert.equal(group.path, `/${group.name}`);
 });
 
-test('every user has a password which equals the name', () => {
+test('PKG-071 every user of the loan service is offered, with the groups the loan service gives', () => {
+  const file = new URL('../../../../showcase-package/simulator/application/src/main/resources/application.yaml', import.meta.url);
+  const usersOfTheLoanService = yaml.load(readFileSync(file, 'utf8'))['dev-shell-simulator'].users;
+  assert.ok(usersOfTheLoanService.length > 0);
+  for (const user of usersOfTheLoanService) {
+    const offered = defaultUsers.find((one) => one.id === user.id);
+    assert.equal(offered?.lastName, user['last-name'], user.id);
+    for (const group of user.groups.split(',').filter(Boolean)) assert.ok(offered.groups.includes(group), `${user.id} lacks ${group}`);
+  }
+});
+
+test('BE-036 every user has a password which equals the name', () => {
   for (const user of realmUsers) {
     assert.deepEqual(user.credentials?.map(({ type, value, temporary }) => ({ type, value, temporary })), [{ type: 'password', value: user.username, temporary: false }], user.username);
   }
 });
 
-test('visitor is in no group, officer is in LOAN_OFFICERS', () => {
+test('PKG-071 visitor is in no group, officer is in LOAN_OFFICERS', () => {
   assert.deepEqual(defaultUsers.find((user) => user.id === 'visitor')?.groups, []);
   assert.deepEqual(defaultUsers.find((user) => user.id === 'officer')?.groups, ['LOAN_OFFICERS']);
 });
 
-test('every user and every group of the dev-shell-simulator.yaml files of the blueprints is offered', (context) => {
+test('PKG-071 every user and every group of the dev-shell-simulator.yaml files of the blueprints is offered', (context) => {
   if (!existsSync(blueprints)) return context.skip(`no blueprints at ${blueprints}`);
   const files = simulatorFilesOf(blueprints);
   assert.ok(files.length > 0, 'no dev-shell-simulator.yaml found');

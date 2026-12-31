@@ -9,8 +9,9 @@ const at = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString();
 
 const address = 'http://127.0.0.1:' + (await simulator.listen(8082));
 
-// The workflow modules the start page lists: one for everybody, two for users in a group.
-for (const [id, accessibleToGroups] of [['test-module', []], ['risk-module', ['RISK_ASSESSMENT']], ['admin-module', ['ADMIN']]] as const) {
+// The workflow modules the start page lists: each for users in its groups, and one without groups, which is
+// for nobody.
+for (const [id, accessibleToGroups] of [['test-module', ['ADMIN', 'RISK_ASSESSMENT']], ['module-of-nobody', []], ['risk-module', ['RISK_ASSESSMENT']], ['admin-module', ['ADMIN']]] as const) {
   await registerWorkflowModule(address, id, [...accessibleToGroups]);
 }
 
