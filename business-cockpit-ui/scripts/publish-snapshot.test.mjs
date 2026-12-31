@@ -1,4 +1,4 @@
-// PKG-066, PKG-067, PKG-076, PKG-077: what is published, with which version and into which registry.
+// PKG-066, PKG-067, PKG-076, PKG-077, PKG-078: what is published, with which version and into which registry.
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -127,10 +127,14 @@ test('PKG-067 only the scope of the cockpit points to the local registry, with a
   assert.deepEqual(settings, ['@acme:registry=http://localhost:4873/', '//localhost:4873/:_authToken=local-only']);
 });
 
+test('PKG-078 the local registry is open on this machine only, so nobody else in the network can publish to it', () => {
+  const { services } = yaml.load(read('docker-compose.yaml'));
+  assert.deepEqual(services.verdaccio.ports, ['127.0.0.1:4873:4873']);
+});
+
 test('PKG-076 the local registry keeps the scope for itself, takes a publish without a login and never unpublishes', () => {
   const { services, volumes } = yaml.load(read('docker-compose.yaml'));
   assert.match(services.verdaccio.image, /^verdaccio\/verdaccio:6\.\d+\.\d+$/);
-  assert.deepEqual(services.verdaccio.ports, ['127.0.0.1:4873:4873'], 'nobody else in the network reaches it');
   assert.ok(services.verdaccio.volumes.includes('verdaccio-storage:/verdaccio/storage'));
   assert.ok('verdaccio-storage' in volumes);
   const { uplinks, packages } = yaml.load(read('verdaccio/config.yaml'));

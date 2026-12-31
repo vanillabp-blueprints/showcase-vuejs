@@ -1,7 +1,7 @@
 {
   "comment": "The state of the reference checklist this cockpit is compared with, and every item it does not follow. Each item left in 'missing' or 'changed' has a reason. When 'skillCommit' moves, add what is new.",
   "repository": "vanillabp/skills",
-  "skillCommit": "c65a92de0b3fe7ffb6688d856a57cd90cb0e8cf4",
+  "skillCommit": "79386c22d520179540e0579e2a38ddaa2c558045",
   "reference": "skills/business-cockpit-creator/references/reference-1.0.0.md",
   "missing": [],
   "changed": [],
