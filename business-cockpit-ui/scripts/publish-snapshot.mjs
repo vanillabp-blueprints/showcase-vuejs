@@ -23,11 +23,18 @@ export const nextSnapshotOf = (version, publishedVersions) => {
   return `${version}.${newest === undefined ? 0 : semver.prerelease(newest)[1] + 1}`;
 };
 
+// Without a registry for its scope in .npmrc a package goes to npmjs.com, and npm answers "undefined".
+const publishesToNpmjs = (npm, name) => {
+  const registry = npm(['config', 'get', `${name.split('/')[0]}:registry`]).stdout.trim();
+  return !URL.canParse(registry) || /(^|\.)npmjs\.(org|com)$/.test(new URL(registry).hostname);
+};
+
 // A registry gives the first version of a package the dist-tag latest, also when that is a snapshot, and npm prefers the
 // version with latest whenever a range takes it. So the second snapshot would never be installed. As long as a package has
-// no other version than snapshots, latest moves along.
+// no other version than snapshots, latest moves along. That is for a registry of the project itself. On npmjs.com everybody
+// who names no version gets latest, so there this script never touches it.
 const moveLatestAlong = (npm, name, snapshot, publishedVersions) => {
-  if (publishedVersions.some((version) => !version.includes('-SNAPSHOT.'))) return;
+  if (publishesToNpmjs(npm, name) || publishedVersions.some((version) => !version.includes('-SNAPSHOT.'))) return;
   const { status, stderr } = npm(['dist-tag', 'add', `${name}@${snapshot}`, 'latest']);
   if (status !== 0) throw new Error(`${name}@${snapshot} is published, but the dist-tag latest did not move to it.\n${stderr}`);
 };

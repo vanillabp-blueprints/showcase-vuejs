@@ -30,7 +30,7 @@ beforeEach(() => {
 afterEach(() => mock.restoreAll());
 
 /** Plays npm with a registry which holds the `published` versions of the packages, and writes down every call. */
-const npmWith = (published, { refuses } = {}) => {
+const npmWith = (published, { refuses, registry = 'http://localhost:4873/' } = {}) => {
   const calls = [];
   const npm = (args) => {
     calls.push(args);
@@ -38,6 +38,7 @@ const npmWith = (published, { refuses } = {}) => {
       const versions = published[args[1]];
       return versions ? { status: 0, stdout: JSON.stringify(versions), stderr: '' } : { status: 1, stdout: '{"error":{"code":"E404"}}', stderr: 'npm error code E404' };
     }
+    if (args[0] === 'config') return { status: 0, stdout: `${registry}\n`, stderr: '' };
     if (args[0] === 'version') writeFileSync(join(folder, 'package.json'), 'changed by npm');
     return args[0] === 'publish' && args[2] === refuses ? { status: 1, stdout: '', stderr: 'npm error code E409' } : { status: 0, stdout: '', stderr: '' };
   };
@@ -70,6 +71,15 @@ test('PKG-066 latest stays on a release, and moves with the snapshots of a packa
   assert.equal(moved.length, packagesInTheOrderOfTheBuild.length - 1);
   assert.ok(moved.includes('@acme/bc-theme@1.4.0-SNAPSHOT.1 latest'));
   assert.ok(!moved.some((call) => call.startsWith('@acme/bc-types@')));
+});
+
+test('PKG-066 latest never moves on npmjs.com, which is also the registry of a scope without one', () => {
+  for (const registry of ['https://registry.npmjs.org/', 'undefined']) {
+    const { npm, callsOf } = npmWith({}, { registry });
+    publishSnapshot({ folder, npm });
+    assert.equal(callsOf('publish').length, packagesInTheOrderOfTheBuild.length);
+    assert.deepEqual(callsOf('dist-tag'), [], registry);
+  }
 });
 
 test('PKG-066 the files hold what they held before, also after a publish which failed', () => {
