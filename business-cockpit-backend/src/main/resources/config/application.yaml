@@ -33,6 +33,29 @@ bpms-api:
   username: ${BPMS_API_USERNAME}
   password: ${BPMS_API_PASSWORD}
 
+actuator:
+  realm-name: Actuator
+  username: ${ACTUATOR_USERNAME}
+  password: ${ACTUATOR_PASSWORD}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,userdirectorycache
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        # Liveness leaves MongoDB out: a restart does not bring a database back.
+        readiness:
+          include: readinessState,mongo
+  # Without the mail server the notifications wait, and everything else works.
+  health:
+    mail:
+      enabled: false
+
 # The nginx image of the user interface; the profile ui-dev-server replaces it with the dev server.
 user-interface:
   uri: ${USER_INTERFACE_URI}

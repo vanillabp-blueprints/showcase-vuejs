@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer.FrameOptionsConfig;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
@@ -64,16 +65,19 @@ public class GuiSecurityConfiguration {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(AbstractHttpConfigurer::disable)
             .anonymous(AbstractHttpConfigurer::disable)
+            // A workflow module may show a page of its own, a viewer for example, in a frame of the
+            // cockpit. The default DENY would replace the header of the module and leave it empty.
+            .headers(headers -> headers.frameOptions(FrameOptionsConfig::sameOrigin))
             .authorizeHttpRequests(requests -> requests
                 // A later dispatch of a request that was checked already, for example the
                 // end of an update stream whose browser tab was closed.
-                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR)
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR, DispatcherType.INCLUDE)
                 .permitAll()
                 .requestMatchers(appInfoRequestMatcher, currentUserRequestMatcher, assetsRequestMatcher,
                     staticRequestMatcher)
                 .permitAll()
-                // The actuator is for operations. An application which exposes an endpoint writes
-                // a chain of its own for /actuator/** with an order below 99.
+                // The chain of ActuatorSecurityConfiguration is asked first and takes all of these
+                // paths. Should it ever leave one, no user of the cockpit gets it.
                 .requestMatchers(pathPattern("/actuator/**"))
                 .denyAll()
                 .anyRequest()

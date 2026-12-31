@@ -39,7 +39,7 @@ import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Proves EXT-059 and EXT-061 against the whole application. A small HTTP server plays a workflow
+ * Proves EXT-059, EXT-061 and BE-042 (a page of a module in a frame) against the whole application. A small HTTP server plays a workflow
  * module which serves a manifest with caching headers and a compressed body. The test reaches it
  * through the proxy of the cockpit below /wm/<id>/, with and without the login.
  */
@@ -84,6 +84,7 @@ class WorkflowModulesProxyTest {
             exchange.getResponseHeaders().add("ETag", ENTITY_TAG);
             exchange.getResponseHeaders().add("Last-Modified", LAST_MODIFIED);
             exchange.getResponseHeaders().add("Cache-Control", "no-cache");
+            exchange.getResponseHeaders().add("X-Frame-Options", "SAMEORIGIN");
             final var unchanged = ENTITY_TAG.equals(exchange.getRequestHeaders().getFirst("If-None-Match"))
                 || LAST_MODIFIED.equals(exchange.getRequestHeaders().getFirst("If-Modified-Since"));
             if (unchanged) {
@@ -155,6 +156,18 @@ class WorkflowModulesProxyTest {
         assertThat(answer.headers().firstValue("Cache-Control")).hasValue("no-cache");
         assertThat(answer.headers().firstValue("Content-Encoding")).hasValue("gzip");
         assertThat(answer.body()).isEqualTo(gzip(MANIFEST));
+    }
+
+    /** Spring Security puts its own value in the place of the one of the module, which is DENY by default. */
+    @Test
+    void aPageOfAModuleMayBeShownInAFrameOfTheCockpit() throws Exception {
+        registerTheModule();
+        final var clerk = new Browser().loginAs("clerk");
+
+        final var answer = clerk.get("/wm/proxied/viewer.html");
+
+        assertThat(answer.statusCode()).isEqualTo(200);
+        assertThat(answer.headers().allValues("X-Frame-Options")).containsExactly("SAMEORIGIN");
     }
 
     @Test

@@ -11,6 +11,8 @@ import io.vanillabp.cockpit.users.model.PersonAndGroupMapper;
 import io.vanillabp.integration.test.utils.CapturedOutput;
 import io.vanillabp.integration.test.utils.SuppressOutputExtension;
 import com.sun.net.httpserver.HttpServer;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -28,10 +30,15 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -136,6 +143,14 @@ class ALoginAtKeycloakTest {
     }
 
     @Test
+    void theQuestionForTheCurrentUserAnswers401WithoutLogin() throws Exception {
+        final var answer = get("/gui/api/v1/app/current-user");
+
+        assertThat(answer.statusCode()).isEqualTo(401);
+        assertThat(answer.headers().firstValue("Location")).isEmpty();
+    }
+
+    @Test
     void theInformationAboutTheApplicationIsOpenToEverybody() throws Exception {
         assertThat(get("/gui/api/v1/app/info").statusCode()).isEqualTo(200);
     }
@@ -175,6 +190,7 @@ class ALoginAtKeycloakTest {
         assertThat(currentUser.statusCode()).isEqualTo(200);
         assertThat(currentUser.body())
             .containsPattern("\"id\"\\s*:\\s*\"clerk\"")
+            .containsPattern("\"displayShort\"\\s*:\\s*\"Clerk, C\\.\"")
             .containsPattern("\"id\"\\s*:\\s*\"clerks\"");
     }
 
@@ -190,13 +206,6 @@ class ALoginAtKeycloakTest {
                 .header("Authorization", "Bearer " + token).build(), BodyHandlers.ofString());
 
         assertThat(withoutTheCookie.statusCode()).isEqualTo(401);
-    }
-
-    @Test
-    void theActuatorIsRefusedToEveryUser() throws Exception {
-        logInAs("clerk", "clerk");
-
-        assertThat(get("/actuator/health").statusCode()).isIn(401, 403);
     }
 
     @Test
@@ -278,6 +287,24 @@ class ALoginAtKeycloakTest {
         assertThat(log.getAll())
             .doesNotContain("AuthenticationCredentialsNotFoundException")
             .doesNotContain("Servlet container error notification for disconnected client");
+    }
+
+    /**
+     * Tomcat dispatches a request once more when a browser has closed an open update stream. The
+     * chain checked that request already, and the login is not known on the second dispatch.
+     */
+    @ParameterizedTest
+    @EnumSource(value = DispatcherType.class, names = { "ASYNC", "ERROR", "INCLUDE" })
+    void aLaterDispatchOfACheckedRequestIsLetThrough(final DispatcherType dispatch) throws Exception {
+        final var request = new MockHttpServletRequest("GET", "/gui/api/v1/updates");
+        request.setServletPath("/gui/api/v1/updates");
+        request.setDispatcherType(dispatch);
+        final var whatFollowsTheChain = new MockFilterChain();
+
+        application.getBean("springSecurityFilterChain", Filter.class)
+            .doFilter(request, new MockHttpServletResponse(), whatFollowsTheChain);
+
+        assertThat(whatFollowsTheChain.getRequest()).as("the request passes the chain").isNotNull();
     }
 
     @Test

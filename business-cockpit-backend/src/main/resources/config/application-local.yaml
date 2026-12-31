@@ -20,6 +20,10 @@ bpms-api:
   username: bpms-api
   password: local-bpms-api-password
 
+actuator:
+  username: operations
+  password: local-operations-password
+
 user-interface:
   uri: http://localhost:8081
 
