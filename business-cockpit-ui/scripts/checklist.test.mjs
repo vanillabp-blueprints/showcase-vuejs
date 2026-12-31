@@ -24,6 +24,11 @@ test('PKG-063 the checklist keeps every item of the reference, apart from the on
   assert.deepEqual(lost.sort(), behind.missing);
 });
 
+test('PKG-063 every item the checklist is behind on has a reason, and no reason is left over', () => {
+  assert.deepEqual(Object.keys(behind.reasons).sort(), [...behind.missing, ...behind.changed].sort());
+  for (const [id, reason] of Object.entries(behind.reasons)) assert.ok(reason.length > 20, id);
+});
+
 test('PKG-063 an item the answers rule out is marked not chosen with its question id', () => {
   const marked = checklistItems.filter((item) => item.applies.startsWith('not chosen'));
   assert.ok(marked.length > 0);

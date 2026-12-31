@@ -29,6 +29,12 @@ Which frameworks, and which versions, do the workflow modules use?
 
 Answer: Vue 3.5, React 19, Angular 20 (zoneless). Three dev shells.
 
+## Q-DEV-SHELL-DESIGN-LIBRARIES
+
+Which component library do the dev shells of the other frameworks use for their toasts and dialogs?
+
+Answer: the default, the library of the same family. Vuetify is built on Material Design, so React takes Material UI 9 and Angular takes Angular Material 22. The question came into the reference after the interview, and nobody was asked.
+
 ## Q-BUNDLER
 
 Which build tool builds the cockpit?
@@ -343,6 +349,12 @@ Login paths?
 
 Answer: `/oauth2/authorization/<id>`, `/login/oauth2/code/<id>`, `/logout`
 
+## Q-LOGOUT
+
+What does the logout of the menu end?
+
+Answer: the default `provider`, the login in the cockpit and the session at Keycloak. The question came into the reference after the interview, and nobody was asked.
+
 ## Q-COCKPIT-VERSION
 
 Which Business Cockpit version?
@@ -365,7 +377,7 @@ Answer: `com.acme:business-cockpit-ui:0.1.0-SNAPSHOT` (group `com.acme` chosen b
 
 Coordinates and Java package of the types jar.
 
-Answer: `com.acme:business-cockpit-ui-types`, package `com.acme.cockpit.ui`, chosen by the user; the module `types` of the backend repository
+Answer: `com.acme:business-cockpit-ui-types`, package `com.acme.cockpit.ui`, chosen by the user. The UI repository builds the jar. First it was the module `types` of the backend repository; the reference moved it, because the user interface decides which values exist
 
 ## Q-MAVEN-REPOSITORY
 
@@ -377,13 +389,13 @@ Answer: a local file repository only, for now (no company repository). No creden
 
 npm scope, names and registry.
 
-Answer: scope `@acme`, chosen by the user: `@acme/bc-types`, `@acme/bc-module-kit`, `@acme/bc-module-host`, `@acme/bc-theme`, `@acme/bc-dev-shell-vue`, `@acme/bc-dev-shell-react`, `@acme/bc-dev-shell-angular`. Registry for local builds: a local Verdaccio at `http://localhost:4873`, started by the `docker-compose.yaml` in the UI repository (user's addition of 2026-11-27, with its config: user `admin`/`admin`, uplink to npmjs.org without cache, `@vanillabp/*` publishable anonymously, every other package publishable by an authenticated user and proxied to npmjs.org). A local `.npmrc` carries `//localhost:4873/:_authToken=fake`. Nothing is published to npmjs.org.
+Answer: scope `@acme`, chosen by the user: `@acme/bc-types`, `@acme/bc-module-kit`, `@acme/bc-module-host`, `@acme/bc-theme`, `@acme/bc-dev-shell-vue`, `@acme/bc-dev-shell-react`, `@acme/bc-dev-shell-angular`. The registry is the local Verdaccio of the `docker-compose.yaml` in the UI repository, `http://localhost:4873`. Until December 2026 it was a Verdaccio 7 with the login `admin`/`admin`, as the user had given it. The reference then settled on a Verdaccio 6 which takes a publish without a login, so `.npmrc` works as it is committed. Nothing is published to npmjs.org.
 
 ## Q-BACKEND-COORDINATES
 
 Group, artifact and Java package of the backend.
 
-Answer: `com.acme:business-cockpit-backend`, package `com.acme.cockpit`, chosen by the user; modules `types` and `application`
+Answer: `com.acme:business-cockpit-backend`, package `com.acme.cockpit`, chosen by the user; one project without modules
 
 ## Q-JAVA-VERSION
 
