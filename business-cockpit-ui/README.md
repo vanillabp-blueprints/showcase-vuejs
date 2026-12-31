@@ -67,13 +67,24 @@ Maven repository on `http://127.0.0.1:8082/`, to try it out.
 3. A workflow module on the same machine needs the line `@acme:registry=http://localhost:4873/` in
    its own `.npmrc`. It installs `@acme/bc-module-kit@snapshot`, or names the range
    `">=0.1.0-SNAPSHOT <0.1.1"`. Every other package comes from npmjs.org as before.
+4. After the next `npm run publish:snapshot`, `npm ci` and `npm install` still give the workflow module
+   the snapshot which stands in its lock file. `npm update` with the names of all its `@acme` packages
+   takes the newest one, also the ones it has only through another package. How the loan service does
+   it is in [its `README.md`](../showcase-package/README.md#start-the-cockpit-and-its-stack).
 
-Anybody may publish to this registry without a login, so run it on a developer's machine only. The
+Anybody may publish to this registry without a login. So `docker-compose.yaml` opens it on
+`127.0.0.1` only, and nobody else in the network reaches it. Keep it that way: a higher snapshot from
+somebody else would run on your machine with the next install. The
 token in `.npmrc` is no secret. It is there because npm publishes nothing without one. A published
 snapshot stays, and nobody can remove it. `docker compose down -v` empties the whole registry, and the
 next snapshot has the counter 0 again.
 
-In a dev container, publish the port to the host to reach the registry from outside.
+In a dev container with a Docker of its own, everything above works as it stands, because the
+registry and npm run in the same container. To reach the registry from the machine outside, forward
+the port 4873 in your editor (`forwardPorts` in `devcontainer.json`). Publishing it with `-p` in
+`runArgs` does not help, because that does not lead to `127.0.0.1` in the container. If your dev
+container uses the Docker of the machine outside, `localhost` in the container is not the machine.
+Then start the registry and run the npm commands outside.
 
 ## The order of a release
 

@@ -358,6 +358,17 @@ repository. In a dev container, the browser outside reaches a port at its number
    The first line starts a local npm registry and publishes the packages into it, see
    [the `README.md` of the user interface](../business-cockpit-ui/README.md#publish-a-snapshot-on-one-machine).
 
+   The lock files name the first snapshot, `0.1.0-SNAPSHOT.0`, which every new registry has. So after
+   a second `npm run publish:snapshot`, `npm install` and `npm ci` still install the first one. This
+   takes the newest one, in the folder `ui` of each module:
+
+   ```bash
+   npm update @acme/bc-types @acme/bc-module-kit @acme/bc-module-host @acme/bc-theme @acme/bc-dev-shell-vue
+   ```
+
+   It writes the newer snapshot into `package-lock.json`. Do not commit that, because nobody else has
+   this snapshot. `git checkout package-lock.json` takes it back.
+
 ## Build
 
 ```bash

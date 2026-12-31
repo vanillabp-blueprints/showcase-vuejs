@@ -3,8 +3,10 @@ services:
   verdaccio:
     # Stay on version 6. Version 7 answers 401 to the token of .npmrc, so nothing could be published without a login.
     image: verdaccio/verdaccio:6.11.3
+    # On this machine only. Anybody may publish without a login, so somebody in the same network could put a package there
+    # which the next install runs.
     ports:
-      - "4873:4873"
+      - "127.0.0.1:4873:4873"
     volumes:
       - ./verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
       - verdaccio-storage:/verdaccio/storage

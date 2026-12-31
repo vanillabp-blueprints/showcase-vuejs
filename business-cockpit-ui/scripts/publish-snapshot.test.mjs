@@ -130,7 +130,7 @@ test('PKG-067 only the scope of the cockpit points to the local registry, with a
 test('PKG-076 the local registry keeps the scope for itself, takes a publish without a login and never unpublishes', () => {
   const { services, volumes } = yaml.load(read('docker-compose.yaml'));
   assert.match(services.verdaccio.image, /^verdaccio\/verdaccio:6\.\d+\.\d+$/);
-  assert.deepEqual(services.verdaccio.ports, ['4873:4873']);
+  assert.deepEqual(services.verdaccio.ports, ['127.0.0.1:4873:4873'], 'nobody else in the network reaches it');
   assert.ok(services.verdaccio.volumes.includes('verdaccio-storage:/verdaccio/storage'));
   assert.ok('verdaccio-storage' in volumes);
   const { uplinks, packages } = yaml.load(read('verdaccio/config.yaml'));
