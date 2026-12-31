@@ -1,15 +1,13 @@
-# Local npm registry for the @acme packages (S83). Start: docker compose up -d. Empty: docker compose down -v.
+# The local npm registry for the @acme packages. Start it with: docker compose up -d. Empty it with: docker compose down -v
 services:
   verdaccio:
-    # docker/verdaccio/Dockerfile: verdaccio/verdaccio:7.1.0 (the newest final release that is at least two
-    # weeks old, checked on 2026-11-27; never latest) plus the plugin verdaccio-auth-memory of the config.
-    build: ./docker/verdaccio
-    image: business-cockpit-verdaccio:7.1.0
+    # Stay on version 6. Version 7 answers 401 to the token of .npmrc, so nothing could be published without a login.
+    image: verdaccio/verdaccio:6.11.3
     ports:
       - "4873:4873"
     volumes:
+      - ./verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
       - verdaccio-storage:/verdaccio/storage
-      - ./docker/verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
 
 volumes:
   verdaccio-storage:

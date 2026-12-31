@@ -52,7 +52,7 @@ class ListsOfTheGuiApiTest {
 
     private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
         .withCopyFileToContainer(
-            MountableFile.forHostPath(Path.of("..", "keycloak", "realm.json").toAbsolutePath()),
+            MountableFile.forHostPath(Path.of("keycloak", "realm.json").toAbsolutePath()),
             "/opt/keycloak/data/import/realm.json")
         .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
         .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")

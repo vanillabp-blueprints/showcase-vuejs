@@ -3,8 +3,13 @@ import { createHash } from 'node:crypto';
 
 export const CHECKSUM_ALGORITHMS = { md5: 'md5', sha1: 'sha1', sha256: 'sha256', sha512: 'sha512' };
 
-export function pathOfFile({ group, artifact }, version, extension) {
-  return `${group.split('.').join('/')}/${artifact}/${version}/${artifact}-${version}.${extension}`;
+export function folderOfArtifact({ group, artifact }) {
+  return `${group.split('.').join('/')}/${artifact}`;
+}
+
+/** The end of a file name says what the file is: `.jar`, `.pom` or `-sources.jar`. */
+export function pathOfFile(coordinates, version, ending) {
+  return `${folderOfArtifact(coordinates)}/${version}/${coordinates.artifact}-${version}${ending}`;
 }
 
 export function checksumsOf(content) {

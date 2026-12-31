@@ -11,12 +11,16 @@ What was built, which defaults were taken and what comes next is in [`HANDOVER.m
 2. [Build and test](#build-and-test)<br>
    The npm commands which install, build and test everything.
 3. [Publish](#publish)<br>
-   Upload the jars and publish the npm packages, also into a local Verdaccio.
-4. [Developing against the backend](#developing-against-the-backend)<br>
+   Which script publishes the npm packages and the jars, and where they go.
+4. [Publish a snapshot on one machine](#publish-a-snapshot-on-one-machine)<br>
+   The local npm registry, and how a workflow module installs from it.
+5. [The order of a release](#the-order-of-a-release)<br>
+   What is released after what, and why the types jar is built here.
+6. [Developing against the backend](#developing-against-the-backend)<br>
    Run the dev server behind a running backend.
-5. [The nginx image](#the-nginx-image)<br>
+7. [The nginx image](#the-nginx-image)<br>
    Build and start the image which serves the user interface.
-6. [End-to-end tests](#end-to-end-tests)<br>
+8. [End-to-end tests](#end-to-end-tests)<br>
    Run the browser tests against the simulator or the whole stack.
 
 ## Try it by hand
@@ -36,39 +40,56 @@ They build this repository (`npm ci`, `npm run build`) and run [the nginx image]
 
 ## Publish
 
-`npm run publish:jars` uploads the jars (the UI jar, the OpenAPI and types jars) into a Maven repository:
-`MAVEN_REPOSITORY_URL`, `MAVEN_REPOSITORY_USERNAME` and `MAVEN_REPOSITORY_PASSWORD` name it (no user means
-no credentials). `npm run local:maven-repository` starts a small one on `http://127.0.0.1:8082/` for a
-developer's machine.
+The version is the one of the root `package.json`, the same for every package and both jars. Between
+two releases it is a snapshot such as `0.1.0-SNAPSHOT`. `npm run set-version <version>` changes it
+everywhere.
 
-### The npm packages, into a local Verdaccio
+| Script | What it does |
+|---|---|
+| `npm run publish:snapshot` | builds, publishes the npm packages as the next snapshot (`0.1.0-SNAPSHOT.0`, then `.1`, and so on) with the dist-tag `snapshot`, and installs the types jar as `0.1.0-SNAPSHOT` into the local Maven repository, `~/.m2/repository`. It changes no file here |
+| `npm run publish:release` | builds and publishes the npm packages with the version as it is. A release gets the dist-tag `latest`, a version such as `0.1.0-snapshot.7` gets `next` |
+| `npm run publish:jars` | uploads the UI jar and the types jar of a release into a Maven repository. It never uploads a snapshot and never overwrites a release |
 
-The npm packages (`@acme/bc-types`, `bc-module-kit`, `bc-module-host`, `bc-theme` and the three dev shells)
-are published into a local registry, a Verdaccio. `@acme/bc-ui` is private and is never published. Nothing goes to npmjs.org.
+The npm packages are the types, the module kit, the module host, the theme and the three dev shells.
+They go to the registry which `.npmrc` names for `@acme`, today the local one. The user interface
+itself is private and leaves this repository as the nginx image and the UI jar.
 
-1. `cp -n .npmrc.example .npmrc`. The file holds `@acme:registry=http://localhost:4873/` and the line
-   `//localhost:4873/:_authToken=fake` as a comment; Git ignores `.npmrc`. Verdaccio 7 answers 401 to every request,
-   reads included, that carries a token it did not issue, so the `fake` line stays off. The publish script logs in
-   as `admin` (password `admin`) and uses the token Verdaccio gives it. For the same reason a token line for
-   `//localhost:4873/` in your user `~/.npmrc` makes every install from the registry fail with E401.
-2. `docker compose up -d` starts Verdaccio (`docker-compose.yaml`; `docker/verdaccio/Dockerfile` adds the plugin `verdaccio-auth-memory` to
-   `verdaccio/verdaccio:7.1.0`; config in `docker/verdaccio/config.yaml`) on port 4873. Wait until `curl -sf http://localhost:4873/-/ping` answers.
-   The storage is a named volume, so `docker compose down -v` empties the registry.
-3. `npm run build`, then `npm run publish:npm`. The script publishes every public workspace package in
-   dependency order, with the versions as they are (`NPM_REGISTRY_URL` names another registry).
-4. A project that installs them has the two lines of `.npmrc.example` in its own `.npmrc`. Packages that are
-   not `@acme` or `@vanillabp` come through from npmjs.org.
+The two npm scripts build first. `npm run publish:jars` takes what the last `npm run build` made.
+`MAVEN_REPOSITORY_URL`, `MAVEN_REPOSITORY_USERNAME` and `MAVEN_REPOSITORY_PASSWORD` tell it where to
+upload. Without a user name it sends no credentials. `npm run local:maven-repository` starts a small
+Maven repository on `http://127.0.0.1:8082/`, to try it out.
 
-The registry keeps a published version for good: publishing the same version again fails with a message that names the way out.
-Bump the version (`npm run set-version <version>`), or remove the versions with `npm run unpublish:npm`
-(`npm unpublish <name>@<version> --registry http://localhost:4873`), or empty the registry with `docker compose down -v`.
+## Publish a snapshot on one machine
 
-Inside the dev container, port 4873 is not forwarded to the host yet. When the devcontainer publishes it
-(`-p 34873:4873` in the `runArgs` of `.devcontainer/devcontainer.json`), the registry is reachable from outside at
-4873 + `$HOST_PORTOFFSET`, for example `http://localhost:34873` with the offset 30000. Publishing to npmjs.org stays an offered next step (`HANDOVER.md`).
+1. `docker compose up -d` starts the local npm registry, a Verdaccio, on port 4873.
+2. `npm ci` and `npm run publish:snapshot`. The packages are now in the local registry, the types jar
+   in the local Maven repository.
+3. A workflow module on the same machine needs the line `@acme:registry=http://localhost:4873/` in
+   its own `.npmrc`. It installs `@acme/bc-module-kit@snapshot`, or names the range
+   `">=0.1.0-SNAPSHOT <0.1.1"`. Every other package comes from npmjs.org as before.
 
-The backend repository `business-cockpit-backend` takes the UI jar as a dependency, so build this
-repository first.
+Anybody may publish to this registry without a login, so run it on a developer's machine only. The
+token in `.npmrc` is no secret. It is there because npm publishes nothing without one. A published
+snapshot stays, and nobody can remove it. `docker compose down -v` empties the whole registry, and the
+next snapshot has the counter 0 again.
+
+In a dev container, publish the port to the host to reach the registry from outside.
+
+## The order of a release
+
+1. The cockpit of VanillaBP. Its jars carry the OpenAPI files this repository generates its clients
+   from.
+2. The user interface, this repository: `npm run set-version 1.0.0`, commit and tag, then
+   `npm run publish:release` for the npm packages and `npm run publish:jars` for the UI jar and the
+   types jar. Then `npm run set-version 1.0.1-SNAPSHOT`, and commit again.
+3. The backend and the workflow modules. The workflow modules take the types jar and the module kit.
+   Neither waits for the other.
+
+The types jar holds the values of `ui-uri-type` as Java constants, in the class
+`com.acme.cockpit.ui.UiUriTypes`, so a workflow module does not have to type them. It is built here
+because the user interface decides which values exist: `packages/bc-types/ui-uri-types.json`, the
+TypeScript constants and the Java class change in one commit and have one version. `jars/` writes the
+class file itself, so no Java is needed.
 
 ## Developing against the backend
 
@@ -101,7 +122,6 @@ Open the address of the backend, not the one of the image.
 - `npx playwright test` runs the suite against the simulator in `e2e/simulator`; it starts the dev
   servers it needs. Install the browsers once with `npx playwright install`.
 - `BC_LIVE=1 npx playwright test --project live` runs the conformance test of the module kit against the real
-  backend. It needs Docker, Java 25 and the built backend (`mvn verify` in `business-cockpit-backend`, with the
-  `-Dbc-types.local` property its README names). The test starts `docker compose`, the backend with the profile
+  backend. It needs Docker, Java 25 and the built backend (`mvn verify` in `business-cockpit-backend`). The test starts `docker compose`, the backend with the profile
   `local`, the nginx image and `e2e/conformance/dist/serve.mjs`, registers the modules at the BPMS API, logs in
   as `clerk` at Keycloak and stops everything afterwards.

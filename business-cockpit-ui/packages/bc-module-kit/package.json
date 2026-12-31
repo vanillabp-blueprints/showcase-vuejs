@@ -5,18 +5,39 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
-  "publishConfig": { "access": "public" },
-  "engines": { "node": ">=24" },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "exports": {
-    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
-    "./check": { "types": "./src/check.d.ts", "default": "./src/check.js" },
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./check": {
+      "types": "./src/check.d.ts",
+      "default": "./src/check.js"
+    },
     "./schema/bc-manifest.schema.json": "./schema/bc-manifest.schema.json",
     "./package.json": "./package.json"
   },
   "main": "src/index.js",
   "types": "src/index.d.ts",
-  "bin": { "bc-check-entries": "bin/bc-check-entries.js" },
-  "files": ["src", "bin", "schema", "LICENSE"],
-  "scripts": { "test": "node --test \"test/**/*.test.mjs\"" },
-  "dependencies": { "@acme/bc-types": "0.1.0-SNAPSHOT" }
+  "bin": {
+    "bc-check-entries": "bin/bc-check-entries.js"
+  },
+  "files": [
+    "src",
+    "bin",
+    "schema",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@acme/bc-types": ">=0.1.0-SNAPSHOT <0.1.1"
+  }
 }

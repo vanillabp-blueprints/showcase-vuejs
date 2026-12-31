@@ -9,9 +9,9 @@
     "build": "npm run generate && vue-tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@acme/bc-module-host": "0.1.0-SNAPSHOT",
-    "@acme/bc-module-kit": "0.1.0-SNAPSHOT",
-    "@acme/bc-theme": "0.1.0-SNAPSHOT",
+    "@acme/bc-module-host": ">=0.1.0-SNAPSHOT <0.1.1",
+    "@acme/bc-module-kit": ">=0.1.0-SNAPSHOT <0.1.1",
+    "@acme/bc-theme": ">=0.1.0-SNAPSHOT <0.1.1",
     "@mdi/js": "7.4.47",
     "vue": "3.5.46",
     "vue-router": "4.6.4",

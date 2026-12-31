@@ -48,7 +48,7 @@ export class RunningCockpit {
   }
 
   async startBackend(): Promise<void> {
-    this.start('backend', 'mvn', ['-o', '-B', 'spring-boot:run', '-pl', 'application', '-Dspring-boot.run.profiles=local'], backendFolder);
+    this.start('backend', 'mvn', ['-o', '-B', 'spring-boot:run', '-Dspring-boot.run.profiles=local'], backendFolder);
     await waitFor('the backend', `${cockpitAddress}/gui/api/v1/app/info`, 180, [200, 401]);
   }
 

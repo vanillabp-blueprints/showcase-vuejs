@@ -22,13 +22,13 @@
     "prebuild": "npm run check:texts && npm run fetch:openapi",
     "build": "npm run build --workspaces --if-present && npm run build:jars",
     "build:jars": "node jars/build-jars.mjs",
-    "test": "node --test scripts/*.test.mjs packages/ui/test/*.test.mjs packages/bc-module-kit/test/*.test.mjs packages/bc-module-host/test/*.test.mjs e2e/simulator/test/*.test.mjs",
+    "test": "node --test scripts/*.test.mjs jars/*.test.mjs packages/ui/test/*.test.mjs packages/bc-module-kit/test/*.test.mjs packages/bc-module-host/test/*.test.mjs e2e/simulator/test/*.test.mjs",
     "prepare:browser-tests": "node scripts/prepare-browser-tests.mjs",
     "test:modules": "node --test e2e/modules/test/*.test.mjs",
     "set-version": "node scripts/set-version.mjs",
     "publish:jars": "node jars/publish-jars.mjs",
-    "publish:npm": "node scripts/publish-npm.mjs",
-    "unpublish:npm": "node scripts/publish-npm.mjs --unpublish",
+    "publish:snapshot": "npm run build && node scripts/publish-snapshot.mjs",
+    "publish:release": "npm run build && node scripts/publish-release.mjs",
     "local:maven-repository": "node jars/local-maven-repository.mjs"
   },
   "devDependencies": {
@@ -38,6 +38,7 @@
     "ajv-formats": "3.0.1",
     "fflate": "0.8.4",
     "js-yaml": "4.3.3",
+    "semver": "7.8.6",
     "typescript": "6.0.3"
   },
   "overrides": {

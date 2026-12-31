@@ -3,5 +3,7 @@
   "version": "0.1.0-SNAPSHOT",
   "private": true,
   "type": "module",
-  "scripts": { "build": "tsc -p ." }
+  "scripts": {
+    "build": "tsc -p ."
+  }
 }
